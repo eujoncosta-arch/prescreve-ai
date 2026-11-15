@@ -48,3 +48,7 @@ integrity-report.json
 integrity-stderr.txt
 stress-report.json
 stress-stderr.txt
+
+# Playwright (E2.8.3)
+/test-results/
+/playwright-report/

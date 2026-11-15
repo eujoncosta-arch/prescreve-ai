@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { useApp } from '@/lib/store';
 import type { Consultation, PrescriptionItem, DoseEstruturada } from '@/lib/types';
 import { classificarSincronizacaoPrescricao } from '@/lib/sincronizacao-prescricao';
@@ -8,8 +9,8 @@ import { avaliarIntegridadeDto } from '@/lib/posologia-consistencia';
 import { itemParaRevisao, prepararItemParaStore, reconfirmarDoseEstruturada, registrarEdicaoPosologica } from '@/lib/prescricao-proveniencia';
 import { registrarEventoSessao } from '@/lib/trilha-sessao-posologia';
 import {
-  consultaPertenceAoUsuario, contarRegistrosLegadosSemProprietario, descartarRegistrosLegados, reivindicarLegadoVerificado, carregarPendencias,
-  descartarPendenciasDoProprietario,
+  consultaPertenceAoUsuario, contarRegistrosLegadosSemProprietario, reivindicarLegadoVerificado, carregarPendencias,
+  descartarPendenciasAtomico, descartarLegadosAtomico,
 } from '@/lib/pendencias-locais';
 import { consultaApi } from '@/lib/api-client';
 import { normalizarProveniencia, ROTULO_ORIGEM, ROTULO_ESTRUTURA } from '@/lib/proveniencia-persistida';
@@ -132,20 +133,22 @@ function RevisaoDaPrescricao({ c, onFechar }: { c: Consultation; onFechar: () =>
  * verificar a propriedade no SERVIDOR (só registros com `backend_id`) ou descartar. Nunca atribui automaticamente ao usuário atual.
  */
 function RegistrosLegadosSemProprietario({ usuarioId }: { usuarioId: string }) {
-  const { dispatch } = useApp();
-  const [n, setN] = useState(() => contarRegistrosLegadosSemProprietario());
+  const { dispatch, auth } = useApp();
+  const [n, setN] = useState(0);
+  useEffect(() => { let vivo = true; void contarRegistrosLegadosSemProprietario().then((c) => { if (vivo) setN(Math.max(0, c)); }); return () => { vivo = false; }; }, [auth.armazenamentoPronto]);
   const [msg, setMsg] = useState<string | null>(null);
   if (n === 0 && !msg) return null;
   const verificar = async () => {
     const r = await reivindicarLegadoVerificado(usuarioId, async (id) => { const d = await consultaApi.buscar(id); return !!d && d.id === id; });
-    const restauradas = carregarPendencias(usuarioId);
-    if (restauradas.length > 0) dispatch({ type: 'RESTORE_PENDING_CONSULTATIONS', payload: restauradas });
-    setN(contarRegistrosLegadosSemProprietario());
+    const restauradas = await carregarPendencias(usuarioId);
+    if (restauradas.ok && restauradas.consultas.length > 0) dispatch({ type: 'RESTORE_PENDING_CONSULTATIONS', payload: restauradas.consultas });
+    setN(Math.max(0, await contarRegistrosLegadosSemProprietario()));
+    if (!r.ok) { setMsg('Não foi possível verificar/mover os registros (armazenamento local indisponível). Nada foi alterado.'); return; }
     setMsg(`${r.reivindicados} registro(s) confirmado(s) pelo servidor como seus; ${r.mantidosEmQuarentena} permanecem isolados (propriedade não comprovada).`);
   };
-  const descartar = () => {
+  const descartar = async () => {
     if (!window.confirm(`Descartar ${n} registro(s) local(is) de origem NÃO identificada? Se algum deles for uma prescrição ainda não enviada, ela será perdida. Esta ação não pode ser desfeita.`)) return;
-    const d = descartarRegistrosLegados(); setN(0); setMsg(`${d} registro(s) sem proprietário descartado(s).`);
+    const d = await descartarLegadosAtomico(); setN(0); setMsg(`${d} registro(s) sem proprietário descartado(s).`);
   };
   return (
     <section className="mb-4 rounded-md border border-slate-300 bg-slate-50 p-3 text-sm text-slate-700 space-y-2" data-testid="registros-legados" aria-label="Registros locais de origem não identificada">
@@ -173,11 +176,14 @@ export function PrescricoesLocaisPendentes() {
       && (auth.backendMode || parecer.estado === 'bloqueada_por_integridade')),
   [state.consultations, auth.backendMode, usuarioId]);
 
-  const descartarMinhas = () => {
+  const descartarMinhas = async () => {
     if (!usuarioId) return;
     if (!window.confirm(`Descartar ${pendentes.length} prescrição(ões)/consulta(s) local(is) ainda não confirmada(s) pelo servidor? Elas serão PERDIDAS neste dispositivo e não poderão ser recuperadas.`)) return;
     const ids = pendentes.map(({ c }) => c.id);
-    descartarPendenciasDoProprietario(usuarioId);
+    const r = await descartarPendenciasAtomico(usuarioId);
+    if (r.semWebLocks) { toast.warning('Descarte indisponível: este navegador/contexto não oferece Web Locks, então não há como garantir que nenhuma outra aba esteja enviando estas pendências. Nada foi descartado.', { duration: 9000 }); return; }
+    if (!r.ok) { toast.error('Não foi possível descartar: armazenamento local ' + r.motivo + '. Nada foi alterado.', { duration: 8000 }); return; }
+    if (r.bloqueadasPorEnvio.length > 0) { toast.warning('Nada foi descartado: há envio em andamento em outra aba para ao menos uma destas pendências. Aguarde a confirmação e tente novamente.', { duration: 8000 }); return; }
     dispatch({ type: 'DISCARD_PENDING_CONSULTATIONS', payload: { ids, usuarioId } });
     setRevisandoId(null);
   };

@@ -6,7 +6,7 @@
 'use client';
 
 import { IS_DEMO_MODE, IS_PRODUCTION_MODE, APP_MODE } from './app-mode';
-import { NonRetryableError } from './sync-engine';
+import { NonRetryableError, IdentidadeAlteradaError } from './sync-engine';
 import type { MedicamentoPrescrito } from './types';
 import { KEY_PENDENTES_V2, KEY_PENDENTES_LEGADO } from './pendencias-locais';
 
@@ -144,11 +144,28 @@ function clearTokens(): void {
 // HTTP BASE
 // ══════════════════════════════════════════════════════════════
 
+/**
+ * RM-107.1.1-E2.8.3 — requisições AMARRADAS à identidade da aba. As credenciais vivem no localStorage COMPARTILHADO entre abas: se outra aba trocar de
+ * usuário, uma aba defasada leria o token NOVO na hora do POST e enviaria dado clínico do usuário anterior sob a conta errada. Com uma identidade esperada
+ * definida (pelo AppProvider), toda requisição fora de /auth/ confere o `sub` do token LIDO (no mesmo trecho síncrono em que o cabeçalho é montado) e,
+ * se divergir, NÃO é enviada (IdentidadeAlteradaError). O mesmo vale depois de um refresh; e uma aba defasada nunca usa o refresh token de outro usuário
+ * nem apaga as credenciais dele.
+ */
+let identidadeEsperada: string | null = null;
+function subDoToken(token: string | null): string | null {
+  if (!token) return null;
+  if (token.startsWith('demo-')) return 'demo-user';
+  try { return (JSON.parse(atob(token.split('.')[1])) as { sub?: string }).sub ?? null; } catch { return null; }
+}
+const exigeIdentidade = (path: string): boolean => identidadeEsperada !== null && !path.startsWith('/auth/');
+const tokenEhDaIdentidadeEsperada = (): boolean => subDoToken(getAccessToken()) === identidadeEsperada;
+
 async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
   const token = getAccessToken();
+  if (exigeIdentidade(path) && subDoToken(token) !== identidadeEsperada) throw new IdentidadeAlteradaError();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -159,8 +176,10 @@ async function apiFetch<T>(
 
   // Auto-refresh on 401
   if (res.status === 401 && path !== '/auth/login') {
+    if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // credenciais agora são de OUTRO usuário: não renova nem apaga
     const refreshed = await tryRefresh();
     if (refreshed) {
+      if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // o refresh devolveu a conta errada: não retenta
       const retryHeaders = { ...headers, Authorization: `Bearer ${getAccessToken()}` };
       const retry = await fetch(`${API_BASE}${path}`, { ...options, headers: retryHeaders });
       if (!retry.ok) throw new ApiError(retry.status, await retry.text());
@@ -330,6 +349,9 @@ export const authApi = {
    * apenas "presente"/decodificável no navegador NÃO comprova nada. `sessao_invalida` (401 sem refresh) já encerra a sessão local (sem apagar pendências).
    * Demo/sem backend ⇒ não verificável (nunca "ok").
    */
+  /** E2.8.3: amarra as requisições desta aba à identidade que ela exibe (null = sem amarração: demo, sem sessão). */
+  definirIdentidadeEsperada(id: string | null): void { identidadeEsperada = id; },
+
   async verificarSessao(): Promise<{ ok: true; id: string } | { ok: false; motivo: 'demo' | 'sem_backend' | 'sessao_invalida' | 'rede' | 'indisponivel' }> {
     if (IS_DEMO_MODE) return { ok: false, motivo: 'demo' };
     if (!API_URL_CONFIGURED) return { ok: false, motivo: 'sem_backend' };

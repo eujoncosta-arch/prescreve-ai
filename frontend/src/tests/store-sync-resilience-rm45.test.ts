@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { persistirConsultasPendentes, restaurarConsultasPendentes } from './helpers-persistencia';
+import { contarPendenciasDoProprietario } from '@/lib/pendencias-locais';
 import {
   reducer,
   podeSincronizar,
   executarSincronizacaoConsulta,
-  persistirConsultasPendentes,
-  restaurarConsultasPendentes,
   INITIAL_PAGINATION,
   type AppState,
   type Action,
@@ -289,37 +289,37 @@ describe('persistência local mínima de consultas pendentes (RM-45)', () => {
     localStorage.clear();
   });
 
-  it('persiste apenas consultas NÃO sincronizadas (local/syncing/failed) — nunca as já synced', () => {
+  it('persiste apenas consultas NÃO sincronizadas (local/syncing/failed) — nunca as já synced', async () => {
     const pendente = consultaLocal({ id: 'p1', sync: { consulta: { status: 'failed', attempts: 1 } } });
     const sincronizada = consultaLocal({ id: 's1', sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'srv-1' } } });
 
-    persistirConsultasPendentes([pendente, sincronizada]);
-    const restauradas = restaurarConsultasPendentes();
+    await persistirConsultasPendentes([pendente, sincronizada]);
+    const restauradas = await restaurarConsultasPendentes();
 
     expect(restauradas.map((c) => c.id)).toEqual(['p1']);
   });
 
-  it('9/10. uma falha de rede NÃO apaga a consulta local: restaurada após reload, ainda com os dados clínicos', () => {
+  it('9/10. uma falha de rede NÃO apaga a consulta local: restaurada após reload, ainda com os dados clínicos', async () => {
     const pendente = consultaLocal({ id: 'p2', anamnese: { queixa_principal: 'Cefaleia', hda: '', hpp: '', historia_familiar: '', habitos_vida: {}, exame_fisico: '', sinais_vitais: {}, laboratorio: {}, imagem: '', comorbidades: [], medicamentos_em_uso: [], alergias: [], gestante: false, lactante: false, funcao_renal: {}, funcao_hepatica: {} }, sync: { consulta: { status: 'failed', attempts: 2, error: 'network' } } });
 
-    persistirConsultasPendentes([pendente]);
-    const restauradas = restaurarConsultasPendentes();
+    await persistirConsultasPendentes([pendente]);
+    const restauradas = await restaurarConsultasPendentes();
 
     expect(restauradas).toHaveLength(1);
     expect(restauradas[0].anamnese?.queixa_principal).toBe('Cefaleia');
     expect(restauradas[0].sync?.consulta?.status).toBe('failed'); // continua indicando que não foi sincronizada
   });
 
-  it('uma consulta restaurada com status "syncing" é normalizada para "failed" (o reload interrompeu a tentativa — nunca reaparece como spinner permanente)', () => {
+  it('uma consulta restaurada com status "syncing" é normalizada para "failed" (o reload interrompeu a tentativa — nunca reaparece como spinner permanente)', async () => {
     const emVoo = consultaLocal({ id: 'p3', sync: { consulta: { status: 'syncing', attempts: 1 } } });
-    persistirConsultasPendentes([emVoo]);
-    const restauradas = restaurarConsultasPendentes();
+    await persistirConsultasPendentes([emVoo]);
+    const restauradas = await restaurarConsultasPendentes();
     expect(restauradas[0].sync?.consulta?.status).toBe('failed');
   });
 
-  it('quando não há nenhuma consulta pendente, a chave é removida (nunca deixa um array vazio obsoleto)', () => {
-    persistirConsultasPendentes([consultaLocal({ sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'x' } } })]);
-    expect(localStorage.getItem('prescreve_ai_consultas_pendentes')).toBeNull();
+  it('quando não há nenhuma consulta pendente, nada é persistido (nunca deixa registro obsoleto)', async () => {
+    await persistirConsultasPendentes([consultaLocal({ sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'x' } } })]);
+    expect(await contarPendenciasDoProprietario('u-test')).toBe(0);
   });
 });
 

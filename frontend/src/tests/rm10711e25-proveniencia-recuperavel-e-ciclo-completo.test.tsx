@@ -18,7 +18,7 @@ vi.mock('@/lib/store', async (importOriginal) => {
 });
 
 import {
-  reducer, executarSincronizacaoConsulta, podeSincronizar, persistirConsultasPendentes, restaurarConsultasPendentes,
+  reducer, executarSincronizacaoConsulta, podeSincronizar,
   INITIAL_PAGINATION, type AppState, type Action, type SincronizarConsultaDeps,
 } from '@/lib/store';
 import type { Consultation, PrescriptionItem, DoseEstruturada } from '@/lib/types';
@@ -39,7 +39,7 @@ const itemParaRevisao = (it: unknown, em?: string) => itemParaRevisaoOriginal(it
 const AppCtx = React.createContext<Record<string, unknown> | null>(null);
 h.ctx = AppCtx;
 const DTO: DoseEstruturada = { valor: 500, unidade: 'mg', frequencia: '3x/dia', via: 'VO' };
-const KEY = 'prescreve_ai_consultas_pendentes';
+import { persistirConsultasPendentes, restaurarConsultasPendentes, semearNoArmazenamento, lerRegistrosBrutos } from './helpers-persistencia';
 const T = (n: number) => `2026-11-10T0${n}:00:00.000Z`;
 
 const itemF2 = (over: Partial<PrescriptionItem> = {}): PrescriptionItem => {
@@ -89,9 +89,9 @@ function deps(st: { atual: AppState }, srv = servidor(), over: Partial<Sincroniz
   return { d, srv };
 }
 const consultaNo = (s: AppState, id = 'local-1') => s.consultations.find(c => c.id === id)!;
-const reload = (st: { atual: AppState }) => {
-  persistirConsultasPendentes(st.atual.consultations);
-  return { atual: reducer(baseState(), { type: 'RESTORE_PENDING_CONSULTATIONS', payload: restaurarConsultasPendentes() }) };
+const reload = async (st: { atual: AppState }) => {
+  await persistirConsultasPendentes(st.atual.consultations);
+  return { atual: reducer(baseState(), { type: 'RESTORE_PENDING_CONSULTATIONS', payload: await restaurarConsultasPendentes() }) };
 };
 async function finalizadaComBloqueio(it: PrescriptionItem = itemF2()) {
   const st = { atual: reducer(baseState(), { type: 'NEW_CONSULTATION', payload: novaConsulta([editar(it, 'posologia', 'Amoxicilina 1 g 8/8h (editada)')]) }) };
@@ -175,10 +175,10 @@ describe('E2.5 — a proveniência sobrevive à finalização e à recuperação
     await executarSincronizacaoConsulta(consultaNo(st.atual), d);
     expect(srv.chamadas[0].medicamentos).toEqual([{ molecula: 'Amoxicilina', dose: DTO, duracao: '7 dias', observacoes: 'Tomar após refeição' }]);
     expect(JSON.stringify(srv.chamadas[0])).not.toMatch(/proveniencia|prov-1|original/);
-    persistirConsultasPendentes([{ ...consultaNo(st.atual), sync: { consulta: { status: 'failed', attempts: 1 } } }]);
-    const raw = localStorage.getItem(KEY)!;
+    await persistirConsultasPendentes([{ ...consultaNo(st.atual), sync: { consulta: { status: 'failed', attempts: 1 } } }]);
+    const raw = await lerRegistrosBrutos();
     expect(raw).toContain('"proveniencia"'); expect(raw).not.toMatch(/posologia_registrada|dose_divergente|reconfirmacoes|trilha|edicoes_manuais/);
-    expect(restaurarConsultasPendentes()[0].prescricao!.itens[0].proveniencia).toMatchObject({ original: { conhecida: true, origem: 'recomendacao_texto' } });
+    expect((await restaurarConsultasPendentes())[0].prescricao!.itens[0].proveniencia).toMatchObject({ original: { conhecida: true, origem: 'recomendacao_texto' } });
   });
 
   it('item LEGADO (sem envelope) não ganha proveniência fabricada ao ser preparado; envelope ilegível é descartado no registro de revisão, não promovido', () => {
@@ -194,7 +194,7 @@ describe('E2.5 — a proveniência sobrevive à finalização e à recuperação
     const semEnvelope = { atual: reducer(baseState(), { type: 'NEW_CONSULTATION', payload: (() => { const c = novaConsulta([editar(itemF2(), 'posologia', 'x')]); c.prescricao!.itens = c.prescricao!.itens.map(({ proveniencia, ...r }) => { void proveniencia; return r as PrescriptionItem; }); return c; })() }) };
     await executarSincronizacaoConsulta(consultaNo(semEnvelope.atual), deps(semEnvelope).d);
     for (const [st, esperado] of [[comEnvelope, /texto de recomendação/], [semEnvelope, /não conhecida/]] as const) {
-      const novo = reload(st); cleanup(); render(React.createElement(Harness, { srv: servidor(), inicial: novo.atual }));
+      const novo = await reload(st); cleanup(); render(React.createElement(Harness, { srv: servidor(), inicial: novo.atual }));
       const u = userEvent.setup(); await u.click(await screen.findByRole('button', { name: 'Revisar prescrição' }));
       const rev = await screen.findByTestId('revisao-prescricao');
       expect(within(rev).getByTestId('prov-original-0').textContent).toMatch(esperado);
@@ -209,12 +209,12 @@ describe('E2.5 — a proveniência sobrevive à finalização e à recuperação
 // ═══════════ ciclo completo (Fase 5) ═══════════
 describe('E2.5 — ciclo completo: finalizar → persistir → reabrir → revisar → reutilizar → salvar → enviar → resposta perdida → reenviar → divergência', () => {
   it('passos 1–13: sem duplicação, divergência recusada, nenhuma alteração numérica, proveniência original preservada', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });   // sem setImmediate: o fake-indexeddb o usa para agendar transações
     // 1–2. finalizar localmente (consulta sincroniza, prescrição bloqueada) e persistir
     const st = await finalizadaComBloqueio(itemF2());
     expect(consultaNo(st.atual).sync!.prescricao).toMatchObject({ status: 'failed', error_kind: 'integridade' });
     // 3–4. fechar/reabrir e recuperar
-    const novo = reload(st); const srv = servidor();
+    const novo = await reload(st); const srv = servidor();
     cleanup(); render(React.createElement(Harness, { srv, inicial: novo.atual }));
     const u = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
     // 5–7. revisar o texto, reutilizar o DTO, salvar
@@ -270,8 +270,8 @@ describe('E2.5 — compatibilidade: nada é promovido nem descartado', () => {
     const antiga = novaConsulta([{ ...itemF2(), posologia_registrada: undefined }], 'old-1'); antiga.sync = { consulta: { status: 'synced', attempts: 1, backend_id: 'b' }, prescricao: { status: 'failed', attempts: 2 } };
     const jaSync = novaConsulta([itemF2()], 'old-2'); jaSync.sync = { consulta: { status: 'synced', attempts: 1, backend_id: 'b2' }, prescricao: { status: 'synced', attempts: 1, backend_id: 'p' } };
     const parcial = { id: 'old-3', paciente_nome: 'P', status: 'concluida', data: T(0), sync: { prescricao: { status: 'failed', attempts: 1 } } } as unknown as Consultation;
-    localStorage.setItem(KEY, JSON.stringify([antiga, jaSync, parcial, 'lixo', null]));
-    const rest = restaurarConsultasPendentes(); expect(rest.map(c => c.id)).toEqual(['old-1', 'old-2', 'old-3']);
+    for (const [i, c] of [antiga, jaSync, parcial].entries()) await semearNoArmazenamento(c, 'u-test', i + 1);
+    const rest = await restaurarConsultasPendentes(); expect(rest.map(c => c.id)).toEqual(['old-1', 'old-2', 'old-3']);
     expect(classificarSincronizacaoPrescricao(rest[0], { backendMode: true }).estado).toBe('desconhecido');   // falha antiga sem classificação ≠ sucesso
     expect(classificarSincronizacaoPrescricao(rest[1], { backendMode: true }).estado).toBe('sincronizada');
     expect(classificarSincronizacaoPrescricao(rest[2], { backendMode: true }).estado).toBe('sem_prescricao_local');

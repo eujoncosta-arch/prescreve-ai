@@ -96,9 +96,9 @@ export function Sidebar() {
         </Link>
         {auth.isAuthenticated ? (
           <button
-            onClick={() => {
+            onClick={async () => {
               // RM-107.1.1-E2.8: sair NUNCA descarta prescrições locais pendentes em silêncio — pede confirmação explícita; o descarte é uma ação separada em Prescrições.
-              const n = auth.currentUser ? contarPendenciasDoProprietario(auth.currentUser.id) : 0;
+              const n = auth.currentUser ? await contarPendenciasDoProprietario(auth.currentUser.id) : 0;   // -1 = armazenamento indisponível (não há o que contar)
               if (n > 0 && !window.confirm(`Há ${n} prescrição(ões)/consulta(s) local(is) ainda não confirmada(s) pelo servidor. Ao sair, elas serão MANTIDAS neste navegador e só ficarão disponíveis quando você entrar novamente com ESTA conta (não são visíveis a outra conta pelo aplicativo, mas permanecem legíveis para quem acessar o navegador). Para descartá-las, cancele e use "Descartar minhas pendências locais" em Prescrições. Sair agora?`)) return;
               void auth.logout();
             }}

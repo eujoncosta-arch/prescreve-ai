@@ -20,7 +20,7 @@ vi.mock('@/lib/store', async (importOriginal) => {
 });
 
 import {
-  reducer, executarSincronizacaoConsulta, podeSincronizar, persistirConsultasPendentes, restaurarConsultasPendentes, consultaTemPendenciaLocal,
+  reducer, executarSincronizacaoConsulta, podeSincronizar, consultaTemPendenciaLocal,
   INITIAL_PAGINATION, type AppState, type Action, type SincronizarConsultaDeps,
 } from '@/lib/store';
 import type { Consultation, PrescriptionItem, DoseEstruturada } from '@/lib/types';
@@ -37,7 +37,9 @@ const AppCtx = React.createContext<Record<string, unknown> | null>(null);
 h.ctx = AppCtx;
 const DTO: DoseEstruturada = { valor: 500, unidade: 'mg', frequencia: '3x/dia', via: 'VO' };
 const DTO2: DoseEstruturada = { valor: 1, unidade: 'g', frequencia: 'a_cada_6h', via: 'VO' };
-const KEY = 'prescreve_ai_consultas_pendentes';
+import { persistirConsultasPendentes, restaurarConsultasPendentes, semearNoArmazenamento, lerRegistrosBrutos } from './helpers-persistencia';
+import { migrarLocalStorageParaIdb, contarRegistrosLegadosSemProprietario } from '@/lib/pendencias-locais';
+const KEY = 'prescreve_ai_consultas_pendentes';   // formato ANTIGO (v1): agora só como FONTE de migração
 
 const item = (over: Partial<PrescriptionItem> = {}): PrescriptionItem => ({
   id: 'i1', medicamento: 'Amoxicilina', concentracao: '500 mg', forma_farmaceutica: 'Comprimido', quantidade: '21 comprimidos',
@@ -103,10 +105,10 @@ async function finalizadaComBloqueio(extraItens: PrescriptionItem[] = []) {
   const r = await executarSincronizacaoConsulta(consultaNoEstado(st.atual), deps);
   return { st, srv, deps, r };
 }
-const reload = (st: { atual: AppState }) => {            // fecha e reabre a aplicação: só o localStorage sobrevive
-  persistirConsultasPendentes(st.atual.consultations);
+const reload = async (st: { atual: AppState }) => {      // fecha e reabre a aplicação: só o IndexedDB sobrevive
+  await persistirConsultasPendentes(st.atual.consultations);
   const novo = { atual: baseState() };
-  novo.atual = reducer(novo.atual, { type: 'RESTORE_PENDING_CONSULTATIONS', payload: restaurarConsultasPendentes() });
+  novo.atual = reducer(novo.atual, { type: 'RESTORE_PENDING_CONSULTATIONS', payload: await restaurarConsultasPendentes() });
   return novo;
 };
 
@@ -127,17 +129,17 @@ describe('E2.4 — finalização local e continuidade do bloqueio após persist�
   it('B/C. fechamento e reabertura: a consulta com prescrição bloqueada SOBREVIVE (antes se perdia por a consulta estar "synced") e o bloqueio persiste', async () => {
     const { st } = await finalizadaComBloqueio();
     expect(consultaTemPendenciaLocal(consultaNoEstado(st.atual))).toBe(true);
-    const novo = reload(st);                                           // memória apagada: sem registro, sem trilha, sem Panel
+    const novo = await reload(st);                                           // memória apagada: sem registro, sem trilha, sem Panel
     const c = consultaNoEstado(novo.atual);
     expect(c.prescricao!.itens[0].bloqueio_dto).toMatchObject({ estado: 'divergente' }); expect(c.prescricao!.itens[0].dose_estruturada).toEqual(DTO);
     expect(c.prescricao!.itens[0].posologia).toBe('Amoxicilina 1 g 8/8h (editada)');
-    const raw = localStorage.getItem(KEY)!;
+    const raw = await lerRegistrosBrutos();
     expect(raw).not.toMatch(/posologia_registrada|dose_divergente|reconfirmacoes|trilha/);   // registro e trilha NÃO são persistidos
     expect(classificarSincronizacaoPrescricao(c, { backendMode: true }).estado).toBe('bloqueada_por_integridade');
   });
 
   it('D/E/I. recuperado SEM trilha e SEM posologia_registrada: continua bloqueado; tentativa de sincronização sem reutilização não envia nada', async () => {
-    const { st } = await finalizadaComBloqueio(); const novo = reload(st);
+    const { st } = await finalizadaComBloqueio(); const novo = await reload(st);
     const c = consultaNoEstado(novo.atual); expect(c.prescricao!.itens[0]).not.toHaveProperty('posologia_registrada');
     expect(avaliarIntegridadeDto(c.prescricao!.itens[0])).toMatchObject({ estado: 'divergente', transmissivel: false });
     const { deps, srv } = depsReais(novo); const r = await executarSincronizacaoConsulta(c, deps);
@@ -147,8 +149,8 @@ describe('E2.4 — finalização local e continuidade do bloqueio após persist�
 
   it.each([true, 'x', 1, {}, { estado: 'desconhecido' }, { estado: 'divergente', motivo: '' }, [1]])('F. marcador persistido de formato desconhecido (%j) continua bloqueando e não é apagado', async (marcador) => {
     const c = novaConsulta([item()]); c.prescricao!.itens[0] = { ...c.prescricao!.itens[0], bloqueio_dto: marcador as never };
-    localStorage.setItem(KEY, JSON.stringify([{ ...c, sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'srv-1' }, prescricao: { status: 'failed', attempts: 0 } } }]));
-    const rest = restaurarConsultasPendentes()[0];
+    await semearNoArmazenamento({ ...c, sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'srv-1' }, prescricao: { status: 'failed', attempts: 0 } } });
+    const rest = (await restaurarConsultasPendentes())[0];
     expect(rest.prescricao!.itens[0].bloqueio_dto).toEqual(marcador);   // nenhum campo apagado
     expect(avaliarIntegridadeDto(rest.prescricao!.itens[0]).estado).toBe('divergente');
     const st = { atual: reducer(baseState(), { type: 'RESTORE_PENDING_CONSULTATIONS', payload: [rest] }) };
@@ -184,7 +186,7 @@ function Harness({ srv, backendMode = true, inicial }: { srv: ReturnType<typeof 
 const estadoAtual = (): Consultation[] => JSON.parse(screen.getByTestId('estado-json').textContent ?? '[]');
 
 async function montarRecuperado(extra: PrescriptionItem[] = []) {
-  const { st } = await finalizadaComBloqueio(extra); const novo = reload(st);
+  const { st } = await finalizadaComBloqueio(extra); const novo = await reload(st);
   const srv = servidorFalso();
   cleanup(); render(React.createElement(Harness, { srv, inicial: novo.atual }));
   return { srv, user: userEvent.setup(), estadoInicial: JSON.stringify(novo.atual.consultations) };
@@ -256,7 +258,7 @@ describe('E2.4 — interface de recuperação (independe do Panel original)', ()
   it('P. vários itens com estados diferentes: item OK segue legível, bloqueado exige reutilização, item sem DTO impede o envio de toda a prescrição', async () => {
     const semDto = item({ id: 'i3', medicamento: 'Dipirona', posologia: 'Dipirona 1 g', dose_estruturada: undefined });
     const { st } = await finalizadaComBloqueio([item({ id: 'i2', medicamento: 'Paracetamol', posologia: 'Paracetamol 750 mg', dose_estruturada: DTO2 }), semDto]);
-    const novo = reload(st); const srv = servidorFalso(); cleanup(); render(React.createElement(Harness, { srv, inicial: novo.atual }));
+    const novo = await reload(st); const srv = servidorFalso(); cleanup(); render(React.createElement(Harness, { srv, inicial: novo.atual }));
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Revisar prescrição' }));
     const rev = await screen.findByTestId('revisao-prescricao');
@@ -274,7 +276,7 @@ describe('E2.4 — interface de recuperação (independe do Panel original)', ()
   });
 
   it('sem backend (local/demonstração) só aparecem prescrições BLOQUEADAS; as demais não são listadas como pendências', async () => {
-    const { st } = await finalizadaComBloqueio(); const novo = reload(st);
+    const { st } = await finalizadaComBloqueio(); const novo = await reload(st);
     const ok = novaConsulta([item()], 'local-ok'); ok.sync = { consulta: { status: 'local', attempts: 0 } };
     cleanup(); render(React.createElement(Harness, { srv: servidorFalso(), backendMode: false, inicial: reducer(novo.atual, { type: 'RESTORE_PENDING_CONSULTATIONS', payload: [ok] }) }));
     expect(await screen.findByTestId('pendente-local-1')).toBeTruthy(); expect(screen.queryByTestId('pendente-local-ok')).toBeNull();
@@ -286,7 +288,7 @@ describe('E2.4 — estados de sincronização e idempotência no cliente', () =>
   const liberada = () => novaConsulta([item()]);   // sem bloqueio
 
   it('J. falha de rede: não apaga bloqueio, é classificada como rede, e a nova tentativa reaproveita a MESMA chave', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });   // sem setImmediate: o fake-indexeddb o usa para agendar transações
     const st = { atual: reducer(baseState(), { type: 'NEW_CONSULTATION', payload: liberada() }) };
     const srv = servidorFalso(); srv.falharRedeNasProximas(3);
     const { deps } = depsReais(st, srv);
@@ -302,7 +304,7 @@ describe('E2.4 — estados de sincronização e idempotência no cliente', () =>
   });
 
   it('K. timeout APÓS o servidor processar: a tentativa seguinte (mesma chave) recebe o registro existente — 1 só prescrição; cliente só confirma com resposta real', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });   // sem setImmediate: o fake-indexeddb o usa para agendar transações
     const st = { atual: reducer(baseState(), { type: 'NEW_CONSULTATION', payload: liberada() }) };
     const srv = servidorFalso(); srv.perderRespostaNasProximas(1);
     const p = executarSincronizacaoConsulta(consultaNoEstado(st.atual), depsReais(st, srv).deps); await vi.advanceTimersByTimeAsync(10_000); const r = await p;
@@ -311,12 +313,12 @@ describe('E2.4 — estados de sincronização e idempotência no cliente', () =>
   });
 
   it('L. reenvio com a mesma chave após reload (estado de sync persistido): 1 só prescrição no servidor; sem confirmação não há "sincronizada"', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });   // sem setImmediate: o fake-indexeddb o usa para agendar transações
     const st = { atual: reducer(baseState(), { type: 'NEW_CONSULTATION', payload: liberada() }) };
     const srv = servidorFalso(); srv.perderRespostaNasProximas(3);       // o servidor processa, mas nenhuma resposta chega
     const p = executarSincronizacaoConsulta(consultaNoEstado(st.atual), depsReais(st, srv).deps); await vi.advanceTimersByTimeAsync(10_000); await p;
     expect(consultaNoEstado(st.atual).sync!.prescricao!.status).toBe('failed'); expect(srv.porChave.size).toBe(1);   // processada no servidor, desconhecida no cliente
-    const novo = reload(st); const c = consultaNoEstado(novo.atual);
+    const novo = await reload(st); const c = consultaNoEstado(novo.atual);
     expect(c.sync!.prescricao!.idempotency_key).toBe(srv.chamadas[0].idempotency_key);       // a chave sobreviveu ao reload
     expect(classificarSincronizacaoPrescricao(c, { backendMode: true }).estado).toBe('falha_de_rede');   // NUNCA "sincronizada" sem confirmação
     const r = await executarSincronizacaoConsulta(c, depsReais(novo, srv).deps);
@@ -371,17 +373,23 @@ describe('E2.4 — estados de sincronização e idempotência no cliente', () =>
 
 // ═══════════ N, O: legado e consultas pendentes antigas ═══════════
 describe('E2.4 — legado, consultas antigas e estruturas parciais', () => {
-  it('N/O. consulta pendente de formato ANTIGO (sem prescrição, syncing, campos desconhecidos) continua legível e normalizada; entradas ilegíveis não derrubam as demais', () => {
+  it('N/O. consulta pendente de formato ANTIGO (sem prescrição, syncing, campos desconhecidos) continua legível e normalizada; legado v1 vai para a quarentena pela migração, nada é descartado', async () => {
     const antiga = { id: 'old-1', status: 'concluida', paciente_nome: 'X', data: 'd', campo_do_futuro: { a: 1 }, sync: { consulta: { status: 'syncing', attempts: 1 } } };
     const comRx = { ...novaConsulta([item()], 'old-2'), sync: { consulta: { status: 'synced', attempts: 1, backend_id: 'b' }, prescricao: { status: 'syncing', attempts: 1 } } };
-    localStorage.setItem(KEY, JSON.stringify([null, 5, 'lixo', { semId: true }, antiga, comRx]));
-    const r = restaurarConsultasPendentes();
-    expect(r.map(c => c.id)).toEqual(['old-1', 'old-2']);
+    await semearNoArmazenamento(antiga); await semearNoArmazenamento(comRx, 'u-test', 2);
+    const r = await restaurarConsultasPendentes();
+    expect(r.map(c => c.id).sort()).toEqual(['old-1', 'old-2']);
+    r.sort((a, b) => a.id.localeCompare(b.id));
     expect(r[0].sync!.consulta).toMatchObject({ status: 'failed' }); expect((r[0] as unknown as { campo_do_futuro: unknown }).campo_do_futuro).toEqual({ a: 1 });   // nada descartado
     expect(r[1].sync!.prescricao).toMatchObject({ status: 'failed', error_kind: 'interrompida' });   // "sincronizando" após reload seria mentira
     expect(classificarSincronizacaoPrescricao(r[1], { backendMode: true }).estado).toBe('envio_interrompido');
-    localStorage.setItem(KEY, '{não é json'); expect(restaurarConsultasPendentes()).toEqual([]);
-    localStorage.setItem(KEY, JSON.stringify({ nao: 'array' })); expect(restaurarConsultasPendentes()).toEqual([]);
+    // formato v1 no localStorage: a MIGRAÇÃO leva entradas legíveis (com id) para a quarentena e IGNORA as demais sem apagar a origem; JSON ilegível bloqueia sem tocar nada
+    localStorage.setItem(KEY, JSON.stringify([null, 5, 'lixo', { semId: true }, antiga]));
+    const m = await migrarLocalStorageParaIdb(); expect(m.estado).toBe('concluida'); expect(m.quarentena).toBe(1); expect(m.ignorados).toBe(4);
+    expect(localStorage.getItem(KEY)).not.toBeNull();                       // há entradas não migráveis: a origem NÃO é removida
+    expect(await contarRegistrosLegadosSemProprietario()).toBe(1);
+    expect(await restaurarConsultasPendentes()).toHaveLength(2);           // quarentena nunca é restaurada como do usuário
+    localStorage.setItem(KEY, '{não é json'); expect((await migrarLocalStorageParaIdb()).estado).toBe('ja_concluida');
   });
 
   it('legado sem metadata: item sem registro nem bloqueio com DTO ⇒ nao_verificavel e transmissível como antes (≠ consistente); sem DTO ⇒ gate existente', async () => {
@@ -400,8 +408,8 @@ describe('E2.4 — legado, consultas antigas e estruturas parciais', () => {
   });
 
   it('R. restaurar duas vezes e revisar não duplica consultas nem itens', async () => {
-    const { st } = await finalizadaComBloqueio(); persistirConsultasPendentes(st.atual.consultations);
-    let s = baseState(); for (let i = 0; i < 3; i++) s = reducer(s, { type: 'RESTORE_PENDING_CONSULTATIONS', payload: restaurarConsultasPendentes() });
+    const { st } = await finalizadaComBloqueio(); await persistirConsultasPendentes(st.atual.consultations);
+    let s = baseState(); for (let i = 0; i < 3; i++) s = reducer(s, { type: 'RESTORE_PENDING_CONSULTATIONS', payload: await restaurarConsultasPendentes() });
     expect(s.consultations).toHaveLength(1); expect(s.consultations[0].prescricao!.itens).toHaveLength(1);
     const revisado = reducer(s, { type: 'REVIEW_PRESCRIPTION', payload: { consultaId: 'local-1', prescricao: s.consultations[0].prescricao! } });
     expect(revisado.consultations).toHaveLength(1); expect(revisado.consultations[0].prescricao!.itens).toHaveLength(1);
@@ -417,7 +425,7 @@ describe('E2.4 — legado, consultas antigas e estruturas parciais', () => {
 // ═══════════ S, T ═══════════
 describe('E2.4 — nenhum valor reconstruído e nenhuma promoção clínica', () => {
   it('S. DTO numérico idêntico em todo o ciclo (finalização → reload → revisão → reutilização → envio)', async () => {
-    const { st } = await finalizadaComBloqueio(); const novo = reload(st);
+    const { st } = await finalizadaComBloqueio(); const novo = await reload(st);
     const original = JSON.stringify(DTO);
     expect(JSON.stringify(consultaNoEstado(novo.atual).prescricao!.itens[0].dose_estruturada)).toBe(original);
     const rev = itemParaRevisao(consultaNoEstado(novo.atual).prescricao!.itens[0], '2026-11-09T02:00:00.000Z');

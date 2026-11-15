@@ -27,7 +27,7 @@ export interface SyncState {
   attempts: number;
   error?: string;
   /** RM-107.1.1-E2.4: natureza da falha (rede/timeout/servidor 5xx/rejeitado 4xx). Ausente quando não há falha. */
-  error_kind?: 'rede' | 'timeout' | 'servidor' | 'rejeitado';
+  error_kind?: 'rede' | 'timeout' | 'servidor' | 'rejeitado' | 'interrompida';
   backend_id?: string;
   last_attempt_at?: string;
 }
@@ -54,6 +54,11 @@ export function isDemoConsultationId(id: string): boolean {
 
 /** Erro que NUNCA deve ser retentado (ex.: 400 de validação — reenviar o mesmo payload nunca funciona). */
 export class NonRetryableError extends Error {}
+
+/** RM-107.1.1-E2.8.3: a identidade da sessão (token compartilhado entre abas) mudou; a requisição NÃO foi enviada. Nunca retentada automaticamente. */
+export class IdentidadeAlteradaError extends NonRetryableError {
+  constructor() { super('A conta desta aba mudou (outra aba trocou de usuário ou encerrou a sessão). Nada foi enviado.'); this.name = 'IdentidadeAlteradaError'; }
+}
 
 /** Erro que deve ser retentado mesmo sem `status` HTTP (ex.: falha de classificação manual em teste). */
 export class RetryableError extends Error {}
@@ -84,8 +89,9 @@ export function isRetryable(err: unknown): boolean {
 }
 
 /** RM-107.1.1-E2.4: classifica a falha sem inferir nada além do que o erro informa (status HTTP / timeout / ausência de status ⇒ rede). */
-export function classificarErroDeSincronizacao(err: unknown): 'rede' | 'timeout' | 'servidor' | 'rejeitado' {
+export function classificarErroDeSincronizacao(err: unknown): 'rede' | 'timeout' | 'servidor' | 'rejeitado' | 'interrompida' {
   if (err instanceof TimeoutError) return 'timeout';
+  if (err instanceof IdentidadeAlteradaError) return 'interrompida';   // não enviado: resultado nunca foi arriscado, mas também nunca confirmado
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status === 'number') return status >= 500 ? 'servidor' : 'rejeitado';
   return 'rede';

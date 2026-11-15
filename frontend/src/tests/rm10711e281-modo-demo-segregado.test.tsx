@@ -8,13 +8,15 @@ vi.mock('@/lib/app-mode', () => ({ APP_MODE: 'demo', IS_DEMO_MODE: true, IS_PROD
 vi.mock('@/lib/api-client', () => ({
   useRealBackend: false,
   getCurrentUser: () => ({ id: 'demo-user', email: 'demo@prescreve-ai.local', perfil: 'MEDICO', demo: true }),
-  authApi: { isAuthenticated: () => true, login: vi.fn(), register: vi.fn(), logout: vi.fn().mockResolvedValue(undefined), verificarSessao: (...a: unknown[]) => h.verificar(...a), currentUser: () => null, getToken: () => 'demo-x' },
+  authApi: { isAuthenticated: () => true, login: vi.fn(), register: vi.fn(), logout: vi.fn().mockResolvedValue(undefined), verificarSessao: (...a: unknown[]) => h.verificar(...a), definirIdentidadeEsperada: vi.fn(), currentUser: () => null, getToken: () => 'demo-x' },
   consultaApi: { listar: vi.fn(), criar: vi.fn(), criarDiagnostico: vi.fn(), salvarRisco: vi.fn(), criarPrescricao: vi.fn(), buscar: vi.fn(), buscarDetalhe: vi.fn() },
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { AppProvider, useApp } from '@/lib/store';
-import { KEY_PENDENTES_V2, salvarPendencias, __resetarVistosParaTeste } from '@/lib/pendencias-locais';
+import { KEY_PENDENTES_LEGADO, salvarPendenciasAtomico } from '@/lib/pendencias-locais';
+import { executarTransacao } from '@/lib/pendencias-idb';
+const bruto = async () => JSON.stringify(await executarTransacao('readonly', (st) => st.pendencias.getAll()));
 import type { Consultation } from '@/lib/types';
 
 let ctx: ReturnType<typeof useApp>;
@@ -25,12 +27,13 @@ const real = (id: string): Consultation => ({
   sync: { consulta: { status: 'synced', attempts: 1, backend_id: `srv-${id}` }, prescricao: { status: 'failed', attempts: 1, error_kind: 'rede' } },
 } as unknown as Consultation);
 
-beforeEach(() => { __resetarVistosParaTeste(); localStorage.clear(); h.verificar.mockReset(); });
+beforeEach(() => { localStorage.clear(); h.verificar.mockReset(); });
 afterEach(() => cleanup());
 
 describe('E2.8.1 — modo demo segregado', () => {
   it('pendências REAIS no navegador NÃO são restauradas na sessão demo, a identidade não é consultada ao servidor e o armazenamento real fica byte a byte intacto', async () => {
-    salvarPendencias('usuario-real', [real('cR')]); const antes = localStorage.getItem(KEY_PENDENTES_V2);
+    await salvarPendenciasAtomico('usuario-real', [real('cR')]); const antes = await bruto();
+    localStorage.setItem(KEY_PENDENTES_LEGADO, JSON.stringify([real('L1')]));                  // origem antiga: a sessão demo NÃO a migra
     render(<AppProvider><Probe /></AppProvider>);
     await waitFor(() => expect(ctx).toBeTruthy());
     await act(async () => { ctx.dispatch({ type: 'NEW_CONSULTATION', payload: { ...real('demo-1'), paciente_nome: 'PACIENTE-DEMO', sync: { consulta: { status: 'local', attempts: 0 } } } as never }); });
@@ -38,12 +41,15 @@ describe('E2.8.1 — modo demo segregado', () => {
     expect(ctx.state.consultations.some((c) => c.id === 'cR' || c.paciente_nome === 'PACIENTE-REAL')).toBe(false);
     expect(h.verificar).not.toHaveBeenCalled();
     expect(ctx.auth.identidadeVerificada).toBe(false);
-    expect(localStorage.getItem(KEY_PENDENTES_V2)).toBe(antes);          // nada gravado/apagado/alterado pela sessão demo
+    expect(await bruto()).toBe(antes);                                  // nada gravado/apagado/alterado pela sessão demo
+    expect(localStorage.getItem(KEY_PENDENTES_LEGADO)).not.toBeNull();   // e o armazenamento antigo não foi migrado/removido em demo
+    expect(ctx.auth.armazenamentoPronto).toBe(false);
   });
   it('dado criado em modo demo nunca é persistido (nenhuma chave de pendências é criada)', async () => {
     render(<AppProvider><Probe /></AppProvider>);
     await waitFor(() => expect(ctx).toBeTruthy());
     await act(async () => { ctx.dispatch({ type: 'NEW_CONSULTATION', payload: { ...real('demo-2'), sync: { consulta: { status: 'local', attempts: 0 } } } as never }); });
-    expect(localStorage.getItem(KEY_PENDENTES_V2)).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await bruto()).toBe('[]');                                     // nenhum registro criado
   });
 });

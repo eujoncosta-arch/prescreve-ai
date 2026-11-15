@@ -60,3 +60,16 @@ Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock });
 
 // Silenciar console.warn em testes unitários
 globalThis.console.warn = vi.fn();
+
+// RM-107.1.1-E2.8.4 — IndexedDB para testes de UNIDADE/semântica (jsdom não tem). `fake-indexeddb` é uma implementação conforme da API; NÃO substitui os testes de
+// concorrência em navegador real (Playwright). Cada teste recebe uma fábrica NOVA (banco isolado); módulos que importam a camada reabrem a conexão sozinhos.
+import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import { beforeEach } from 'vitest';
+Object.defineProperty(globalThis, 'IDBKeyRange', { value: FakeKeyRange, configurable: true, writable: true });
+beforeEach(async () => {
+  Object.defineProperty(globalThis, 'indexedDB', { value: new IDBFactory(), configurable: true, writable: true });
+  const { __fecharConexaoParaTeste } = await import('@/lib/pendencias-idb');
+  __fecharConexaoParaTeste();
+  const { __resetarVistosParaTeste } = await import('@/lib/pendencias-locais');
+  __resetarVistosParaTeste();
+});

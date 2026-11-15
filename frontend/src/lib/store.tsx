@@ -8,7 +8,7 @@ import { authApi, consultaApi, getCurrentUser, useRealBackend, type CurrentUser 
 import { syncResource, newIdempotencyKey, isDemoConsultationId } from './sync-engine';
 import { APP_MODE, IS_DEMO_MODE } from './app-mode';
 import { registrarEventoSessao, limparTrilhaDaSessao } from './trilha-sessao-posologia';
-import { consultaTemPendenciaLocal as consultaTemPendenciaLocalImpl, carregarPendencias, salvarPendencias, ultimosConflitos, consultaPertenceAoUsuario } from './pendencias-locais';
+import { consultaTemPendenciaLocal as consultaTemPendenciaLocalImpl, carregarPendencias, salvarPendenciasAtomico, registrarEstadosDeSync, comExclusao, lockEnvio, reconciliarParaEnvio, registrosDefasados, exclusaoMutuaDisponivel, migrarLocalStorageParaIdb, consultaPertenceAoUsuario } from './pendencias-locais';
 
 const DEFAULT_SETTINGS: AppSettings = {
   medico: { nome: 'Dr. João Silva', crm: 'CRM-SP 123456', especialidade: 'Clínica Médica' },
@@ -1161,62 +1161,21 @@ export async function executarSincronizacaoConsulta(
 // os tokens limpa esta chave também.
 // ============================================================
 
-const KEY_CONSULTAS_PENDENTES = 'prescreve_ai_consultas_pendentes';
 
 /**
  * Consulta com algo ainda NÃO confirmado pelo servidor que só existe neste dispositivo.
  * RM-107.1.1-E2.4: inclui a consulta JÁ sincronizada cuja PRESCRIÇÃO local ficou pendente/bloqueada/falha — antes ela não era persistida
  * e se perdia no reload (perda silenciosa). Consultas hidratadas do backend não têm `prescricao` local e continuam fora.
  */
+// E2.8.4: canal de NOTIFICAÇÃO entre abas (nunca mecanismo de consistência).
+let canalNotificacao: BroadcastChannel | null | undefined;
+function canalPendencias(): BroadcastChannel | null {
+  if (canalNotificacao === undefined) { try { canalNotificacao = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('prescreve-ai:pendencias') : null; } catch { canalNotificacao = null; } }
+  return canalNotificacao;
+}
+function avisarOutrasAbas(): void { try { canalPendencias()?.postMessage('alterado'); } catch { /* notificação é opcional */ } }
+
 export const consultaTemPendenciaLocal = consultaTemPendenciaLocalImpl;   // E2.8: implementação movida para `pendencias-locais.ts` (mesmo comportamento)
-
-export function persistirConsultasPendentes(consultations: Consultation[]): void {
-  if (typeof window === 'undefined') return;
-  const pendentes = consultations.filter(consultaTemPendenciaLocal);
-  try {
-    if (pendentes.length === 0) {
-      localStorage.removeItem(KEY_CONSULTAS_PENDENTES);
-    } else {
-      localStorage.setItem(KEY_CONSULTAS_PENDENTES, JSON.stringify(pendentes));
-    }
-  } catch {
-    // localStorage indisponível (modo privado, quota excedida) — a
-    // perda de recuperação-pós-reload é aceitável; nunca trava a UI.
-  }
-}
-
-/**
- * Restaura consultas pendentes de uma sessão anterior da MESMA aba
- * (reload/crash, não logout — `clearTokens()` já limpa esta chave no
- * logout). Uma consulta restaurada com status `syncing` é normalizada
- * para `failed`: o reload interrompeu a tentativa em voo — não há
- * requisição de fato em andamento mais nenhuma, então mostrar um
- * spinner permanente seria uma mentira; `failed` com retry explícito é
- * honesto sobre o que realmente se sabe.
- */
-export function restaurarConsultasPendentes(): Consultation[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(KEY_CONSULTAS_PENDENTES);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    // Estrutura ilegível numa entrada NÃO descarta as demais (e nada é apagado do que é legível — inclusive `bloqueio_dto`).
-    return (parsed as unknown[]).filter((c): c is Consultation => !!c && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string').map((c) => {
-      let r = c;
-      if (r.sync?.consulta?.status === 'syncing') {
-        r = { ...r, sync: { ...r.sync, consulta: { ...r.sync.consulta, status: 'failed', error: 'Sincronização interrompida (recarregamento da página) — tentando novamente' } } };
-      }
-      // RM-107.1.1-E2.4: um "syncing" persistido da prescrição seria uma mentira após o reload (não há requisição em voo).
-      if (r.sync?.prescricao?.status === 'syncing') {
-        r = { ...r, sync: { ...r.sync, prescricao: { ...r.sync.prescricao, status: 'failed', error_kind: 'interrompida', error: 'Envio da prescrição interrompido (recarregamento da página) — não confirmado pelo servidor' } } };
-      }
-      return r;
-    });
-  } catch {
-    return [];
-  }
-}
 
 export interface RegisterData {
   email: string; senha: string; perfil: string; crm?: string; especialidade?: string; uf?: string;
@@ -1234,6 +1193,8 @@ interface AppContextType {
     demoMode: boolean;
     appMode: typeof APP_MODE;
     identidadeVerificada: boolean;
+    /** E2.8.4: a migração do armazenamento antigo terminou (ou falhou de forma declarada) e o IndexedDB pode ser lido/escrito. */
+    armazenamentoPronto: boolean;
     login: (email: string, senha: string) => Promise<void>;
     register: (dados: RegisterData) => Promise<void>;
     logout: () => Promise<void>;
@@ -1282,6 +1243,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   // RM-107.1.1-E2.8: id do usuário cuja sessão foi VERIFICADA pelo servidor (null = não verificada).
   const [identidadeVerificada, setIdentidadeVerificada] = useState<string | null>(null);
+  // E2.8.4: o armazenamento transacional só é usado depois que a migração do localStorage terminou (ou falhou de forma declarada).
+  const [armazenamentoPronto, setArmazenamentoPronto] = useState(false);
   // Evita re-disparar a sincronização automática a cada atualização de
   // status de sync (o efeito abaixo reage a mudanças em activeConsultation,
   // e SET_SYNC_STATE também muda essa referência) — sem isso, cada
@@ -1320,23 +1283,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // clínico sobreviver a um logout continua intacta.
   // RM-107.1.1-E2.8: a restauração só ocorre para o PROPRIETÁRIO com sessão VERIFICADA PELO SERVIDOR (`identidadeVerificada`) — nunca no mount,
   // nunca para token apenas "presente", nunca de outro proprietário. O formato legado (sem dono) fica em quarentena (não é carregado aqui).
+  // E2.8.4: migração IDEMPOTENTE do localStorage → IndexedDB (uma vez por início; segura com várias abas). Falha/bloqueio é DECLARADO ao usuário; o
+  // localStorage de origem permanece intacto e a migração é retomada no próximo início.
   useEffect(() => {
-    if (IS_DEMO_MODE || !identidadeVerificada || identidadeVerificada !== state.currentUser?.id) return;
-    const restauradas = carregarPendencias(identidadeVerificada);
-    if (restauradas.length > 0) dispatch({ type: 'RESTORE_PENDING_CONSULTATIONS', payload: restauradas });
-  }, [identidadeVerificada, state.currentUser?.id]);
+    if (IS_DEMO_MODE || !useRealBackend) return;
+    let vivo = true;
+    void migrarLocalStorageParaIdb().then((r) => {
+      if (!vivo) return;
+      if (r.estado === 'falhou' || r.estado === 'bloqueada_ilegivel') {
+        toast.error('Não foi possível migrar as pendências antigas deste navegador para o novo armazenamento (' + (r.motivo ?? r.estado) + '). Elas NÃO foram apagadas e serão tentadas de novo no próximo início.', { id: 'migracao-pendencias', duration: Infinity });
+      }
+      setArmazenamentoPronto(true);
+    });
+    return () => { vivo = false; };
+  }, []);
 
-  // RM-45: persiste o subconjunto pendente sempre que `state.consultations`
-  // muda — mantém a recuperação após reload atualizada em tempo real,
-  // sem exigir uma ação explícita do médico.
-  // E2.8: persiste SOMENTE sob o proprietário verificado (nunca antes da verificação, nunca sem dono). `salvarPendencias` não apaga registros do
-  // proprietário que ainda não foram restaurados nem toca registros de outros proprietários (merge por id).
   useEffect(() => {
-    if (IS_DEMO_MODE || !identidadeVerificada || identidadeVerificada !== state.currentUser?.id) return;
-    salvarPendencias(identidadeVerificada, state.consultations);
-    // E2.8.1: outra aba alterou o mesmo registro — a gravação desta aba foi RECUSADA (sem sobrescrita silenciosa); avisa para recarregar.
-    if (ultimosConflitos.length > 0) toast.warning('Outra aba do navegador alterou pendências locais desta conta. Recarregue a página para ver a versão mais recente; a alteração desta aba não sobrescreveu a outra.', { id: 'pendencias-conflito-abas' });
-  }, [state.consultations, identidadeVerificada, state.currentUser?.id]);
+    if (IS_DEMO_MODE || !armazenamentoPronto || !identidadeVerificada || identidadeVerificada !== state.currentUser?.id) return;
+    let vivo = true;
+    void carregarPendencias(identidadeVerificada).then((r) => {
+      if (!vivo) return;
+      if (!r.ok) { toast.error('Armazenamento local indisponível (' + r.motivo + '): as pendências guardadas neste dispositivo NÃO puderam ser carregadas e novas pendências NÃO serão salvas.', { id: 'armazenamento-indisponivel', duration: Infinity }); return; }
+      if (r.consultas.length > 0) dispatch({ type: 'RESTORE_PENDING_CONSULTATIONS', payload: r.consultas });
+    });
+    return () => { vivo = false; };
+  }, [armazenamentoPronto, identidadeVerificada, state.currentUser?.id]);
+
+  // RM-45: persiste o subconjunto pendente sempre que `state.consultations` muda.
+  // E2.8: SOMENTE sob o proprietário verificado. E2.8.4: UMA transação IndexedDB por gravação (leitura + compare-and-swap de revisão + escrita); conflito ⇒ a
+  // gravação DESTE registro é RECUSADA (nunca sobrescreve em silêncio) e o usuário é avisado; falha de armazenamento é DECLARADA (nunca sucesso simulado).
+  useEffect(() => {
+    if (IS_DEMO_MODE || !armazenamentoPronto || !identidadeVerificada || identidadeVerificada !== state.currentUser?.id) return;
+    void salvarPendenciasAtomico(identidadeVerificada, state.consultations).then((r) => {
+      if (!r.ok) { toast.error('Não foi possível salvar as pendências neste dispositivo (armazenamento ' + r.motivo + '). Elas podem ser perdidas se a página for fechada.', { id: 'armazenamento-indisponivel', duration: Infinity }); return; }
+      if (r.conflitos.length > 0) toast.warning('Outra aba do navegador alterou pendências locais desta conta. Recarregue a página para ver a versão mais recente; a alteração desta aba não sobrescreveu a outra.', { id: 'pendencias-conflito-abas', duration: 10000 });
+      avisarOutrasAbas();
+    });
+  }, [state.consultations, armazenamentoPronto, identidadeVerificada, state.currentUser?.id]);
 
   // E2.8: verificação de identidade NO SERVIDOR para uma sessão restaurada de um token existente (login/registro já provam a identidade).
   useEffect(() => {
@@ -1348,6 +1331,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void authApi.verificarSessao().then((r) => { if (!cancelado && r.ok && r.id === uid) setIdentidadeVerificada(uid); });
     return () => { cancelado = true; };
   }, [state.currentUser, identidadeVerificada]);
+
+  // E2.8.3: toda requisição desta aba fica AMARRADA à conta que ela exibe (token compartilhado entre abas): token de outro usuário ⇒ nada é enviado.
+  useEffect(() => {
+    const u = state.currentUser;
+    authApi.definirIdentidadeEsperada(!u || u.demo || IS_DEMO_MODE || !useRealBackend ? null : u.id);
+  }, [state.currentUser]);
+  // E2.8.4: sem Web Locks (ou contexto não seguro) NÃO há exclusão de envio/descarte entre abas; o armazenamento continua transacional.
+  useEffect(() => {
+    if (IS_DEMO_MODE || !useRealBackend || exclusaoMutuaDisponivel()) return;
+    toast.warning('Este navegador/contexto não oferece Web Locks: o descarte de pendências fica indisponível e, com várias abas, um envio pode ser repetido (com a MESMA chave de idempotência, sem duplicar a prescrição no servidor).', { id: 'sem-web-locks', duration: Infinity });
+  }, []);
+  // E2.8.2: coerência entre abas. As credenciais são COMPARTILHADAS (localStorage): se outra aba fizer login com OUTRO usuário ou logout, esta aba não pode
+  // continuar exibindo/enviando dados do usuário anterior sob um token novo. O evento `storage` é só NOTIFICAÇÃO — a consistência dos dados vem do lock + CAS.
+  const estadoRef = useRef(state); const identidadeRef = useRef(identidadeVerificada); const armazenamentoRef = useRef(armazenamentoPronto);
+  useEffect(() => { estadoRef.current = state; identidadeRef.current = identidadeVerificada; armazenamentoRef.current = armazenamentoPronto; });
+  useEffect(() => {
+    if (typeof window === 'undefined' || IS_DEMO_MODE) return;
+    const aoMudarArmazenamento = (e: StorageEvent) => {
+      const atual = estadoRef.current; const dono = identidadeRef.current;
+      if (e.key === null || e.key === 'prescreve_ai_access_token') {
+        const u = getCurrentUser();
+        if ((u?.id ?? null) === (atual.currentUser?.id ?? null)) return;
+        // Última gravação do que esta aba ainda tem, ANTES de trocar de identidade (transação + CAS; nunca sobrescreve conflito).
+        if (dono && dono === atual.currentUser?.id) void salvarPendenciasAtomico(dono, atual.consultations).catch(() => undefined);
+        sessaoEpochRef.current += 1; hidratadoParaUsuario.current = null; setIdentidadeVerificada(null); limparTrilhaDaSessao();
+        dispatch({ type: 'RESET_SESSION_DATA' });
+        dispatch({ type: 'SET_USER', payload: u });
+        toast.info(u ? 'A conta foi trocada em outra aba. Esta aba passou a usar a nova conta; as pendências da conta anterior permanecem guardadas para ela.' : 'A sessão foi encerrada em outra aba.', { duration: 8000, id: 'sessao-outra-aba' });
+        return;
+      }
+    };
+    window.addEventListener('storage', aoMudarArmazenamento);
+    // E2.8.4: NOTIFICAÇÃO (BroadcastChannel + foco) de que outra aba gravou pendências — apenas avisa; a consistência vem das transações IndexedDB.
+    const checarDefasados = () => {
+      const atual = estadoRef.current; const dono = identidadeRef.current;
+      if (!dono || dono !== atual.currentUser?.id) return;
+      void registrosDefasados(dono, atual.consultations.map((c) => c.id)).then((d) => {
+        if (d.length > 0) toast.warning('Outra aba alterou pendências locais que esta aba também tem abertas. Recarregue a página antes de editar ou reenviar.', { id: 'pendencias-defasadas', duration: 10000 });
+      });
+    };
+    const canal = canalPendencias(); if (canal) canal.onmessage = checarDefasados;
+    window.addEventListener('focus', checarDefasados);
+    return () => { window.removeEventListener('storage', aoMudarArmazenamento); window.removeEventListener('focus', checarDefasados); if (canal) canal.onmessage = null; };
+  }, []);
 
   // RM-44: carrega a PRIMEIRA página do histórico sob demanda/paginação
   // real (substitui a busca única de 50 registros do RM-42).
@@ -1440,16 +1467,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     registrarEventoSessao({ tipo: 'tentativa_sync', consulta_id: c.id });
 
     try {
-      const resultado = await executarSincronizacaoConsulta(c, {
+      // E2.8.2: o envio de uma consulta é EXCLUSIVO entre abas (lock por consulta, sem esperar) e é precedido de reconciliação com o armazenamento:
+      // adota chaves de idempotência já gravadas, adota estados já CONFIRMADOS por outra aba (nunca reverte synced) e grava as chaves ANTES do POST.
+      const estadosFinais: Record<string, ResourceSyncState> = {};   // E2.8.3: últimos estados terminais por recurso, para gravá-los antes de soltar o lock de envio
+      const dispatchObservado: typeof dispatch = (a) => {
+        if (a.type === 'SET_SYNC_STATE' && a.payload.consultaId === c.id && a.payload.state.status !== 'syncing') estadosFinais[a.payload.resource] = a.payload.state;
+        dispatch(a);
+      };
+      const executar = (cc: Consultation) => executarSincronizacaoConsulta(cc, {
         criar: (dados) => consultaApi.criar(dados) as Promise<{ id?: string }>,
         criarDiagnostico: (dados) => consultaApi.criarDiagnostico(dados) as Promise<{ id?: string }>,
         salvarRisco: (consulta_id, score, idempotency_key) =>
           consultaApi.salvarRisco(consulta_id, score, idempotency_key) as Promise<{ id?: string }>,
         criarPrescricao: (dados) => consultaApi.criarPrescricao(dados) as Promise<{ id?: string }>,
-        dispatch,
+        dispatch: dispatchObservado,
         sessaoValida: () => sessaoEpochRef.current === epoch,
         isAuthenticated: () => authApi.isAuthenticated(),
       });
+      const dono = c.proprietario_id ?? getCurrentUser()?.id;
+      let resultado: ResultadoSincronizacaoConsulta;
+      if (!dono || IS_DEMO_MODE || !useRealBackend || isDemoConsultationId(c.id)) {
+        resultado = await executar(c);
+      } else if (identidadeRef.current !== dono || !armazenamentoRef.current) {
+        // E2.8.4: NUNCA transmitir uma pendência cuja chave/estado não possa ser persistido de forma confirmada (identidade ainda não confirmada pelo
+        // servidor ou armazenamento ainda não pronto ⇒ nada é gravado ⇒ nada é enviado).
+        toast.warning('Envio adiado: a identidade da sessão ou o armazenamento local ainda não foram confirmados. Tente novamente em instantes.', { duration: 6000 });
+        return;
+      } else {
+        const lk = await comExclusao<ResultadoSincronizacaoConsulta>(lockEnvio(dono, c.id), async () => {
+          const r = await reconciliarParaEnvio(dono, c, newIdempotencyKey);   // UMA transação: adota/gera e GRAVA a chave antes do POST
+          if (!r.ok) {
+            toast.error('Envio BLOQUEADO: não foi possível gravar a chave de idempotência neste dispositivo (armazenamento ' + r.motivo + '). Nada foi enviado.', { duration: 8000 });
+            return { consulta: 'local' } as ResultadoSincronizacaoConsulta;
+          }
+          if (sessaoEpochRef.current === epoch) {
+            for (const [recurso, st] of Object.entries(r.confirmadosEmOutraAba)) {
+              dispatch({ type: 'SET_SYNC_STATE', payload: { consultaId: c.id, resource: recurso as 'consulta', state: st as never } });
+            }
+          }
+          if (r.removidoEmOutraAba) { toast.warning('Esta pendência foi concluída ou descartada em outra aba. Nada foi reenviado; recarregue a página para ver o estado atual.', { duration: 8000 }); return { consulta: 'local' } as ResultadoSincronizacaoConsulta; }
+          if (r.nadaAEnviar) { toast.info('Esta consulta já foi confirmada pelo servidor em outra aba — nada a reenviar.', { duration: 6000 }); return { consulta: 'synced', ...(c.prescricao ? { prescricao: 'synced' } : {}) } as ResultadoSincronizacaoConsulta; }
+          const res = await executar(r.consulta);
+          // resultado gravado (transação) ANTES de soltar o lock de envio
+          await registrarEstadosDeSync(dono, c.id, estadosFinais as never);
+          avisarOutrasAbas();
+          return res;
+        }, { ifAvailable: true });
+        if (!lk.executou) { toast.info('Esta consulta já está sendo enviada em outra aba. Aguarde a confirmação (sem envio duplicado).', { duration: 6000 }); return; }
+        resultado = lk.valor;
+      }
 
       registrarEventoSessao({ tipo: 'resultado_sync', consulta_id: c.id, detalhe: `consulta=${resultado.consulta};prescricao=${resultado.prescricao ?? 'n/a'}` });
       if (resultado.consulta === 'failed') {
@@ -1541,6 +1607,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appMode: APP_MODE,
     /** E2.8: a sessão foi verificada pelo servidor para o usuário atual (pré-requisito para restaurar/mostrar pendências locais). */
     identidadeVerificada: !!state.currentUser && identidadeVerificada === state.currentUser.id,
+    armazenamentoPronto,
     login, register, logout,
   };
 
