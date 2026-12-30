@@ -44,6 +44,8 @@ export interface EntradaEstados {
   regraPediatricaUsada: boolean;
   frequenciaIndeterminada: boolean;
   bloqueadoPorAlturaAusente: boolean;
+  /** RM-108: motivo pelo qual o motor não calculou a dose (falha fechada). */
+  doseNaoCalculavel?: string;
   /** Quantidade de alertas 🚨 que NÃO são os dois bloqueios internos acima (ou seja, bloqueios de segurança já existentes). */
   criticosDeSeguranca: number;
 }
@@ -69,6 +71,11 @@ export function derivarAvaliacaoDose(e: EntradaEstados): AvaliacaoDose {
     aplicaveis.add('dados_invalidos');
     lim.push({ codigo: 'dados_invalidos', mensagem: 'Idade, peso ou altura informados são inválidos (não numéricos, negativos ou zero); o valor calculado não é confiável.' });
   }
+  if (e.doseNaoCalculavel) {
+    // Criança sem regra pediátrica utilizável: o estado certo é o da REGRA (adicionado abaixo); os dados do paciente estão completos.
+    if (!(e.usarDosePediatricaPorIdade && !e.doseKgPediatricaPositiva)) aplicaveis.add('dados_insuficientes');
+    lim.push({ codigo: 'dose_nao_calculada', mensagem: `Dose não calculada: ${e.doseNaoCalculavel}` });
+  }
   if (e.frequenciaIndeterminada || e.bloqueadoPorAlturaAusente) {
     aplicaveis.add('dados_insuficientes');
     if (e.frequenciaIndeterminada) lim.push({ codigo: 'frequencia_indeterminada', mensagem: 'Frequência não determinável automaticamente; a dose total diária não foi calculada.' });
@@ -76,11 +83,11 @@ export function derivarAvaliacaoDose(e: EntradaEstados): AvaliacaoDose {
   }
   if (e.usarDosePediatricaPorIdade && e.temRegraPediatrica && !e.doseKgPediatricaPositiva) {
     aplicaveis.add('regra_incompativel');
-    lim.push({ codigo: 'regra_pediatrica_incompativel', mensagem: 'Existe regra pediátrica cadastrada, mas ela não é utilizável pelo motor (dose por kg ausente ou não positiva); o cálculo seguiu o ramo adulto do motor. Comportamento existente, em avaliação (D1).' });
+    lim.push({ codigo: 'regra_pediatrica_incompativel', mensagem: 'Existe regra pediátrica cadastrada, mas ela não é utilizável pelo motor (dose por kg ausente ou não positiva); nenhuma dose foi calculada e a dose de adulto NÃO foi usada no lugar.' });
   }
   if (e.usarDosePediatricaPorIdade && !e.temRegraPediatrica) {
     aplicaveis.add('regra_inexistente');
-    lim.push({ codigo: 'regra_pediatrica_nao_cadastrada', mensagem: 'Não há regra pediátrica cadastrada para este medicamento; o cálculo seguiu o ramo adulto do motor. Comportamento existente, em avaliação (D1). Não indica que o uso pediátrico seja apropriado ou não.' });
+    lim.push({ codigo: 'regra_pediatrica_nao_cadastrada', mensagem: 'Não há regra pediátrica cadastrada para este medicamento; nenhuma dose foi calculada e a dose de adulto NÃO foi usada no lugar. Não indica que o uso pediátrico seja apropriado ou não.' });
   }
   if (e.adolescente && e.temRegraPediatrica && !e.regraPediatricaUsada) {
     aplicaveis.add('avaliacao_especifica_necessaria');

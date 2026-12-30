@@ -9,19 +9,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+
 import { toast } from 'sonner';
 import { Plus, Trash2, AlertTriangle, Loader2, CheckCircle } from 'lucide-react';
 import { analyzeClinical } from '@/lib/clinical-decision-support';
+import { idadeEmAnos } from '@/lib/receita';
 
 const COMORBIDADES_COMUNS = [
   'Hipertensão Arterial', 'Diabetes Mellitus Tipo 2', 'Dislipidemia', 'Obesidade',
   'Insuficiência Cardíaca', 'Doença Arterial Coronariana', 'DPOC', 'Asma',
   'Hipotireoidismo', 'Doença Renal Crônica', 'Hepatopatia',
 ];
+
+const CAMPO_SELECT = 'mt-1 h-9 w-full rounded-md border border-input bg-white px-2 text-sm';
 
 interface AnamneseFormProps {
   consultationId: string;
@@ -46,8 +49,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
     comorbidades: [],
     medicamentos_em_uso: [],
     alergias: [],
-    gestante: false,
-    lactante: false,
+    alergias_status: 'nao_informado',
     funcao_renal: {},
     funcao_hepatica: {},
   });
@@ -116,6 +118,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
   const addAlergia = () => {
     setForm(prev => ({
       ...prev,
+      alergias_status: 'informadas',
       alergias: [
         ...prev.alergias,
         { id: Date.now().toString(), substancia: '', tipo: 'medicamento' as const },
@@ -124,7 +127,10 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
   };
 
   const removeAlergia = (id: string) => {
-    setForm(prev => ({ ...prev, alergias: prev.alergias.filter(a => a.id !== id) }));
+    setForm(prev => {
+      const alergias = prev.alergias.filter(a => a.id !== id);
+      return { ...prev, alergias, alergias_status: alergias.length ? 'informadas' : 'nao_informado' };
+    });
   };
 
   const updateAlergia = (id: string, field: string, value: string | null) => {
@@ -141,10 +147,14 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
       return;
     }
     setLoading(true);
-    await new Promise(r => setTimeout(r, 1500)); // Simula processamento IA
 
+    // Linha em branco não é alergia; sem nenhuma preenchida, a pergunta continua sem resposta.
+    const alergias = form.alergias.filter(a => a.substancia.trim());
     const anamnese: Anamnesis = {
       ...form,
+      alergias,
+      alergias_status: alergias.length ? 'informadas' : form.alergias_status === 'informadas' ? 'nao_informado' : form.alergias_status,
+      medicamentos_em_uso: form.medicamentos_em_uso.filter(m => m.nome.trim()),
       imc: imc ?? undefined,
       created_at: new Date().toISOString(),
     };
@@ -156,14 +166,14 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
     const apoioClinico = analyzeClinical(anamnese);
     dispatch({ type: 'UPDATE_DIAGNOSTIC', payload: apoioClinico });
     setLoading(false);
-    toast.success('Anamnese registrada! IA analisando dados clínicos...');
+    toast.success('Anamnese registrada.');
     onComplete();
   };
 
   return (
     <div className="space-y-4">
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="grid grid-cols-6 w-full">
+        <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-6 w-full">
           <TabsTrigger value="queixa" className="text-xs">Queixa</TabsTrigger>
           <TabsTrigger value="vitais" className="text-xs">Sinais Vitais</TabsTrigger>
           <TabsTrigger value="laboratorio" className="text-xs">Laboratório</TabsTrigger>
@@ -214,22 +224,58 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
                 />
               </div>
 
-              {/* Gestação / Lactação */}
-              <div className="flex gap-8 pt-2">
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.gestante} onCheckedChange={v => set('gestante', v)} />
-                  <Label className="text-sm">Gestante</Label>
-                  {form.gestante && (
-                    <Badge variant="destructive" className="text-xs ml-1">GESTANTE</Badge>
-                  )}
+              {/* Dados que mudam a dose e a segurança. Sem resposta = não informado, nunca "não". */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-2">
+                <div>
+                  <Label htmlFor="an-nasc" className="text-xs font-medium text-slate-700">Data de nascimento</Label>
+                  <Input
+                    id="an-nasc" type="date" className="mt-1" value={form.data_nascimento ?? ''}
+                    onChange={e => {
+                      const nasc = e.target.value;
+                      const idade = idadeEmAnos(nasc);
+                      setForm(prev => ({ ...prev, data_nascimento: nasc || undefined, idade: idade ?? prev.idade }));
+                    }}
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.lactante} onCheckedChange={v => set('lactante', v)} />
-                  <Label className="text-sm">Lactante</Label>
-                  {form.lactante && (
-                    <Badge variant="destructive" className="text-xs ml-1">LACTANTE</Badge>
-                  )}
+                <div>
+                  <Label htmlFor="an-idade" className="text-xs font-medium text-slate-700">Idade (anos)</Label>
+                  <Input
+                    id="an-idade" type="number" min={0} max={130} className="mt-1" value={form.idade ?? ''}
+                    onChange={e => {
+                      const n = Number(e.target.value);
+                      const valida = e.target.value !== '' && n >= 0 && n <= 130;
+                      setForm(prev => ({ ...prev, idade: valida ? n : undefined, data_nascimento: undefined }));
+                    }}
+                  />
                 </div>
+                <div>
+                  <Label htmlFor="an-sexo" className="text-xs font-medium text-slate-700">Sexo</Label>
+                  <select
+                    id="an-sexo" className={CAMPO_SELECT} value={form.sexo ?? ''}
+                    onChange={e => {
+                      const sexo = (e.target.value || undefined) as Anamnesis['sexo'];
+                      setForm(prev => ({ ...prev, sexo, ...(sexo === 'M' ? { gestante: undefined, lactante: undefined } : {}) }));
+                    }}
+                  >
+                    <option value="">Não informado</option>
+                    <option value="F">Feminino</option>
+                    <option value="M">Masculino</option>
+                  </select>
+                </div>
+                {form.sexo !== 'M' && (['gestante', 'lactante'] as const).map(campo => (
+                  <div key={campo}>
+                    <Label htmlFor={`an-${campo}`} className="text-xs font-medium text-slate-700">{campo === 'gestante' ? 'Gestante' : 'Lactante'}</Label>
+                    <select
+                      id={`an-${campo}`} className={CAMPO_SELECT}
+                      value={form[campo] === undefined ? '' : form[campo] ? 'sim' : 'nao'}
+                      onChange={e => set(campo, e.target.value === '' ? undefined : e.target.value === 'sim')}
+                    >
+                      <option value="">Não informado</option>
+                      <option value="nao">Não</option>
+                      <option value="sim">Sim</option>
+                    </select>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -239,16 +285,16 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
         <TabsContent value="vitais" className="space-y-4 mt-4">
           <Card>
             <CardHeader><CardTitle className="text-sm">Sinais Vitais</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-4 gap-4">
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { label: 'PA Sistólica (mmHg)', key: 'pa_sistolica', placeholder: '120' },
-                { label: 'PA Diastólica (mmHg)', key: 'pa_diastolica', placeholder: '80' },
-                { label: 'FC (bpm)', key: 'fc', placeholder: '72' },
-                { label: 'FR (irpm)', key: 'fr', placeholder: '16' },
-                { label: 'Temperatura (°C)', key: 'temperatura', placeholder: '36.5' },
-                { label: 'SpO2 (%)', key: 'spo2', placeholder: '98' },
-                { label: 'Glasgow', key: 'glasgow', placeholder: '15' },
-                { label: 'Dor (0-10)', key: 'dor', placeholder: '0' },
+                { label: 'PA Sistólica (mmHg)', key: 'pa_sistolica', placeholder: 'ex.: 120' },
+                { label: 'PA Diastólica (mmHg)', key: 'pa_diastolica', placeholder: 'ex.: 80' },
+                { label: 'FC (bpm)', key: 'fc', placeholder: 'ex.: 72' },
+                { label: 'FR (irpm)', key: 'fr', placeholder: 'ex.: 16' },
+                { label: 'Temperatura (°C)', key: 'temperatura', placeholder: 'ex.: 36,5' },
+                { label: 'SpO2 (%)', key: 'spo2', placeholder: 'ex.: 98' },
+                { label: 'Glasgow', key: 'glasgow', placeholder: 'ex.: 15' },
+                { label: 'Dor (0-10)', key: 'dor', placeholder: 'ex.: 0' },
               ].map(({ label, key, placeholder }) => (
                 <div key={key}>
                   <Label className="text-xs text-slate-600">{label}</Label>
@@ -266,13 +312,13 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
 
           <Card>
             <CardHeader><CardTitle className="text-sm">Antropometria</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-4 gap-4">
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <Label className="text-xs text-slate-600">Peso (kg)</Label>
                 <Input
                   type="number"
                   className="mt-1"
-                  placeholder="70"
+                  placeholder="ex.: 70"
                   value={form.peso ?? ''}
                   onChange={e => set('peso', e.target.value ? Number(e.target.value) : undefined)}
                 />
@@ -283,7 +329,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
                   type="number"
                   step="0.01"
                   className="mt-1"
-                  placeholder="1.70"
+                  placeholder="ex.: 1,70"
                   value={form.altura ?? ''}
                   onChange={e => set('altura', e.target.value ? Number(e.target.value) : undefined)}
                 />
@@ -308,7 +354,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
         <TabsContent value="laboratorio" className="space-y-4 mt-4">
           <Card>
             <CardHeader><CardTitle className="text-sm">Exames Laboratoriais</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-4 gap-4">
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 { label: 'Glicemia Jejum (mg/dL)', key: 'glicemia' },
                 { label: 'HbA1c (%)', key: 'hba1c' },
@@ -320,6 +366,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
                 { label: 'Leucócitos (mil/mm³)', key: 'leuco' },
                 { label: 'Plaquetas (mil/mm³)', key: 'plaquetas' },
                 { label: 'PCR (mg/L)', key: 'pcr' },
+                { label: 'Potássio (mEq/L)', key: 'potassio' },
                 { label: 'TSH (mUI/L)', key: 'tsh' },
                 { label: 'T4 Livre (ng/dL)', key: 't4l' },
               ].map(({ label, key }) => (
@@ -338,7 +385,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
 
           <Card>
             <CardHeader><CardTitle className="text-sm">Função Renal</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-4 gap-4">
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 { label: 'Creatinina (mg/dL)', key: 'creatinina' },
                 { label: 'Ureia (mg/dL)', key: 'ureia' },
@@ -376,7 +423,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
 
           <Card>
             <CardHeader><CardTitle className="text-sm">Função Hepática</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-4 gap-4">
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 { label: 'TGO / AST (U/L)', key: 'tgo' },
                 { label: 'TGP / ALT (U/L)', key: 'tgp' },
@@ -529,7 +576,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
                 <p className="text-xs text-slate-400 text-center py-4">Nenhum medicamento cadastrado</p>
               )}
               {form.medicamentos_em_uso.map(med => (
-                <div key={med.id} className="grid grid-cols-5 gap-2 items-center">
+                <div key={med.id} className="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
                   <Input
                     placeholder="Medicamento"
                     value={med.nome}
@@ -573,10 +620,20 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
             </CardHeader>
             <CardContent className="space-y-3">
               {form.alergias.length === 0 && (
-                <p className="text-xs text-slate-400 text-center py-4">Nenhuma alergia registrada</p>
+                <div>
+                  <Label htmlFor="an-alergias" className="text-xs font-medium text-slate-700">O paciente tem alergia?</Label>
+                  <select
+                    id="an-alergias" className={CAMPO_SELECT} value={form.alergias_status ?? 'nao_informado'}
+                    onChange={e => { if (e.target.value === 'informadas') addAlergia(); else set('alergias_status', e.target.value); }}
+                  >
+                    <option value="nao_informado">Não informado</option>
+                    <option value="sem_alergias_conhecidas">Sem alergias conhecidas</option>
+                    <option value="informadas">Sim, quero registrar</option>
+                  </select>
+                </div>
               )}
               {form.alergias.map(al => (
-                <div key={al.id} className="grid grid-cols-5 gap-2 items-center">
+                <div key={al.id} className="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
                   <Input
                     placeholder="Substância / Medicamento"
                     value={al.substancia}
@@ -637,7 +694,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
       {/* Submit */}
       <div className="flex justify-between items-center pt-2">
         <p className="text-xs text-slate-400">
-          * Os campos marcados são obrigatórios. Os dados serão processados pela IA clínica.
+          * Os campos marcados são obrigatórios.
         </p>
         <Button
           onClick={handleSubmit}

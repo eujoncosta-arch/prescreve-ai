@@ -6,19 +6,19 @@ import {
   buscarMedicamento,
   calcularDosagem,
   detectarPopulacao,
-  idadeDias,
   labelPopulacao,
   corPopulacao,
   labelFrequencia,
   formatarDose,
   formatarVolume,
+  numeroPt,
   type MedicamentoDosagem,
-  
   type ResultadoDosagem,
 } from '@/lib/dosing-engine';
+import { normalizarIdade, UNIDADES_IDADE, type ResultadoIdade, type UnidadeIdade } from '@/lib/age-contract';
 import {
   Search, Pill, User, Weight, Ruler, Calculator, ChevronDown,
-  ChevronUp, CheckCircle2, AlertTriangle, XCircle, BookOpen,
+  ChevronUp, AlertTriangle, XCircle, BookOpen,
   FlaskConical, Info, Shield, RotateCcw, Baby, Activity,
   Beaker, Clock,
 } from 'lucide-react';
@@ -37,11 +37,28 @@ function labelVia(via: string) {
 // ─── Paciente form ────────────────────────────────────────────────────────────
 
 interface Paciente {
-  anos: string;
-  meses: string;
-  dias_idade: string;
+  idade: string;
+  unidade_idade: UnidadeIdade;
   peso: string;
   altura: string;
+  tfg: string;
+}
+
+const PACIENTE_VAZIO: Paciente = { idade: '', unidade_idade: 'anos', peso: '', altura: '', tfg: '' };
+
+/**
+ * Número digitado no formato brasileiro ("7,5"). Campo vazio = undefined; texto que não é um número
+ * simples = NaN, que a tela trata como inválido (nunca aproveita só o começo, como fazia parseFloat).
+ */
+function lerNumero(texto: string): number | undefined {
+  const t = texto.trim();
+  if (!t) return undefined;
+  return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+}
+
+function lerIdade(p: Paciente): ResultadoIdade {
+  const valor = lerNumero(p.idade);
+  return normalizarIdade(valor === undefined ? undefined : { valor, unidade: p.unidade_idade });
 }
 
 function PacienteStep({
@@ -50,36 +67,38 @@ function PacienteStep({
   paciente: Paciente;
   onChange: (p: Paciente) => void;
 }) {
-  function set(k: keyof Paciente, v: string) { onChange({ ...paciente, [k]: v }); }
+  function set(k: Exclude<keyof Paciente, 'unidade_idade'>, v: string) { onChange({ ...paciente, [k]: v }); }
 
-  const populacao = useMemo(() => {
-    const a = parseInt(paciente.anos) || 0;
-    const m = parseInt(paciente.meses) || 0;
-    const d = parseInt(paciente.dias_idade) || 0;
-    if (!a && !m && !d) return null;
-    return detectarPopulacao(idadeDias(a, m, d));
-  }, [paciente]);
+  const idade = useMemo(() => lerIdade(paciente), [paciente]);
+  const populacao = idade.estado === 'informada' ? detectarPopulacao(idade.idade.dias) : null;
 
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+        <label htmlFor="dosagem-idade" className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
           <User size={12} /> Idade do paciente
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {([['anos', 'Anos'], ['meses', 'Meses (0–11)'], ['dias_idade', 'Dias']] as const).map(([k, label]) => (
-            <div key={k}>
-              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{label}</label>
-              <input
-                type="number" min="0"
-                value={paciente[k]}
-                onChange={e => set(k, e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                placeholder="0"
-              />
-            </div>
-          ))}
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            id="dosagem-idade"
+            type="text" inputMode="decimal"
+            value={paciente.idade}
+            onChange={e => set('idade', e.target.value)}
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Ex: 18"
+          />
+          <select
+            aria-label="Unidade da idade"
+            value={paciente.unidade_idade}
+            onChange={e => onChange({ ...paciente, unidade_idade: e.target.value as UnidadeIdade })}
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {UNIDADES_IDADE.map(u => <option key={u} value={u}>{u}</option>)}
+          </select>
         </div>
+        {idade.estado === 'invalida' && (
+          <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{idade.detalhe}</p>
+        )}
         {populacao && (
           <div className={cn('mt-2 text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1', corPopulacao(populacao))}>
             <Baby size={11} /> {labelPopulacao(populacao)}
@@ -93,10 +112,11 @@ function PacienteStep({
             <Weight size={12} /> Peso (kg)
           </label>
           <input
-            type="number" min="0" step="0.1"
+            aria-label="Peso em kg"
+            type="text" inputMode="decimal"
             value={paciente.peso}
             onChange={e => set('peso', e.target.value)}
-            placeholder="Ex: 20.0"
+            placeholder="Ex: 20,5"
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -105,13 +125,28 @@ function PacienteStep({
             <Ruler size={12} /> Altura (cm) <span className="text-[10px] font-normal normal-case">(opcional)</span>
           </label>
           <input
-            type="number" min="0"
+            aria-label="Altura em cm"
+            type="text" inputMode="decimal"
             value={paciente.altura}
             onChange={e => set('altura', e.target.value)}
             placeholder="Ex: 110"
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="dosagem-tfg" className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide flex items-center gap-1 mb-2">
+          <Activity size={12} /> TFG / ClCr (mL/min) <span className="text-[10px] font-normal normal-case">(opcional)</span>
+        </label>
+        <input
+          id="dosagem-tfg"
+          type="text" inputMode="decimal"
+          value={paciente.tfg}
+          onChange={e => set('tfg', e.target.value)}
+          placeholder="Sem este dado, a dose não considera a função renal"
+          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
       </div>
     </div>
   );
@@ -245,7 +280,10 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
   let unidadePrimaria = '';
   let valorSecundario = '';
 
-  if (temGotas) {
+  if (resultado.apresentacao_incompativel) {
+    valorPrimario = formatarDose(resultado.dose_por_dose_mg);
+    unidadePrimaria = 'por tomada';
+  } else if (temGotas) {
     valorPrimario = `${resultado.gotas_por_dose}`;
     unidadePrimaria = 'gotas';
     valorSecundario = `≈ ${formatarVolume(resultado.volume_por_dose_mL!)}`;
@@ -254,10 +292,10 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
     unidadePrimaria = 'por dose';
   } else if (temComp) {
     const comp = resultado.comprimidos_por_dose!;
-    valorPrimario = comp % 1 === 0 ? comp.toFixed(0) : comp.toFixed(1);
+    valorPrimario = numeroPt(comp, 1);
     unidadePrimaria = resultado.unidade_resultado;
     if (comp % 1 !== 0) {
-      valorSecundario = comp === 0.5 ? '½ comprimido' : comp < 1 ? 'fracionar comprimido' : '';
+      valorSecundario = comp === 0.5 ? '½ comprimido' : 'inclui ½ comprimido';
     }
   }
 
@@ -277,11 +315,14 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
         <div className="bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20 rounded-xl p-4 mb-4 border border-indigo-100 dark:border-indigo-800">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-[11px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wide mb-0.5">Administrar por dose</p>
+              <p className="text-[11px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wide mb-0.5">{resultado.apresentacao_incompativel ? 'Dose calculada (apresentação não serve)' : 'Administrar por dose'}</p>
               <div className="flex items-baseline gap-2">
                 <span className="text-4xl font-black text-indigo-700 dark:text-indigo-300">{valorPrimario}</span>
                 <span className="text-lg font-semibold text-indigo-500 dark:text-indigo-400">{unidadePrimaria}</span>
               </div>
+              {resultado.apresentacao_incompativel && (
+                <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300 mt-1">{resultado.apresentacao_incompativel}</p>
+              )}
               {valorSecundario && (
                 <p className="text-xs text-indigo-500 dark:text-indigo-400 mt-0.5">{valorSecundario}</p>
               )}
@@ -291,10 +332,17 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
                 <Clock size={13} className="text-indigo-400" />
                 <span className="text-sm font-bold text-indigo-700 dark:text-indigo-300">{frequenciaTexto}</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{resultado.doses_por_dia}x ao dia</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{numeroPt(resultado.doses_por_dia, 1)}x ao dia</p>
             </div>
           </div>
         </div>
+
+        {resultado.aviso && (
+          <div role="alert" className="flex gap-2 mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-300 dark:border-amber-700">
+            <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-sm text-amber-800 dark:text-amber-200 font-medium">{resultado.aviso}</p>
+          </div>
+        )}
 
         {/* result rows */}
         <div className="space-y-2 mb-4">
@@ -302,20 +350,19 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
             icon={<Activity size={14} className="text-emerald-500" />}
             label="Dose por tomada"
             value={formatarDose(resultado.dose_por_dose_mg)}
-            ok={!resultado.excede_dose_maxima_dose}
+            alerta={resultado.excede_dose_maxima_dose}
           />
           <ResultRow
             icon={<Calculator size={14} className="text-blue-500" />}
             label="Dose total/dia"
             value={formatarDose(resultado.dose_total_dia_mg)}
-            ok={!resultado.excede_dose_maxima_dia}
+            alerta={resultado.excede_dose_maxima_dia}
           />
           {resultado.dose_maxima_por_dose_mg && (
             <ResultRow
               icon={<Shield size={14} className="text-amber-500" />}
               label="Dose máxima/tomada"
               value={formatarDose(resultado.dose_maxima_por_dose_mg)}
-              neutral
             />
           )}
           {resultado.dose_maxima_por_dia_mg && (
@@ -323,23 +370,27 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
               icon={<Shield size={14} className="text-amber-500" />}
               label="Dose máxima/dia"
               value={formatarDose(resultado.dose_maxima_por_dia_mg)}
-              neutral
             />
           )}
           {resultado.bsa && (
             <ResultRow
               icon={<Ruler size={14} className="text-violet-500" />}
               label="BSA calculada (Mosteller)"
-              value={`${resultado.bsa.toFixed(2)} m²`}
-              neutral
+              value={`${numeroPt(resultado.bsa, 2)} m²`}
             />
           )}
         </div>
 
-        {/* validation badges */}
+        {/* RM-108: calcular não é validar. Nenhum selo verde nem "dose validada" nesta tela. */}
         <div className="flex flex-wrap gap-2 mb-4">
-          <ValidationBadge ok={!resultado.excede_dose_maxima_dose} label="Dose/tomada validada" />
-          <ValidationBadge ok={!resultado.excede_dose_maxima_dia} label="Dose diária validada" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <Calculator size={11} /> Cálculo automático — confira antes de prescrever
+          </span>
+          {(resultado.excede_dose_maxima_dose || resultado.excede_dose_maxima_dia) && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+              <AlertTriangle size={11} /> Teto cadastrado atingido — dose limitada ao máximo
+            </span>
+          )}
           {regra.ajuste_renal && (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
               <AlertTriangle size={11} /> Ajustar em DRC
@@ -422,9 +473,9 @@ function ResultadoCard({ resultado, medicamento }: { resultado: ResultadoDosagem
   );
 }
 
-function ResultRow({ icon, label, value, ok, neutral }: {
+function ResultRow({ icon, label, value, alerta }: {
   icon: React.ReactNode; label: string; value: string;
-  ok?: boolean; neutral?: boolean;
+  alerta?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -434,59 +485,37 @@ function ResultRow({ icon, label, value, ok, neutral }: {
       </div>
       <div className="flex items-center gap-1.5">
         <span className="text-sm font-bold text-slate-800 dark:text-slate-200">{value}</span>
-        {!neutral && (
-          ok
-            ? <CheckCircle2 size={13} className="text-emerald-500" />
-            : <AlertTriangle size={13} className="text-amber-500" />
-        )}
+        {alerta && <AlertTriangle size={13} className="text-amber-500" aria-label="Teto cadastrado atingido" />}
       </div>
     </div>
-  );
-}
-
-function ValidationBadge({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <span className={cn(
-      'inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full',
-      ok
-        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-        : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-    )}>
-      {ok ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-      {label}
-    </span>
   );
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function DosagemPage() {
-  const [paciente, setPaciente] = useState<Paciente>({
-    anos: '', meses: '', dias_idade: '', peso: '', altura: '',
-  });
+  const [paciente, setPaciente] = useState<Paciente>(PACIENTE_VAZIO);
   const [medicamento, setMedicamento] = useState<MedicamentoDosagem | null>(null);
   const [formulacaoId, setFormulacaoId] = useState('');
 
-  const resultado = useMemo<ResultadoDosagem | null>(() => {
-    if (!medicamento || !formulacaoId) return null;
-    const peso = parseFloat(paciente.peso);
-    const anos = parseInt(paciente.anos) || 0;
-    const meses = parseInt(paciente.meses) || 0;
-    const dias_extra = parseInt(paciente.dias_idade) || 0;
-    if (!peso || peso <= 0) return null;
-    if (!anos && !meses && !dias_extra) return null;
-    const alt = parseFloat(paciente.altura) || undefined;
-    return calcularDosagem(peso, alt, idadeDias(anos, meses, dias_extra), medicamento, formulacaoId);
-  }, [paciente, medicamento, formulacaoId]);
+  const idade = useMemo(() => lerIdade(paciente), [paciente]);
+  const peso = lerNumero(paciente.peso);
+  const pronto = idade.estado !== 'nao_informada' && peso !== undefined && !!medicamento && !!formulacaoId;
 
-  const pronto = !!(
-    (parseInt(paciente.anos) || parseInt(paciente.meses) || parseInt(paciente.dias_idade)) &&
-    parseFloat(paciente.peso) > 0 &&
-    medicamento && formulacaoId
-  );
+  const { resultado, erroEntrada } = useMemo<{ resultado: ResultadoDosagem | null; erroEntrada: string | null }>(() => {
+    const falha = (erroEntrada: string | null) => ({ resultado: null, erroEntrada });
+    if (!pronto || !medicamento) return falha(null);
+    if (idade.estado !== 'informada') return falha(idade.estado === 'invalida' ? idade.detalhe : null);
+    if (peso === undefined || !Number.isFinite(peso) || peso <= 0) return falha('Peso inválido: informe um número em kg (ex.: 7,5).');
+    const altura = lerNumero(paciente.altura);
+    if (altura !== undefined && !(altura >= 20 && altura <= 250)) return falha('Altura inválida: informe em centímetros (ex.: 110).');
+    const tfg = lerNumero(paciente.tfg);
+    if (tfg !== undefined && !Number.isFinite(tfg)) return falha('TFG/ClCr inválida: informe um número em mL/min.');
+    return { resultado: calcularDosagem(peso, altura, idade.idade.dias, medicamento, formulacaoId, { tfg_ml_min: tfg }), erroEntrada: null };
+  }, [pronto, idade, peso, paciente.altura, paciente.tfg, medicamento, formulacaoId]);
 
   function reset() {
-    setPaciente({ anos: '', meses: '', dias_idade: '', peso: '', altura: '' });
+    setPaciente(PACIENTE_VAZIO);
     setMedicamento(null);
     setFormulacaoId('');
   }
@@ -503,7 +532,7 @@ export default function DosagemPage() {
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Calculadora de Dosagem</h1>
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-sm">
-              Posologia por faixa etária • mg/kg • mg/m² • Validação de dose máxima
+              Posologia por faixa etária • mg/kg • mg/m² • Limite de dose máxima cadastrado
             </p>
           </div>
           {(medicamento || pronto) && (
@@ -550,9 +579,9 @@ export default function DosagemPage() {
         )}
 
         {pronto && !resultado && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex gap-2">
+          <div role="alert" className="mt-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex gap-2">
             <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-700 dark:text-amber-300">Não foi possível calcular. Verifique os dados ou selecione outra forma farmacêutica.</p>
+            <p className="text-sm text-amber-700 dark:text-amber-300">{erroEntrada ?? 'Não foi possível calcular. Verifique os dados ou selecione outra forma farmacêutica.'}</p>
           </div>
         )}
 

@@ -66,7 +66,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['PA semanal (primeiros 30 dias)', 'Creatinina e K+ em 2 semanas', 'Glicemia de jejum em 3 meses'],
     tags: ['HAS', 'cardiovascular', 'IECA', 'diurético'],
     favorito: true,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
@@ -86,7 +86,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['HbA1c a cada 3 meses até atingir meta', 'Creatinina e TFG anual', 'Microalbuminúria anual', 'Fundo de olho anual'],
     tags: ['DM2', 'metformina', 'glicemia', 'biguanida'],
     favorito: true,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
@@ -107,7 +107,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['Escala PHQ-9 a cada consulta', 'Avaliação de ideação suicida', 'PA e FC (primeiras semanas)'],
     tags: ['TDM', 'depressão', 'ISRS', 'sertralina', 'psiquiatria'],
     favorito: false,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
@@ -127,7 +127,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['Escala GAD-7', 'Avaliação de comorbidade depressiva', 'Aderência ao ISRS'],
     tags: ['TAG', 'ansiedade', 'ISRS', 'escitalopram', 'psiquiatria'],
     favorito: false,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
@@ -135,7 +135,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     condicao: 'Infecção do Trato Urinário',
     categoria: 'aguda',
     farmacologico: [
-      { molecula: 'Nitrofurantoína', dose: '100 mg', via: 'VO', frequencia: '2x/dia', duracao: '5 dias', notas: 'Tomar com alimentos para reduzir náusea' },
+      { molecula: 'Nitrofurantoína', dose: '100 mg', via: 'VO', frequencia: '6/6h (cápsula de macrocristais)', duracao: '5 dias', notas: 'Tomar com alimentos. 12/12h vale só para a formulação monoidratada/macrocristais de liberação modificada: conferir a apresentação. Contraindicada com ClCr < 60 mL/min e na gestação a termo.' },
     ],
     nao_farmacologico: [
       'Hidratação aumentada (≥ 2 L/dia)',
@@ -146,7 +146,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['Sintomas em 48–72h', 'Urocultura se não melhorar em 3 dias'],
     tags: ['ITU', 'infecção', 'nitrofurantoína', 'antibiótico', 'urinária'],
     favorito: false,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
@@ -154,8 +154,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     condicao: 'Asma',
     categoria: 'respiratoria',
     farmacologico: [
-      { molecula: 'Budesonida + Formoterol 80/4,5 mcg', dose: '1 jato', via: 'Inalatória', frequencia: '2x/dia (manutenção)', notas: 'Estratégia SMART: mesmo dispositivo para manutenção e resgate' },
-      { molecula: 'Salbutamol 100 mcg', dose: '2 jatos', via: 'Inalatória', frequencia: 'SOS (resgate)', notas: 'Uso frequente indica controle inadequado — reavaliar' },
+      { molecula: 'Budesonida + Formoterol 80/4,5 mcg', dose: '1 jato', via: 'Inalatória', frequencia: '2x/dia (manutenção)', notas: 'Estratégia SMART: o MESMO inalador é usado na manutenção e no resgate (não associar salbutamol de resgate). Respeitar o máximo diário de inalações da bula. Uso frequente de resgate: reavaliar o controle.' },
     ],
     nao_farmacologico: [
       'Identificar e evitar desencadeantes (ácaros, pelos, fumaça)',
@@ -167,11 +166,11 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['ACT a cada consulta', 'Número de resgates/semana', 'Espirometria com broncodilatador anual'],
     tags: ['asma', 'budesonida', 'formoterol', 'SMART', 'respiratório'],
     favorito: true,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
   {
-    nome: 'DPOC — Broncodilatador Duplo',
+    nome: 'DPOC — Broncodilatador LAMA (tiotrópio)',
     condicao: 'DPOC',
     categoria: 'respiratoria',
     farmacologico: [
@@ -187,7 +186,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     monitorizacao: ['mMRC e CAT score', 'SpO₂', 'Espirometria com BD semestral', 'Número de exacerbações/ano'],
     tags: ['DPOC', 'tiotrópio', 'LAMA', 'broncodilatador', 'respiratório'],
     favorito: false,
-    autor: 'Dr. João Silva',
+    autor: 'Modelo inicial do sistema',
     versao: 1,
   },
 ];

@@ -157,10 +157,20 @@ export const PPS_SCALE: Record<number, {
   },
 };
 
+const PPS_NAO_AVALIADO: typeof PPS_SCALE[20] = {
+  atividade: 'Não avaliado — PPS inválido (informe um múltiplo de 10 entre 10 e 100)', evidencia_doenca: 'Não avaliado', autocuidado: 'Não avaliado',
+  ingestao: 'Não avaliado', consciencia: 'Não avaliado', sobrevida_mediana: 'Não estimada', implicacoes: ['Reavaliar o PPS antes de qualquer decisão'],
+};
+
+/**
+ * RM-108: PPS 90, 70, 50 e 30 não têm descrição própria na tabela e caíam no nível 10
+ * ("Acamado; moribundo"). Usam agora o nível inferior mais próximo, com aviso.
+ */
 export function interpretPPS(pps: number): typeof PPS_SCALE[20] {
-  const keys = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
-  const rounded = keys.find(k => k <= pps) ?? 10;
-  return PPS_SCALE[rounded] ?? PPS_SCALE[10];
+  if (!Number.isFinite(pps) || pps < 10 || pps > 100) return PPS_NAO_AVALIADO;
+  const nivel = Object.keys(PPS_SCALE).map(Number).sort((a, b) => b - a).find(k => k <= pps)!;
+  const base = PPS_SCALE[nivel];
+  return nivel === pps ? base : { ...base, implicacoes: [`PPS ${pps}: sem descrição própria cadastrada; exibido o nível ${nivel}`, ...base.implicacoes] };
 }
 
 // ────────────────────────────────────────────────────────────
@@ -283,7 +293,7 @@ export const EQUIANALGESIC_TABLE: OpioidEquianalgesic[] = [
     meia_vida_h: '2–3h',
     duracao_acao_h: '4–5h',
     peculiaridades: [
-      'Potência: morfina oral 30 mg ≈ hidromorfona oral 4–6 mg',
+      'Potência: morfina oral 30 mg ≈ hidromorfona oral 7,5 mg (tabela equianalgésica MSD)',
       'Pode ser usada com cuidado em IR moderada (metabólito H3G: neuroexcitação)',
       'Alternativa à morfina em rotação',
       'Alta potência SC: útil para volumes SC menores',
@@ -303,7 +313,6 @@ export const EQUIANALGESIC_TABLE: OpioidEquianalgesic[] = [
       'Reservatório cutâneo: demora 12–24h para onset e 24h para wash-out após retirada',
       'Febre / diaforese: aumenta absorção → toxicidade',
       'NÃO usar em pacientes com febre > 38°C ou diaforese importante',
-      'Conversão: morfina SC 24h ÷ 2 = dose IV → ÷ 100 × 24 = mcg/h fentanil TD (regra prática)',
     ],
   },
   {
@@ -331,11 +340,11 @@ export const EQUIANALGESIC_TABLE: OpioidEquianalgesic[] = [
     dose_iv_sc_mg: 0.3,
     fator_oral_para_iv: 0,
     meia_vida_h: '24–42h (TD)',
-    duracao_acao_h: '72–96h (adesivo TD)',
+    duracao_acao_h: '7 dias (5–20 mcg/h) | até 96h (35–70 mcg/h)',
     peculiaridades: [
       'Agonista parcial µ: teto de efeito analgésico; seguro em IR/IH (não acumula)',
-      'Adesivo: 5/10/15/20/35/52,5/70 mcg/h — trocar a cada 3–4 dias',
-      'Conversão: buprenorfina TD 35 mcg/h ≈ morfina oral 60 mg/dia',
+      'Adesivo 5/10/15/20 mcg/h: trocar a cada 7 dias. Adesivo 35/52,5/70 mcg/h: trocar em até 96 h (4 dias). NÃO são intercambiáveis: conferir a marca',
+      'Rotação: seguir a tabela da bula da marca; a calculadora não converte (agonista parcial, sem fator linear)',
       'Seguro em IR grave e diálise',
       'Naloxona é antídoto eficaz (apesar de agonismo parcial)',
     ],
@@ -397,25 +406,36 @@ export type OpioidRoute = 'VO' | 'SC' | 'IV' | 'TD';
 
 // Tabela de conversão para morfina oral equivalente — única fonte de fatores
 // desta calculadora. Cada opioide só lista as vias com fator real conhecido.
+//
+// RM-108: fentanil TD em mcg/h (como no adesivo): 25 mcg/h ≈ 60 mg/dia de morfina oral => 2,4.
+// Sem fator, portanto BLOQUEADOS: metadona (razão varia com a dose prévia), buprenorfina TD
+// (sem fonte para fator linear) e fentanil IV (o fator 100 contradizia a tabela acima).
 const TO_MORFINA_ORAL: Partial<Record<OpioidName, Partial<Record<OpioidRoute, number>>>> = {
   morfina:     { VO: 1,    SC: 3,    IV: 3 },
   oxicodona:   { VO: 1.5,  SC: 3,    IV: 3 },
-  hidromorfona:{ VO: 7.5,  SC: 20,   IV: 20 },
-  fentanil:    { TD: 100,  IV: 100 },
+  hidromorfona:{ VO: 4,    SC: 20,   IV: 20 },
+  fentanil:    { TD: 2.4 },
   codeina:     { VO: 0.15 },
   tramadol:    { VO: 0.1,  SC: 0.1 },
-  buprenorfina:{ TD: 1.5 },
-  metadona:    { VO: 5 },
 };
 
-// Calculadora de rotação de opioide
+const unidadeRotacao = (o: OpioidName, v: OpioidRoute) => (o === 'fentanil' && v === 'TD' ? 'mcg/h' as const : 'mg/24h' as const);
+
+/**
+ * Calculadora de rotação de opioide.
+ * Unidade da dose: mg/24h, EXCETO fentanil TD, informado e devolvido em mcg/h (campo `unidade`).
+ */
 export function calcOpioidRotation(
   opioideAtual: OpioidName,
   doseAtual24h: number,
   viaAtual: OpioidRoute,
   opioideAlvo: OpioidName,
   viaAlvo: OpioidRoute,
-): { dose_equi_mg: number; dose_ajustada_mg: number; instrucoes: string[]; bloqueado: boolean } {
+): { dose_equi_mg: number; dose_ajustada_mg: number; unidade: 'mg/24h' | 'mcg/h'; instrucoes: string[]; bloqueado: boolean } {
+  const unidade = unidadeRotacao(opioideAlvo, viaAlvo);
+  if (!Number.isFinite(doseAtual24h) || doseAtual24h <= 0) {
+    return { dose_equi_mg: 0, dose_ajustada_mg: 0, unidade, bloqueado: true, instrucoes: ['🚨 BLOQUEADO: dose atual ausente ou inválida.'] };
+  }
   const fatorAtual = TO_MORFINA_ORAL[opioideAtual]?.[viaAtual];
   const fatorAlvo = TO_MORFINA_ORAL[opioideAlvo]?.[viaAlvo];
 
@@ -432,10 +452,12 @@ export function calcOpioidRotation(
     return {
       dose_equi_mg: 0,
       dose_ajustada_mg: 0,
+      unidade,
       bloqueado: true,
       instrucoes: [
         `🚨 BLOQUEADO: não há fator de conversão para morfina oral equivalente cadastrado para ${semFator} — a rotação NUNCA assume equipotência com morfina oral por padrão.`,
-        `Vias com fator conhecido — morfina: VO/SC/IV; oxicodona: VO/SC/IV; hidromorfona: VO/SC/IV; fentanil: TD/IV; codeína: VO; tramadol: VO/SC; buprenorfina: TD; metadona: VO.`,
+        `Vias com fator conhecido — morfina: VO/SC/IV; oxicodona: VO/SC/IV; hidromorfona: VO/SC/IV; fentanil: TD (mcg/h); codeína: VO; tramadol: VO/SC.`,
+        'Metadona, buprenorfina e fentanil IV não são convertidos aqui: a conversão não é linear ou não tem fonte conferida — especialista em dor/cuidados paliativos.',
       ],
     };
   }
@@ -449,16 +471,16 @@ export function calcOpioidRotation(
   return {
     dose_equi_mg: Math.round(doseEqui * 10) / 10,
     dose_ajustada_mg: doseAjustada,
+    unidade,
     bloqueado: false,
     instrucoes: [
       `Morfina oral equivalente 24h: ${Math.round(morfinaOral24h)} mg`,
-      `Dose equianalgesica de ${opioideAlvo} ${viaAlvo}: ${Math.round(doseEqui * 10) / 10} mg/24h`,
-      `Dose ajustada (−25% tolerância cruzada incompleta): ${doseAjustada} mg/24h`,
-      `Dividir em ${opioideAlvo === 'morfina' || opioideAlvo === 'oxicodona' ? '6 doses q4h' : 'conforme formulação'}`,
+      `Dose equianalgesica de ${opioideAlvo} ${viaAlvo}: ${Math.round(doseEqui * 10) / 10} ${unidade}`,
+      `Dose ajustada (−25% tolerância cruzada incompleta): ${doseAjustada} ${unidade}`,
+      unidade === 'mcg/h' ? 'Usar o adesivo disponível igual ou IMEDIATAMENTE INFERIOR ao valor ajustado' : `Dividir em ${opioideAlvo === 'morfina' || opioideAlvo === 'oxicodona' ? '6 doses q4h' : 'conforme formulação'}`,
       `Manter dose de resgate: 10–15% da dose total ajustada`,
       `Monitorar nas primeiras 24–48h — titular conforme necessidade de resgates`,
-      opioideAlvo === 'metadona' ? '⚠ METADONA: encaminhar para especialista — rotação complexa' : '',
-    ].filter(Boolean),
+    ],
   };
 }
 
@@ -829,9 +851,11 @@ export function assessPalliativePatient(patient: PalliativePatient): {
   }
 
   // WHO step
+  // Dor não avaliada não é dor zero: o degrau abaixo passa a refletir só o opioide em uso.
+  if (patient.esasScores?.dor === undefined) alertas.push('⚠ Dor NÃO avaliada (ESAS ausente): o degrau analgésico exibido considera só o opioide em uso.');
   const dor = patient.esasScores?.dor ?? 0;
   let whoStep: WHOStep = 1;
-  if (dor >= 7 || (patient.opioideAtual && ['morfina', 'oxicodona', 'hidromorfona', 'fentanil'].includes(patient.opioideAtual))) {
+  if (dor >= 7 || (patient.opioideAtual && ['morfina', 'oxicodona', 'hidromorfona', 'fentanil', 'metadona', 'buprenorfina'].includes(patient.opioideAtual))) {
     whoStep = 3;
   } else if (dor >= 4 || (patient.opioideAtual && ['tramadol', 'codeina'].includes(patient.opioideAtual))) {
     whoStep = 2;

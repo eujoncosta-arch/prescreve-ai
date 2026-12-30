@@ -67,8 +67,16 @@ export interface Anamnesis {
   comorbidades: string[];
   medicamentos_em_uso: Medication[];
   alergias: Allergy[];
-  gestante: boolean;
-  lactante: boolean;
+  /** `undefined` = pergunta não respondida (nunca equivale a "não"). */
+  gestante?: boolean;
+  /** `undefined` = pergunta não respondida (nunca equivale a "não"). */
+  lactante?: boolean;
+  /** Idade em anos completos. */
+  idade?: number;
+  sexo?: 'M' | 'F';
+  data_nascimento?: string;
+  /** Ausente = não perguntado. A lista `alergias` vazia sozinha não significa ausência de alergia. */
+  alergias_status?: 'nao_informado' | 'sem_alergias_conhecidas' | 'informadas';
   peso?: number;
   altura?: number;
   imc?: number;
@@ -146,6 +154,8 @@ export interface TherapeuticSuggestion {
   indicacao: string;
   dose: DrugDose;
   posologia_completa: string;
+  /** RM-108: nota para o prescritor (dose máxima, titulação). Nunca vai para a receita. */
+  nota_de_dose?: string;
   evidencia: ScientificReference;
   contraindicacoes: string[];
   efeitos_adversos: string[];
@@ -216,6 +226,29 @@ export interface TherapeuticPlan {
   preferencia_laboratorio: LaboratoryPreference;
   /** RM-26: opções consideradas e excluídas, com motivo — nunca ocultas, apenas separadas. */
   opcoes_excluidas?: ExcludedTherapeuticOption[];
+  /** O que a elegibilidade não conseguiu avaliar (ex.: alergia não reconhecida na base). */
+  avisos_elegibilidade?: string[];
+  /** Escolhas do médico no plano. Ausente ou vazio = nada escolhido; nenhum item entra na receita por omissão. */
+  selecionados?: EscolhaTerapeutica[];
+}
+
+export interface EscolhaTerapeutica {
+  /** `TherapeuticSuggestion.id` */
+  id: string;
+  /** Preenchidos só quando o médico escolheu uma marca. */
+  marca?: string;
+  laboratorio?: string;
+  produto_id?: string;
+}
+
+/** Alerta que o médico leu e decidiu manter, com o motivo digitado por ele. */
+export interface AlertaJustificado {
+  codigo?: string;
+  gravidade: string;
+  mensagem: string;
+  justificativa: string;
+  medicamentos?: string[];
+  confirmado_em?: string;
 }
 
 export type AlertSeverity = 'info' | 'warning' | 'danger' | 'critical';
@@ -285,6 +318,11 @@ export interface PrescriptionItem {
   posologia: string;
   via: string;
   duracao: string;
+  /** Nome comercial escolhido; `medicamento` continua sendo o princípio ativo (DCB). */
+  marca?: string;
+  laboratorio?: string;
+  /** Tipo de receita confirmado pelo médico quando a classificação automática é "verificar". */
+  tipo_receita_confirmado?: import('./receita-controle').TipoReceita;
   instrucoes_especiais?: string;
   uso_continuo: boolean;
   /**
@@ -324,15 +362,27 @@ export interface Prescription {
     data_nascimento?: string;
     cpf?: string;
     endereco?: string;
+    idade?: string;
+    sexo?: string;
   };
   medico: {
     nome: string;
     crm: string;
+    uf?: string;
     especialidade?: string;
     endereco?: string;
     telefone?: string;
   };
   itens: PrescriptionItem[];
+  /** RM-108: finalizada pelo fluxo novo; o servidor recebe a cópia do documento. Ausente em prescrições antigas. */
+  emitida?: boolean;
+  /**
+   * RM-108: a receita foi emitida, mas esta cópia veio do armazenamento do aparelho, que não guarda CPF, endereço nem
+   * nascimento. O documento original não pode ser refeito a partir dela, então ela NUNCA é enviada (nem como rascunho).
+   */
+  documento_nao_retido?: boolean;
+  /** Alertas graves mantidos pelo médico, com o motivo. */
+  alertas_justificados?: AlertaJustificado[];
   orientacoes_gerais?: string;
   retorno?: string;
   data_emissao: string;
@@ -397,6 +447,10 @@ export interface PrescricaoRecuperada {
   validade_dias: number;
   diagnostico_id?: string;
   criado_em: string;
+  /** Cópia do documento emitido, devolvida pelo servidor. `null`/ausente em registro antigo ou rascunho. */
+  documento?: import('./receita').DocumentoEmitido | null;
+  integridade?: 'valida' | 'invalida' | 'nao_verificavel';
+  substituida_por_id?: string | null;
 }
 
 /**
@@ -529,6 +583,7 @@ export interface AppSettings {
   medico: {
     nome: string;
     crm: string;
+    uf?: string;
     especialidade: string;
     endereco?: string;
     telefone?: string;

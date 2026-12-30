@@ -6,9 +6,16 @@ import { ClientDate } from '@/components/ui/client-date';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PrescricoesLocaisPendentes } from '@/components/modules/PrescricoesLocaisPendentes';
-import { FileText, Printer, Download, FilePlus2, Clock, RotateCw } from 'lucide-react';
+import { BotaoReceita } from '@/components/modules/PrescriptionPrintPreview';
+import { CancelarReceita } from '@/components/modules/CancelarReceita';
+import { documentoParaImpressao, itemDaConsulta, pacienteDaPrescricao, separarDocumentos } from '@/lib/receita';
+import { REGRAS_TIPO } from '@/lib/receita-controle';
+import { FileText, FilePlus2, Clock, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import type { Consultation, DoseEstruturada } from '@/lib/types';
+
+const ROTULO_STATUS: Record<string, string> = { rascunho: 'Rascunho', finalizada: 'Emitida', cancelada: 'Cancelada' };
+const CADASTRO_EM_ANALISE = 'Seu cadastro ainda não foi aprovado. A impressão fica liberada depois da conferência do CRM.';
 
 /** Formata a dose ESTRUTURADA real para exibição — nunca inventa um texto de posologia que o backend não armazenou. */
 function formatarDose(dose: DoseEstruturada): string {
@@ -75,6 +82,22 @@ function PrescricaoRecuperadaCard({ c }: { c: Consultation }) {
                 {m.observacoes && <span className="text-slate-400"> ({m.observacoes})</span>}
               </div>
             ))}
+            {(c.prescricoesRecuperadas ?? []).map((p) => {
+              const doc = p.documento ? documentoParaImpressao(p.documento) : null;
+              return (
+                <div key={p.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-700" data-testid={`emitida-${p.id}`}>
+                  <span className="font-medium">{p.substituida_por_id ? 'Substituída' : ROTULO_STATUS[p.status] ?? p.status}</span>
+                  {p.integridade === 'invalida' && <span role="alert" className="font-semibold text-red-700">O conteúdo guardado não confere com o registro de integridade.</span>}
+                  {doc ? (
+                    <BotaoReceita
+                      patient={doc.patient} items={doc.items} medico={doc.medico} dataEmissao={doc.data} orientacoes={p.documento!.orientacoes_gerais} retorno={p.documento!.retorno}
+                      bloqueio={p.status === 'cancelada' ? 'Prescrição cancelada ou substituída: não pode ser impressa.' : p.integridade === 'invalida' ? 'A integridade do documento não confere. Refaça a prescrição.' : null}
+                    />
+                  ) : <span>O servidor não tem cópia da receita deste registro.</span>}
+                  {p.status === 'finalizada' && !p.substituida_por_id && <CancelarReceita consulta={c} prescricaoId={p.id} />}
+                </div>
+              );
+            })}
             {(c.prescricoesRecuperadas ?? []).flatMap((p) => p.medicamentos).length === 0 && (
               <p className="text-xs text-slate-400">Nenhum medicamento registrado nesta prescrição.</p>
             )}
@@ -86,7 +109,7 @@ function PrescricaoRecuperadaCard({ c }: { c: Consultation }) {
 }
 
 export default function Prescricoes() {
-  const { state } = useApp();
+  const { state, auth } = useApp();
   // RM-43: inclui tanto prescrições criadas NESTA sessão (`c.prescricao`,
   // objeto completo) quanto consultas históricas cujo backend confirma
   // uma prescrição real (`temPrescricaoNoBackend`) — mesmo antes do
@@ -103,7 +126,7 @@ export default function Prescricoes() {
               <FileText className="w-6 h-6 text-purple-600" />
               Prescrições Emitidas
             </h1>
-            <p className="text-slate-500 text-sm mt-1">{comPrescricao.length} prescrições emitidas</p>
+            <p className="text-slate-500 text-sm mt-1">{comPrescricao.length === 1 ? '1 prescrição emitida' : `${comPrescricao.length} prescrições emitidas`}</p>
           </div>
           <Link href="/consulta/nova">
             <Button className="bg-blue-600 hover:bg-blue-700 gap-2">
@@ -117,10 +140,10 @@ export default function Prescricoes() {
         <PrescricoesLocaisPendentes />
 
         <div className="space-y-3">
-          {comPrescricao.map(c => c.prescricao ? (
+          {comPrescricao.map(c => c.prescricao && !c.prescricoesRecuperadas?.some(p => p.status === 'cancelada') ? (
             <Card key={c.id} className="hover:shadow-sm transition-shadow">
               <CardContent className="pt-4 pb-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                       <FileText className="w-5 h-5 text-purple-600" />
@@ -134,18 +157,18 @@ export default function Prescricoes() {
                       {c.prescricao && (
                         <p className="text-xs text-slate-500 mt-0.5">
                           {c.prescricao.itens.length} medicamento(s) •{' '}
-                          {c.prescricao.tipo.replace('_', ' ')}
+                          {[...new Set(separarDocumentos(c.prescricao.itens.map(itemDaConsulta)).map(d => REGRAS_TIPO[d.tipo].rotulo))].join(', ')}
                         </p>
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-1 text-xs">
-                      <Printer className="w-3 h-3" /> Imprimir
-                    </Button>
-                    <Button variant="outline" size="sm" className="gap-1 text-xs">
-                      <Download className="w-3 h-3" /> PDF
-                    </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <BotaoReceita
+                      patient={pacienteDaPrescricao(c.prescricao)} items={c.prescricao.itens.map(itemDaConsulta)} medico={c.prescricao.medico}
+                      dataEmissao={c.prescricao.data_emissao} orientacoes={c.prescricao.orientacoes_gerais} retorno={c.prescricao.retorno}
+                      justificativas={c.prescricao.alertas_justificados} bloqueio={auth.cadastro?.pode_emitir === false ? CADASTRO_EM_ANALISE : null}
+                    />
+                    {c.sync?.prescricao?.status === 'synced' && c.sync.prescricao.backend_id && <CancelarReceita consulta={c} prescricaoId={c.sync.prescricao.backend_id} />}
                   </div>
                 </div>
               </CardContent>

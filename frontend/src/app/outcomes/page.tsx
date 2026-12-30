@@ -77,7 +77,7 @@ export default function OutcomesPage() {
               </div>
 
               {/* Métricas */}
-              <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-center">
                 <div className="bg-slate-50 rounded-lg p-2">
                   <p className="text-xl font-bold text-slate-900">{o.nnt}</p>
                   <p className="text-xs text-slate-500">NNT</p>

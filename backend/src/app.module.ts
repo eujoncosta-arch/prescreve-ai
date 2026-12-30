@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LimiteRequisicoesGuard } from './common/guards/limite-requisicoes.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { CacheModule } from './modules/cache/cache.module';
@@ -29,7 +30,7 @@ import { AppService } from './app.service';
     // rate limiting era inteiramente inerte. Registrado globalmente (60
     // req/min por padrão); endpoints sensíveis (login, MFA) sobrescrevem
     // com limites mais restritivos via @Throttle().
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: LimiteRequisicoesGuard },
   ],
 })
 export class AppModule {}

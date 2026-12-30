@@ -24,6 +24,9 @@ export interface CalcResult {
 // Validado: 40M Scr 1.0 → ~97.7 mL/min/1.73m²
 // ═══════════════════════════════════════════════════════════
 
+/** RM-108: zero, negativo, NaN ou infinito nunca entram em fórmula (creatinina 0 dava TFG infinita, "G1 normal"). */
+const positivo = (n: number) => Number.isFinite(n) && n > 0;
+
 export interface CKDEPIInput {
   idade: number;
   sexo: 'M' | 'F';
@@ -32,6 +35,9 @@ export interface CKDEPIInput {
 
 export function calcCKDEPI(p: CKDEPIInput): { tfg: number; estadio: string; interpretacao: string; formula: string } {
   const { idade, sexo, creatinina_mgdL: scr } = p;
+  if (!positivo(scr) || !positivo(idade)) {
+    return { tfg: NaN, estadio: 'Não calculado', interpretacao: 'BLOQUEADO: creatinina e idade devem ser maiores que zero', formula: 'CKD-EPI 2021 (sem raça)' };
+  }
   const kappa = sexo === 'F' ? 0.7 : 0.9;
   const alpha = sexo === 'F' ? -0.241 : -0.302;
   const sexFactor = sexo === 'F' ? 1.012 : 1.0;
@@ -69,6 +75,7 @@ export interface MDRDInput {
 
 export function calcMDRD(p: MDRDInput): { tfg: number; estadio: string; formula: string } {
   const { idade, sexo, creatinina_mgdL: scr } = p;
+  if (!positivo(scr) || !positivo(idade)) return { tfg: NaN, estadio: 'Não calculado', formula: 'MDRD-4' };
   const sexFactor = sexo === 'F' ? 0.742 : 1.0;
   const tfg = Math.round(175 * (scr ** -1.154) * (idade ** -0.203) * sexFactor * 10) / 10;
 
@@ -125,7 +132,9 @@ export function calcCHA2DS2VASc(p: CHA2DS2VAScInput): CalcResult & { stroke_risc
     ? 'Anticoagulação oral recomendada (NOAC preferido sobre varfarina em FA não valvar)'
     : score === 1 && !p.sexo_feminino
       ? 'Considerar anticoagulação (risco marginal — decisão individualizada)'
-      : 'Sem indicação de anticoagulação (score 0 em homem, ou 1 somente pelo sexo em mulher)';
+      : p.sexo_feminino && score === 2
+        ? 'Considerar anticoagulação (mulher com 1 fator de risco além do sexo — decisão individualizada)'
+        : 'Sem indicação de anticoagulação (score 0 em homem, ou 1 somente pelo sexo em mulher)';
 
   return {
     score,
@@ -246,8 +255,10 @@ function scoreNEWS2FR(fr: number): number {
   return 3;
 }
 
-function scoreNEWS2SpO2(spo2: number, escala2: boolean): number {
+function scoreNEWS2SpO2(spo2: number, escala2: boolean, emO2: boolean): number {
   if (escala2) {
+    // Escala 2: SpO₂ alta só pontua com O₂ suplementar (risco de hiperóxia); em ar ambiente é 0.
+    if (spo2 >= 93 && !emO2) return 0;
     if (spo2 <= 83) return 3;
     if (spo2 <= 85) return 2;
     if (spo2 <= 87) return 1;
@@ -296,7 +307,7 @@ export function calcNEWS2(p: NEWS2Input): CalcResult & { scores_parciais: Record
 
   const scores_parciais = {
     FR: scoreNEWS2FR(p.fr),
-    SpO2: scoreNEWS2SpO2(p.spo2, usarEscala2),
+    SpO2: scoreNEWS2SpO2(p.spo2, usarEscala2, p.em_o2_suplementar),
     O2_suplementar: p.em_o2_suplementar ? 2 : 0,
     PA_sistolica: scoreNEWS2PA(p.pa_sistolica),
     FC: scoreNEWS2FC(p.fc),
@@ -667,18 +678,23 @@ export interface MELDInput {
 }
 
 export function calcMELD(p: MELDInput): { meld: number; meld_na?: number; mortalidade_90d: string; indicacao_transplante: string } {
+  if (![p.bilirrubina_mgdL, p.inr, p.em_dialise_bisemanal ? 4 : p.creatinina_mgdL].every(positivo)) {
+    return { meld: NaN, mortalidade_90d: 'Não calculada', indicacao_transplante: 'BLOQUEADO: bilirrubina, INR e creatinina devem ser maiores que zero' };
+  }
   let cr = Math.min(p.em_dialise_bisemanal ? 4.0 : p.creatinina_mgdL, 4.0);
   cr = Math.max(cr, 1.0);
   const bili = Math.max(p.bilirrubina_mgdL, 1.0);
   const inr = Math.max(p.inr, 1.0);
 
   const meldRaw = 3.78 * Math.log(bili) + 11.2 * Math.log(inr) + 9.57 * Math.log(cr) + 6.43;
-  const meld = Math.round(meldRaw);
+  const meld = Math.min(Math.round(meldRaw), 40);
 
   let meld_na: number | undefined;
   if (p.sodio_mEqL !== undefined) {
     const na = Math.min(Math.max(p.sodio_mEqL, 125), 137);
-    const meldNaRaw = meld + 1.32 * (137 - na) - 0.033 * meld * (137 - na);
+    // OPTN 2016: o sódio só entra quando o MELD inicial (1 casa decimal) é maior que 11.
+    const inicial = Math.round(meldRaw * 10) / 10;
+    const meldNaRaw = inicial > 11 ? inicial + 1.32 * (137 - na) - 0.033 * inicial * (137 - na) : inicial;
     meld_na = Math.min(Math.max(Math.round(meldNaRaw), 6), 40);
   }
 
@@ -716,7 +732,7 @@ export interface ASCVDInput {
 }
 
 type ASCVDCoef = {
-  lnAge: number; lnTotalC: number; lnAge_lnTotalC?: number;
+  lnAge: number; lnAge2?: number; lnTotalC: number; lnAge_lnTotalC?: number;
   lnHDL: number; lnAge_lnHDL?: number;
   lnSBP_t: number; lnAge_lnSBP_t?: number;
   lnSBP_u: number; lnAge_lnSBP_u?: number;
@@ -731,16 +747,17 @@ const ASCVD_COEFS: Record<string, ASCVDCoef> = {
     lnHDL: -7.990, lnAge_lnHDL: 1.769,
     lnSBP_t: 1.797, lnSBP_u: 1.764,
     smoking: 7.837, lnAge_smoking: -1.795,
-    diabetes: 0.661,
+    diabetes: 0.658,
     mean: 61.18, s10: 0.9144,
   },
   white_female: {
-    lnAge: -7.574, lnTotalC: 3.109, lnAge_lnTotalC: -2.3981,
-    lnHDL: -5.8069, lnAge_lnHDL: 2.1126,
-    lnSBP_t: 2.0660, lnSBP_u: 0.3914,
-    smoking: 8.0384, lnAge_smoking: -3.0975,
-    diabetes: 0.8738,
-    mean: -29.799, s10: 0.9665,
+    // RM-108: os coeficientes anteriores não eram os da PCE e zeravam o risco (0% para qualquer mulher branca).
+    lnAge: -29.799, lnAge2: 4.884, lnTotalC: 13.540, lnAge_lnTotalC: -3.114,
+    lnHDL: -13.578, lnAge_lnHDL: 3.149,
+    lnSBP_t: 2.019, lnSBP_u: 1.957,
+    smoking: 7.574, lnAge_smoking: -1.665,
+    diabetes: 0.661,
+    mean: -29.18, s10: 0.9665,
   },
   black_male: {
     lnAge: 2.469, lnTotalC: 0.302,
@@ -755,8 +772,8 @@ const ASCVD_COEFS: Record<string, ASCVDCoef> = {
     lnHDL: -18.9196, lnAge_lnHDL: 4.4748,
     lnSBP_t: 29.2907, lnAge_lnSBP_t: -6.4321,
     lnSBP_u: 27.8197, lnAge_lnSBP_u: -6.0873,
-    smoking: 0.8738,
-    diabetes: 0.8738,
+    smoking: 0.691,
+    diabetes: 0.874,
     mean: 86.61, s10: 0.9533,
   },
 };
@@ -764,6 +781,13 @@ const ASCVD_COEFS: Record<string, ASCVDCoef> = {
 export function calcASCVD(p: ASCVDInput): { risco_10anos_pct: number; classificacao: string; meta_ldl: string; intensidade_estatina: string; aviso_populacao?: string } {
   const key = `${p.raca === 'negro' ? 'black' : 'white'}_${p.sexo === 'M' ? 'male' : 'female'}`;
   const c = ASCVD_COEFS[key] ?? ASCVD_COEFS['white_male'];
+
+  if (!(p.idade >= 40 && p.idade <= 79) || ![p.colesterol_total_mgdL, p.hdl_mgdL, p.pas_mmHg].every(positivo)) {
+    return {
+      risco_10anos_pct: NaN, classificacao: 'Não calculado', meta_ldl: 'Não definida por este escore', intensidade_estatina: 'Não definida por este escore',
+      aviso_populacao: 'BLOQUEADO: a equação vale para 40 a 79 anos, com colesterol, HDL e PAS informados.',
+    };
+  }
 
   const la = Math.log(p.idade);
   const ltc = Math.log(p.colesterol_total_mgdL);
@@ -774,6 +798,7 @@ export function calcASCVD(p: ASCVDInput): { risco_10anos_pct: number; classifica
 
   let sum = 0;
   sum += c.lnAge * la;
+  sum += (c.lnAge2 ?? 0) * la * la;
   sum += (c.lnTotalC ?? 0) * ltc;
   sum += (c.lnAge_lnTotalC ?? 0) * la * ltc;
   sum += (c.lnHDL ?? 0) * lhdl;
@@ -826,7 +851,9 @@ export interface EstatisticasDesfechoResult {
   arr: number;      // Absolute Risk Reduction (= RAR em alguns contextos)
   rrr: number;      // Relative Risk Reduction (%)
   rr: number;       // Relative Risk (tratamento/controle)
-  nnt: number;      // Number Needed to Treat
+  nnt: number;      // Number Needed to Treat (99999 = não há benefício)
+  /** RM-108: true quando o tratamento teve MAIS desfechos que o controle (arr negativo). */
+  dano?: boolean;
   nnh?: number;     // Number Needed to Harm
   ari?: number;     // Absolute Risk Increase (EA)
   interpretacao: string;
@@ -835,7 +862,8 @@ export interface EstatisticasDesfechoResult {
 export function calcEstatisticasDesfecho(p: EstatisticasDesfechoInput): EstatisticasDesfechoResult {
   const { incidencia_tratamento: it, incidencia_controle: ic } = p;
 
-  const arr = Math.max(0, +(ic - it).toFixed(5));
+  const arr = +(ic - it).toFixed(5);
+  const dano = arr < 0;
   const rrr = ic > 0 ? +((arr / ic) * 100).toFixed(1) : 0;
   const rr = ic > 0 ? +(it / ic).toFixed(3) : 0;
   const nnt = arr > 0 ? Math.ceil(1 / arr) : 99999;
@@ -850,10 +878,10 @@ export function calcEstatisticasDesfecho(p: EstatisticasDesfechoInput): Estatist
   const interpretacao = [
     `${p.nome_desfecho}: ic=${(ic * 100).toFixed(1)}% vs it=${(it * 100).toFixed(1)}%`,
     `ARR = ${(arr * 100).toFixed(1)}% | RRR = ${rrr}% | RR = ${rr}`,
-    `NNT = ${nnt}${nnh !== undefined ? ` | NNH = ${nnh}` : ''}`,
+    `${dano ? `DANO: tratamento pior que o controle; 1 evento a mais a cada ${Math.ceil(1 / -arr)} tratados` : arr === 0 ? 'Sem diferença absoluta (NNT não se aplica)' : `NNT = ${nnt}`}${nnh !== undefined ? ` | NNH = ${nnh}` : ''}`,
   ].join(' — ');
 
-  return { arr, rrr, rr, nnt, nnh, ari, interpretacao };
+  return { arr, rrr, rr, nnt, dano, nnh, ari, interpretacao };
 }
 
 // ═══════════════════════════════════════════════════════════

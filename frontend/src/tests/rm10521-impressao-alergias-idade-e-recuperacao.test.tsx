@@ -32,8 +32,10 @@ import PrescricaoRapida from '@/app/prescricao-rapida/page';
 const CTX = { gestante: false, lactante: false, idade: { valor: 40, unidade: 'anos' as const }, sexo: 'F' as const, crclValue: 90 };
 const QUANDO = '2026-11-07T10:00:00.000Z';
 const PACIENTE = { nome: 'Maria Teste', idade: '45', diagnostico: 'HAS' };
-const ITEM = { id: '1', molecula: 'Varfarina', nome_comercial: 'Marevan', concentracao: '5 mg', forma_farmaceutica: 'Comprimido', dose: '5 mg', via: 'VO', frequencia: '1x/dia', duracao: '30 dias', instrucoes: '', uso_continuo: true };
-const MEDICO = { nome: 'Dra. Teste', crm: '12345', especialidade: 'Clínica Médica' };
+const ITEM = { id: '1', molecula: 'Varfarina', nome_comercial: 'Marevan', concentracao: '5 mg', forma_farmaceutica: 'Comprimido', quantidade: '30 comprimidos', dose: '5 mg', via: 'VO', frequencia: '1x/dia', duracao: '30 dias', instrucoes: '', uso_continuo: true };
+const MEDICO = { nome: 'Dra. Teste', crm: '12345', uf: 'SP', especialidade: 'Clínica Médica' };
+/** RM-108: alerta grave só libera a impressão da receita com justificativa digitada. */
+const justificar = () => { for (const campo of screen.getAllByTestId(/^justificativa-(?!alertas)/)) fireEvent.change(campo, { target: { value: 'motivo clínico registrado' } }); };
 
 function alergia(substancia: string, tipo: 'medicamento' | 'alimento' | 'ambiental' | 'outro' = 'medicamento', extra: Record<string, unknown> = {}) {
   return { status: 'informadas' as const, registros: [{ substancia, tipo, ...extra }] };
@@ -82,6 +84,9 @@ describe('RM-105.2.1 — impressão padrão somente da receita; anexo por ação
   it('"Imprimir receita do paciente": no momento da impressão só a receita existe, em modo receita', () => {
     montar();
     fireEvent.click(screen.getByTestId('print-receita'));
+    expect(imprimir).not.toHaveBeenCalled();
+    justificar();
+    fireEvent.click(screen.getByTestId('print-receita'));
     expect(imprimir).toHaveBeenCalledTimes(1);
     expect(capturas[0]).toEqual({ modo: 'receita', anexoNoDom: false, receitaNoDom: true });
   });
@@ -95,6 +100,7 @@ describe('RM-105.2.1 — impressão padrão somente da receita; anexo por ação
 
   it('depois de imprimir o anexo (afterprint) o modo volta a "receita": o próximo comando padrão não imprime o anexo', () => {
     montar();
+    justificar();
     fireEvent.click(screen.getByTestId('print-anexo'));
     act(() => { window.dispatchEvent(new Event('afterprint')); });
     expect(document.getElementById('print-root')!.dataset.printMode).toBe('receita');
@@ -104,6 +110,7 @@ describe('RM-105.2.1 — impressão padrão somente da receita; anexo por ação
 
   it('anexo aberto na tela + "imprimir receita": o modo é receita (o CSS impede o anexo no papel)', () => {
     montar();
+    justificar();
     fireEvent.click(screen.getByTestId('toggle-annex'));
     expect(document.querySelector('[data-print-part="anexo"]')).not.toBeNull();
     fireEvent.click(screen.getByTestId('print-receita'));
@@ -339,6 +346,7 @@ describe('RM-105.2.1 — persistência e recuperação de protocolo antigo', () 
     montarPagina();
     await user.type(screen.getByPlaceholderText(/Buscar molécula, marca, classe/i), 'Losartana');
     await user.click(await screen.findByText('Losartana'));
+    await user.type(await screen.findByPlaceholderText(/dose e unidade/i), '50 mg');   // RM-108: dose digitada quando a idade não foi informada
     await user.click(await screen.findByRole('button', { name: /adicionar à prescrição/i }));
     await user.click(await screen.findByRole('button', { name: /salvar protocolo/i }));
     const salvo = JSON.parse(localStorage.getItem(CHAVE)!);

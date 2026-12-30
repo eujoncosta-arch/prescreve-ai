@@ -3,7 +3,8 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/lib/store';
 import { LABORATORIOS } from '@/lib/utils';
-import type { LaboratoryPreference } from '@/lib/types';
+import type { AppSettings, LaboratoryPreference } from '@/lib/types';
+import { faltasDoMedico, UFS } from '@/lib/receita';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,12 +24,19 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 export default function Configuracoes() {
-  const { state, dispatch } = useApp();
-  const [form, setForm] = useState({ ...state.settings });
+  const { state, dispatch, auth } = useApp();
+  // Só o que foi alterado fica no rascunho: as configurações da conta chegam depois da primeira renderização.
+  const [alterado, setAlterado] = useState<Partial<AppSettings>>({});
+  const form: AppSettings = { ...state.settings, ...alterado, medico: { ...state.settings.medico, ...alterado.medico } };
+  const setForm = (f: (p: AppSettings) => AppSettings) => setAlterado(p => f({ ...state.settings, ...p, medico: { ...state.settings.medico, ...p.medico } }));
+  const crmDoCadastro = auth?.cadastro?.medico?.crm;
+  const faltas = faltasDoMedico(form.medico);
 
   const save = () => {
     dispatch({ type: 'UPDATE_SETTINGS', payload: form });
-    toast.success('Configurações salvas com sucesso');
+    setAlterado({});
+    if (faltas.length) toast.warning(`Configurações salvas. Para emitir receitas, falta: ${faltas.join(', ')}.`);
+    else toast.success('Configurações salvas');
   };
 
   const labOptions = Object.entries(LABORATORIOS);
@@ -54,21 +62,35 @@ export default function Configuracoes() {
               </CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4">
+              {faltas.length > 0 && (
+                <p role="alert" data-testid="faltas-medico" className="col-span-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Para emitir receitas, preencha: {faltas.join(', ')}.</p>
+              )}
               <div>
-                <Label className="text-xs text-slate-600">Nome completo</Label>
+                <Label htmlFor="cfg-nome" className="text-xs text-slate-600">Nome completo</Label>
                 <Input
+                  id="cfg-nome"
                   className="mt-1"
                   value={form.medico.nome}
                   onChange={e => setForm(p => ({ ...p, medico: { ...p.medico, nome: e.target.value } }))}
                 />
               </div>
               <div>
-                <Label className="text-xs text-slate-600">CRM</Label>
-                <Input
-                  className="mt-1"
-                  value={form.medico.crm}
-                  onChange={e => setForm(p => ({ ...p, medico: { ...p.medico, crm: e.target.value } }))}
-                />
+                <Label htmlFor="cfg-crm" className="text-xs text-slate-600">CRM (só o número)</Label>
+                <div className="mt-1 flex gap-2">
+                  <Input
+                    id="cfg-crm" inputMode="numeric"
+                    value={form.medico.crm} readOnly={!!crmDoCadastro}
+                    onChange={e => setForm(p => ({ ...p, medico: { ...p.medico, crm: e.target.value } }))}
+                  />
+                  <select
+                    aria-label="UF do CRM" className="h-9 rounded-md border border-input bg-white px-2 text-sm" value={form.medico.uf ?? ''} disabled={!!crmDoCadastro}
+                    onChange={e => setForm(p => ({ ...p, medico: { ...p.medico, uf: e.target.value } }))}
+                  >
+                    <option value="">UF</option>
+                    {UFS.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+                  </select>
+                </div>
+                {crmDoCadastro && <p className="mt-1 text-xs text-slate-500">CRM e UF vêm do seu cadastro.</p>}
               </div>
               <div>
                 <Label className="text-xs text-slate-600">Especialidade</Label>
@@ -225,16 +247,15 @@ export default function Configuracoes() {
           </Card>
 
           {/* Compliance */}
-          <Card className="border-green-200 bg-green-50">
+          <Card>
             <CardContent className="pt-4 pb-4">
               <div className="flex items-start gap-3">
-                <Shield className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                <Shield className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-green-800">Conformidade CFM e LGPD</p>
-                  <p className="text-xs text-green-700 mt-1">
-                    O PRESCREVE-AI opera em conformidade com as resoluções do Conselho Federal de Medicina (CFM)
-                    e com a Lei Geral de Proteção de Dados (LGPD — Lei 13.709/2018). Nenhum dado clínico é
-                    enviado a terceiros sem consentimento explícito.
+                  <p className="text-sm font-semibold text-slate-800">Seus dados e as receitas</p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Estas configurações ficam neste navegador, separadas por conta. As receitas não são assinadas digitalmente
+                    pelo sistema (ICP-Brasil): imprima, assine e carimbe.
                   </p>
                 </div>
               </div>

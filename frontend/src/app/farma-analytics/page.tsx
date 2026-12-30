@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState } from 'react';
 import {
   type DashboardLaboratorio,
@@ -16,7 +17,7 @@ const CIDS = [
 // RM-52 (react-hooks/set-state-in-effect): seed é idempotente (só grava
 // demo na primeira chamada) — chamado uma vez no escopo do módulo em vez de
 // num useEffect de mount, eliminando o setState síncrono no efeito.
-seedPharmaAnalyticsDemo();
+if (IS_DEMO_MODE) seedPharmaAnalyticsDemo();
 
 export default function FarmaAnalyticsPage() {
   const [cid, setCid] = useState('I10');

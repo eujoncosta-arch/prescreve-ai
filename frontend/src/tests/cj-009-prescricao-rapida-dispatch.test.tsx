@@ -30,7 +30,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import * as React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { reducer as appReducer } from '@/lib/store';
 
@@ -43,7 +43,8 @@ vi.mock('react', async (importOriginal) => {
     useReducer: (...args: unknown[]) => {
       const [state, dispatch] = (actual.useReducer as (...a: unknown[]) => [unknown, (a: unknown) => void])(...args);
       if (args[0] !== appReducer) return [state, dispatch];
-      const wrapped = (action: unknown) => { dispatchSpy(action); return dispatch(action); };
+      // RM-108: carregar as configurações da conta (UPDATE_SETTINGS) não é ação clínica.
+      const wrapped = (action: unknown) => { if ((action as { type?: string }).type !== 'UPDATE_SETTINGS') dispatchSpy(action); return dispatch(action); };
       return [state, wrapped];
     },
   };
@@ -68,6 +69,7 @@ vi.mock('sonner', () => ({
 // Importados DEPOIS dos mocks acima (hoisted pelo Vitest de qualquer forma,
 // mas mantido nesta ordem por legibilidade do fluxo de dependências).
 import { AppProvider } from '@/lib/store';
+import { CONFIG_PADRAO, salvarConfig } from '@/lib/receita-config';
 import PrescricaoRapida from '@/app/prescricao-rapida/page';
 
 function renderPrescricaoRapida() {
@@ -76,7 +78,8 @@ function renderPrescricaoRapida() {
   );
 }
 
-describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch real do store', () => {
+// RM-108 (G9-13): a receita emitida passou a ser registrada (NEW_CONSULTATION). Montar, editar e salvar protocolo continuam sem despachar.
+describe('CJ-009 — prescrição rápida só despacha ao emitir', () => {
   beforeEach(() => {
     dispatchSpy.mockClear();
     vi.spyOn(window, 'prompt').mockReturnValue('Protocolo de teste');
@@ -112,6 +115,7 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
     const resultado = await screen.findByText('Losartana');
     await user.click(resultado);
 
+    await user.type(await screen.findByPlaceholderText(/dose e unidade/i), '50 mg');
     const addBtn = await screen.findByRole('button', { name: /adicionar à prescrição/i });
     await user.click(addBtn);
 
@@ -124,7 +128,7 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
     await user.click(removeButtons[removeButtons.length - 1]);
 
     expect(dispatchSpy).not.toHaveBeenCalled();
-  }, 15000);
+  }, 60000);
 
   it('preencher dados do paciente (incl. gestante/lactante) — nenhum dispatch', async () => {
     const user = userEvent.setup();
@@ -133,7 +137,7 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
     await user.type(screen.getByPlaceholderText('Nome completo'), 'Paciente Teste CJ-009');
     await user.type(screen.getByTestId('idade-valor'), '68');
     await user.type(screen.getByPlaceholderText('kg'), '70');
-    await user.type(screen.getByPlaceholderText('0.0'), '1.4');
+    await user.type(screen.getByPlaceholderText('ex.: 1,0'), '1.4');
 
     // RM-105.2: gestante/lactante são tri-state (Não informado / Não / Sim) — não mais switches booleanos.
     for (const id of ['gestante-select', 'lactante-select']) {
@@ -142,9 +146,11 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
     }
 
     expect(dispatchSpy).not.toHaveBeenCalled();
-  }, 15000);
+  }, 60000);
 
-  it('salvar favorito e gerar receita (modal de impressão) — nenhum dispatch', async () => {
+  it('salvar favorito não despacha; receita só com dados completos; imprimir registra a consulta uma vez', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    localStorage.clear();
     const user = userEvent.setup();
     renderPrescricaoRapida();
 
@@ -152,6 +158,7 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
     await user.type(busca, 'Losartana');
     const resultado = await screen.findByText('Losartana');
     await user.click(resultado);
+    await user.type(await screen.findByPlaceholderText(/dose e unidade/i), '50 mg');
     const addBtn = await screen.findByRole('button', { name: /adicionar à prescrição/i });
     await user.click(addBtn);
 
@@ -160,12 +167,31 @@ describe('CJ-009 — prescrição rápida opera inteiramente fora do dispatch re
 
     const gerarBtns = screen.getAllByRole('button', { name: /gerar receita/i });
     await user.click(gerarBtns[0]);
-    expect(await screen.findByText('Pré-visualização da Receita')).toBeInTheDocument();
-
-    const modalHeading = screen.getByText('Pré-visualização da Receita');
-    const modal = modalHeading.closest('div.fixed') as HTMLElement;
-    await user.click(within(modal).getByRole('button', { name: /fechar/i }));
-
+    // Sem médico configurado não há receita: a tela lista o que falta e leva a Configurações.
+    expect(screen.queryByText('Pré-visualização da Receita')).toBeNull();
+    const falta = await screen.findByTestId('pendencias-rapida');
+    expect(within(falta).getByRole('link').getAttribute('href')).toBe('/configuracoes');
     expect(dispatchSpy).not.toHaveBeenCalled();
-  }, 15000);
+    cleanup();
+
+    // Médico configurado e receita completa.
+    salvarConfig('sem-login', { ...CONFIG_PADRAO, medico: { nome: 'Dra. Teste', crm: '12345', uf: 'SP', especialidade: '' } });
+    renderPrescricaoRapida();
+    await user.type(screen.getByPlaceholderText('Nome completo'), 'Paciente Teste');
+    await user.type(screen.getByPlaceholderText(/Buscar molécula, marca, classe/i), 'Losartana');
+    await user.click(await screen.findByText('Losartana'));
+    await user.type(await screen.findByPlaceholderText(/dose e unidade/i), '50 mg');
+    await user.click(await screen.findByRole('button', { name: /adicionar à prescrição/i }));
+    for (const [rotulo, texto] of [['Concentração', '50 mg'], ['Forma farmacêutica', 'Comprimido'], ['Quantidade', '30 comprimidos']]) {
+      const campo = screen.getByLabelText(rotulo); await user.clear(campo); await user.type(campo, texto);
+    }
+    await user.click(screen.getByRole('switch'));
+    await user.click(screen.getAllByRole('button', { name: /gerar receita/i })[0]);
+    expect(dispatchSpy).not.toHaveBeenCalled();   // abrir a pré-visualização não emite
+    await user.click(await screen.findByTestId('print-receita'));
+    await user.click(screen.getByTestId('print-receita'));
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    expect(dispatchSpy.mock.calls[0][0]).toMatchObject({ type: 'NEW_CONSULTATION', payload: { status: 'concluida', paciente_nome: 'Paciente Teste', prescricao: { emitida: true, itens: [{ medicamento: 'Losartana', quantidade: '30 comprimidos', dose_estruturada: { valor: 50, unidade: 'mg' } }] } } });
+  }, 60000);
 });

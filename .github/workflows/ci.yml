@@ -28,11 +28,17 @@ name: CI
 # ACCEPTED_EXCEPTION (exceção documentada) NUNCA falha o build — só um
 # BLOCKING_ERROR bloqueia. Ver docs/RM-62-BRAND-INTEGRITY-CI-GATE.md.
 
+# RM-108 (G9-28/G9-29): navegador (Playwright), PostgreSQL convencional, variante da Vercel, npm audit e busca de segredos.
+# Suíte pulada reprova: ver backend/scripts/exigir-suites.mjs.
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   frontend:
@@ -63,6 +69,74 @@ jobs:
 
       - name: Build (inclui gates RM-23/RM-24/RM-49/RM-62 de prebuild)
         run: npm run build
+
+      - name: Auditoria de dependências de produção (reprova em gravidade alta ou crítica)
+        run: npm audit --omit=dev --audit-level=high
+
+  # G9-29: mesma variante publicada pela Vercel (sem output export nem basePath, com cabeçalhos de segurança).
+  frontend-vercel:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VERCEL: '1'
+      NEXT_PUBLIC_APP_ENV: production
+      NEXT_PUBLIC_API_URL: https://api.exemplo.test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (variante da Vercel)
+        run: npm run build
+
+      - name: Cabeçalhos de segurança na resposta real
+        run: |
+          npx next start -p 3200 > /tmp/next.log 2>&1 &
+          curl --silent --retry 30 --retry-delay 1 --retry-connrefused -D /tmp/cabecalhos -o /dev/null http://localhost:3200/login
+          cat /tmp/cabecalhos
+          head -1 /tmp/cabecalhos | grep -q ' 200 '
+          for h in \
+            '^strict-transport-security: max-age=' \
+            '^x-frame-options: DENY' \
+            '^x-content-type-options: nosniff' \
+            '^referrer-policy: ' \
+            "^content-security-policy: .*frame-ancestors 'none'" \
+            "^content-security-policy: .*connect-src 'self' https://api.exemplo.test"; do
+            grep -qi "$h" /tmp/cabecalhos || { echo "Cabeçalho ausente: $h"; exit 1; }
+          done
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Instalar o Chrome usado pelos testes
+        run: npx playwright install --with-deps chrome
+
+      - name: Testes de navegador (IndexedDB, multiaba, migração)
+        run: npm run test:e2e -- --forbid-only
 
   backend:
     runs-on: ubuntu-latest
@@ -114,16 +188,65 @@ jobs:
       - name: Unit tests + coverage (bloqueante — coverageThreshold no package.json)
         run: npm run test:cov
 
-      - name: E2E tests (jest, inclui postgres-real.e2e-spec.ts contra o serviço acima)
-        run: npm run test:e2e
+      - name: E2E tests (jest, contra o serviço acima; as suítes "convencional" rodam no job backend-postgres-convencional)
+        run: |
+          npm run test:e2e -- --runInBand --testPathIgnorePatterns postgres-convencional --json --outputFile=/tmp/e2e.json
+          node scripts/exigir-suites.mjs /tmp/e2e.json
 
       - name: Build
         run: npm run build
 
+      - name: Auditoria de dependências de produção (reprova em gravidade alta ou crítica)
+        run: npm audit --omit=dev --audit-level=high
+
+  # Precisa parar e reiniciar o servidor, por isso usa os binários do runner e não um serviço.
+  backend-postgres-convencional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Suítes com reinício real do PostgreSQL (reprova se alguma for pulada)
+        run: |
+          PG_BIN_DIR="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          test -x "$PG_BIN_DIR/initdb" || { echo 'PostgreSQL ausente no runner'; exit 1; }
+          PG_BIN_DIR="$PG_BIN_DIR" PG_CONV_JEST_ARGS="postgres-convencional --testTimeout=60000" node scripts/test-e2e-postgres-convencional.mjs
+
+  segredos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # O histórico antigo já tem uma credencial exposta (G9-01, senha trocada): aqui entram os arquivos atuais e os commits novos.
+      - name: Buscar segredos (gitleaks, versão fixa)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          leaks() { docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 "$@" --config /repo/.github/gitleaks.toml --redact --no-banner --exit-code 1; }
+          leaks dir /repo
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            docker run --rm --entrypoint sh -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 -c \
+              "git config --global --add safe.directory /repo && gitleaks git /repo --log-opts='$BASE..HEAD' --config /repo/.github/gitleaks.toml --redact --no-banner --exit-code 1"
+          fi
+
   # RM-49: gate agregador — usado como "required check" único no branch
   # protection do GitHub, em vez de listar os dois jobs individualmente.
   ci-ok:
-    needs: [frontend, backend]
+    needs: [frontend, frontend-vercel, frontend-e2e, backend, backend-postgres-convencional, segredos]
     runs-on: ubuntu-latest
     steps:
       - run: echo "Todos os gates de CI passaram."

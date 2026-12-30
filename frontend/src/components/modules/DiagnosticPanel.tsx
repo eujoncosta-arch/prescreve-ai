@@ -23,8 +23,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { MOCK_SAFETY } from '@/lib/mock-data';
-import { IS_DEMO_MODE } from '@/lib/app-mode';
+
 import { CDS_BASE_CONHECIMENTO } from '@/lib/clinical-decision-support';
 import { getTherapeuticForCondition } from '@/lib/clinical-therapeutics';
 import { eligibilityContextFromAnamnesis } from '@/lib/therapeutic-class-expansion';
@@ -97,22 +96,8 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
     if (therapeutic) {
       dispatch({ type: 'UPDATE_THERAPEUTIC', payload: therapeutic });
     }
-    // RM-38: `MOCK_SAFETY` é um exemplo fixo e fictício (paciente/fármacos
-    // hipotéticos) — antes era despachado INCONDICIONALMENTE, em todo
-    // modo (inclusive produção), fazendo qualquer médico ver um "check de
-    // segurança" fabricado e sem relação alguma com o paciente/prescrição
-    // reais. Um motor de safety-check real (`runSafetyCheck`,
-    // `src/lib/safety-rules.ts`) já existe mas ainda não está integrado a
-    // este fluxo (tipos de alerta divergentes — trabalho de integração
-    // separado). Até essa integração existir, o exemplo fictício só é
-    // mostrado em modo demo (rotulado, nunca confundido com dado real);
-    // fora do modo demo, nenhum safety-check fictício é exibido — a seção
-    // correspondente (`TherapeuticPanel`) já trata `seguranca` ausente
-    // graciosamente (não renderiza nada, em vez de mostrar um alerta
-    // fabricado).
-    if (IS_DEMO_MODE) {
-      dispatch({ type: 'UPDATE_SAFETY', payload: MOCK_SAFETY });
-    }
+    // RM-108: a verificação de segurança é feita com os dados do paciente em TherapeuticPanel e
+    // PrescriptionPanel (`receita-fluxo.ts`). Nenhum alerta de exemplo é mostrado, nem em demonstração.
     setLoading(false);
     toast.success(`Hipótese selecionada: ${hipotese.nome}`);
     onComplete();

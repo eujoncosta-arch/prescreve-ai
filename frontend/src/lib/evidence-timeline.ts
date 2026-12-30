@@ -201,14 +201,14 @@ export function filtrarPorDecada(marcos: MarcoEvidencia[], decada: number): Marc
 // ── UI labels ─────────────────────────────────────────────────
 
 export const TIPO_EVIDENCIA_META: Record<TipoEvidencia, { label: string; cls: string; icon: string }> = {
-  rct:                   { label: 'RCT',             cls: 'bg-blue-100 text-blue-800',   icon: '🧪' },
-  meta_analise:          { label: 'Meta-análise',    cls: 'bg-violet-100 text-violet-800', icon: '📊' },
-  diretriz:              { label: 'Diretriz',        cls: 'bg-green-100 text-green-800', icon: '📋' },
-  registro:              { label: 'Registro',        cls: 'bg-slate-100 text-slate-700', icon: '📁' },
-  real_world:            { label: 'Mundo real',      cls: 'bg-amber-100 text-amber-800', icon: '🌍' },
-  aprovacao_regulatoria: { label: 'Aprovação ANVISA/FDA', cls: 'bg-teal-100 text-teal-800', icon: '✅' },
-  retirada_mercado:      { label: 'Retirada',        cls: 'bg-red-100 text-red-800',    icon: '🚫' },
-  black_box_warning:     { label: 'Black Box',       cls: 'bg-red-200 text-red-900',    icon: '⬛' },
+  rct:                   { label: 'RCT',             cls: 'bg-blue-100 text-blue-800',   icon: '' },
+  meta_analise:          { label: 'Meta-análise',    cls: 'bg-violet-100 text-violet-800', icon: '' },
+  diretriz:              { label: 'Diretriz',        cls: 'bg-green-100 text-green-800', icon: '' },
+  registro:              { label: 'Registro',        cls: 'bg-slate-100 text-slate-700', icon: '' },
+  real_world:            { label: 'Mundo real',      cls: 'bg-amber-100 text-amber-800', icon: '' },
+  aprovacao_regulatoria: { label: 'Aprovação ANVISA/FDA', cls: 'bg-teal-100 text-teal-800', icon: '' },
+  retirada_mercado:      { label: 'Retirada',        cls: 'bg-red-100 text-red-800',    icon: '' },
+  black_box_warning:     { label: 'Black Box',       cls: 'bg-red-200 text-red-900',    icon: '' },
 };
 
 export const IMPACTO_META: Record<ImpactoEvidencia, { label: string; cls: string }> = {

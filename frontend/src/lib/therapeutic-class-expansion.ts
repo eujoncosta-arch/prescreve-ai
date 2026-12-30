@@ -298,7 +298,8 @@ function buildDose(entity: DrugEntity): DrugDose {
   const hepatico = entity.dosageRules.find((r) => r.population === 'hepatico');
   const detail = (adulto?.detail ?? {}) as Record<string, string>;
   const unidade = adulto?.unit || '';
-  const withUnit = (v?: string) => (v ? `${v} ${unidade}`.trim() : undefined);
+  // "4 mg 1x/dia" já traz unidade; só número puro (ou faixa) recebe a do cadastro.
+  const withUnit = (v?: string) => (v ? (/[a-zµ%]/i.test(v) ? v : `${v} ${unidade}`.trim()) : undefined);
   return {
     dose_padrao: withUnit(adulto?.summary) || 'Conforme bula',
     dose_min: withUnit(detail.min),
@@ -312,14 +313,24 @@ function buildDose(entity: DrugEntity): DrugDose {
   };
 }
 
-/** Texto de posologia completa — prioriza `instrucoes` (texto sourced completo já na base). */
+/**
+ * Texto de posologia completa. RM-108: `instrucoes` só é usado quando de fato descreve como tomar (tem intervalo);
+ * antes, notas como "Dose máxima: 100 mg/dia. Sem tosse, substitui IECA" saíam impressas como posologia da receita.
+ */
+const DESCREVE_USO = /\d\s*x\s*\/\s*(dia|sem)|\d+\s*\/\s*\d+\s*h|a cada \d+|\bvez(es)? (ao|por) dia|dose única/i;
 function buildPosologiaCompleta(entity: DrugEntity): string {
   const adulto = entity.dosageRules.find((r) => r.population === 'adulto');
   const detail = (adulto?.detail ?? {}) as Record<string, string>;
-  if (detail.instrucoes) return detail.instrucoes;
+  if (detail.instrucoes && DESCREVE_USO.test(detail.instrucoes)) return detail.instrucoes;
   const dose = buildDose(entity);
   const freq = dose.frequencia || 'conforme prescrição';
+  if (DESCREVE_USO.test(dose.dose_padrao)) return `${entity.activeIngredient.name} ${dose.dose_padrao} (${dose.via}).`;
   return `${entity.activeIngredient.name} ${dose.dose_padrao} — ${freq} (${dose.via}).`;
+}
+
+function notaDeDose(entity: DrugEntity): string | undefined {
+  const detail = (entity.dosageRules.find((r) => r.population === 'adulto')?.detail ?? {}) as Record<string, string>;
+  return detail.instrucoes && !DESCREVE_USO.test(detail.instrucoes) ? detail.instrucoes : undefined;
 }
 
 function buildBrands(entity: DrugEntity): DrugBrand[] {
@@ -350,10 +361,13 @@ function buildEvidencia(entity: DrugEntity, fallback: ScientificReference): Scie
     if (g) grau = g[1] as typeof grau;
   }
   const anoMatch = guidelines[0].match(/\b(19|20)\d{2}\b/);
-  const ano = anoMatch ? Number(anoMatch[0]) : fallback.ano;
+  // Diretriz citada sem ano (ex.: "ESC FA") não recebe o ano de outra: fica a diretriz da classe, com o nível da molécula.
+  if (!anoMatch) return { ...fallback, nivel_evidencia: { nivel, grau, descricao: evidenciaRef?.value ?? fallback.nivel_evidencia.descricao } };
+  const ano = Number(anoMatch[0]);
   return {
     diretriz: guidelines.join(' · '),
-    sociedade: fallback.sociedade,
+    // RM-108: a sociedade é a da diretriz citada. Antes herdava a do medicamento-âncora e mostrava "SBC" para diretriz ESC/ESH.
+    sociedade: guidelines[0].match(/^([^\d(—–-]{2,40}?)\s*(?:\(|(?:19|20)\d{2}|—|–)/)?.[1].trim() ?? 'Ver diretriz citada',
     ano,
     nivel_evidencia: { nivel, grau, descricao: evidenciaRef?.value ?? fallback.nivel_evidencia.descricao },
     citacao: guidelines[0],
@@ -378,6 +392,7 @@ function buildSuggestion(
         : `Molécula da classe ${label}, elegível conforme diretriz — alternativa a ${anchor.molecula}`,
     dose: buildDose(entity),
     posologia_completa: buildPosologiaCompleta(entity),
+    nota_de_dose: notaDeDose(entity),
     evidencia: buildEvidencia(entity, anchor.evidencia),
     contraindicacoes: entity.contraindications,
     efeitos_adversos: entity.alerts,

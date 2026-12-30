@@ -4,6 +4,8 @@ import {
   Post,
   Body,
   UseGuards,
+  Param,
+  Query,
   Req,
   HttpCode,
   HttpStatus,
@@ -14,10 +16,16 @@ import {
   LoginDto,
   RefreshDto,
   RegisterDto,
+  AvaliarCadastroDto,
   CriarUsuarioPrivilegiadoDto,
+  ListarCadastrosQueryDto,
+  RedefinirSenhaDto,
+  TrocarSenhaDto,
 } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { ContaLiberadaGuard } from './guards/conta-liberada.guard';
+import { ParseSafeIdPipe } from '../common/pipes/parse-safe-id.pipe';
 import { Roles } from './decorators/roles.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Perfil } from '@prisma/client';
@@ -33,6 +41,7 @@ export class AuthController {
    * `perfil` no corpo da requisição é REJEITADO com 400 antes de chegar aqui.
    */
   @Post('register')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
@@ -45,7 +54,7 @@ export class AuthController {
    * provisionado fora da API pública (seed/console administrativo do banco).
    */
   @Post('admin/usuarios')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ContaLiberadaGuard)
   @Roles(Perfil.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   criarUsuarioPrivilegiado(
@@ -53,6 +62,64 @@ export class AuthController {
     @CurrentUser() user: { id: string },
   ) {
     return this.auth.criarUsuarioPrivilegiado(dto, user.id);
+  }
+
+  /** Cadastros por situação (padrão: os que aguardam conferência do CRM). */
+  @Get('admin/usuarios')
+  @UseGuards(JwtAuthGuard, RolesGuard, ContaLiberadaGuard)
+  @Roles(Perfil.ADMIN)
+  listarCadastros(@Query() q: ListarCadastrosQueryDto) {
+    return this.auth.listarCadastros(
+      q.status ?? 'pendente',
+      q.pagina,
+      q.limite,
+    );
+  }
+
+  @Post('admin/usuarios/:id/avaliar')
+  @UseGuards(JwtAuthGuard, RolesGuard, ContaLiberadaGuard)
+  @Roles(Perfil.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  avaliarCadastro(
+    @Param('id', ParseSafeIdPipe) id: string,
+    @Body() dto: AvaliarCadastroDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.auth.avaliarCadastro(id, dto.decisao, dto.motivo, user.id);
+  }
+
+  @Post('admin/usuarios/:id/redefinir-senha')
+  @UseGuards(JwtAuthGuard, RolesGuard, ContaLiberadaGuard)
+  @Roles(Perfil.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  redefinirSenha(
+    @Param('id', ParseSafeIdPipe) id: string,
+    @Body() dto: RedefinirSenhaDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.auth.redefinirSenha(
+      id,
+      dto.desativar_mfa ?? false,
+      dto.motivo,
+      user.id,
+    );
+  }
+
+  @Post('trocar-senha')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  trocarSenha(
+    @Body() dto: TrocarSenhaDto,
+    @CurrentUser() user: { id: string },
+    @Req() req: Request,
+  ) {
+    return this.auth.trocarSenha(
+      user.id,
+      dto.senha_atual,
+      dto.nova_senha,
+      req.ip,
+    );
   }
 
   // Rate limit próprio (mais restritivo que os 60/min globais) — mitiga
@@ -78,12 +145,13 @@ export class AuthController {
   /**
    * RM-107.1.1-E2.8.1 — identidade da sessão CONFIRMADA PELO SERVIDOR (somente leitura, aditivo).
    * O frontend usa o `id` devolvido (não o `sub` decodificado no navegador) como proprietário das pendências locais. `JwtAuthGuard`/`JwtStrategy`
-   * já validam a assinatura, a expiração e que o usuário existe e está ativo; devolve apenas {id, email, perfil} do usuário autenticado.
+   * já validam a assinatura, a expiração e que o usuário existe e está ativo; devolve dados só do próprio usuário autenticado
+   * (RM-108: + situação do cadastro, MFA e dados profissionais; `id`/`email`/`perfil` inalterados).
    */
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  me(@CurrentUser() user: { id: string; email: string; perfil: Perfil }) {
-    return { id: user.id, email: user.email, perfil: user.perfil };
+  me(@CurrentUser() user: { id: string }) {
+    return this.auth.me(user.id);
   }
 
   @Post('logout')

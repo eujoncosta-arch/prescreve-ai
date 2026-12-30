@@ -108,6 +108,7 @@ export function WhyThisRecommendation({ med }: Props) {
                 <TrendingUp className="w-3 h-3" /> Benefícios Clínicos Demonstrados
               </p>
               <ul className="space-y-1.5">
+                {beneficios.length === 0 && <li className="text-xs text-slate-600">Sem dados de benefício cadastrados para esta molécula.</li>}
                 {beneficios.map((b, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs text-green-800">
                     <CheckCircle2 className="w-3 h-3 text-green-600 mt-0.5 flex-shrink-0" />

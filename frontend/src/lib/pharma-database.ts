@@ -3,7 +3,7 @@
 // Otimizado para busca instantânea e cálculo de doses
 // ============================================================
 
-export type DoseUnit = 'mg' | 'mcg' | 'g' | 'mL' | 'UI' | 'mg/kg' | 'mcg/kg' | 'mg/m²' | 'UI/kg' | 'gotas' | 'mg/dia' | 'mg/kg/dia' | 'L/min'
+export type DoseUnit = 'mg' | 'mcg' | 'g' | 'mL' | 'UI' | 'mg/kg' | 'mcg/kg' | 'mg/m²' | 'UI/kg' | 'gotas' | 'mg/dia' | 'mcg/dia' | 'mg/kg/dia' | 'L/min'
   | 'mcg/kg/min' | 'mcg/kg/h' | 'mg/kg/h' | 'mcg/h' | 'mcg/min' | 'UI/min' | 'UI/h' | 'mEq/kg' | 'mEq';
 export type Via = 'VO' | 'IV' | 'IM' | 'SC' | 'Inalatório' | 'Tópico' | 'Retal' | 'Sublingual' | 'TD' | 'spray nasal' | 'Intratraqueal' | 'Intranasal';
 
@@ -52,6 +52,23 @@ export interface HepaticAdjustment {
   child_c: string;
 }
 
+/**
+ * RM-108: um esquema posológico = UMA indicação + UMA via + UMA dose + UMA periodicidade. Substitui, para cálculo, os textos que reuniam vários regimes
+ * ("400 mg 8/8h ou 10 mg/kg IV"), que o motor não calcula por não poder escolher um lado.
+ * `habitual` precisa ser interpretável por `interpretarDoseAdulto`: valor ou faixa + unidade igual a `unidade` (ex.: "400 mg", "10–15 mg/kg", "25 mg/dia").
+ */
+export interface EsquemaPosologico {
+  rotulo: string;                 // o que o médico lê ao escolher: "Herpes genital, 1º episódio (VO)"
+  via: Via;
+  habitual: string;
+  max: string;                    // use "N mg/dia" quando for o máximo diário (é o que o motor consegue conferir)
+  unidade: DoseUnit;
+  frequencias: string[];          // o 1º item é o usado; um só regime por item
+  instrucoes?: string;            // titulação, duração, velocidade de infusão
+  clcr?: [number, number | null]; // faixa de ClCr (mL/min) em que o esquema é adequado: mínimo inclusivo, máximo exclusivo (null = sem limite)
+  fonte?: string;                 // arquivo da bula ou URL efetivamente lida
+}
+
 export interface QuickDrug {
   id: string;
   molecula: string;
@@ -72,6 +89,10 @@ export interface QuickDrug {
     instrucoes?: string;
   };
 
+  /** RM-108: quando presente, o médico escolhe o esquema antes do cálculo; `dose_adulto` fica como resumo textual. */
+  esquemas?: EsquemaPosologico[];
+  /** RM-108: posologia que depende da apresentação escolhida; tem precedência sobre `dose_adulto` no cálculo. */
+  posologia_por_concentracao?: { concentracoes: string[]; habitual: string; frequencias: string[]; instrucoes?: string }[];
   dose_pediatrica?: PediatricDose;
   /**
    * RM-01 BAIXO-01: distingue "não se aplica" (fármaco de uso adulto) de "dose ausente".
@@ -127,6 +148,7 @@ export interface InteractionRule {
 // ─── IMPORTAÇÃO DO CATÁLOGO VERIFICADO EUROFARMA ──────────────
 // A biblioteca importa os produtos oficiais e substitui as marcas hardcoded
 import { EUROFARMA_CATALOG, normMol } from './eurofarma-sync';
+import { BULA_DE_ORIGEM } from './eurofarma-catalogo-bulas';
 import type { ProdutoComercial } from './types';
 import { getAllLabProducts } from './lab-catalog';
 import { resolveLaboratory } from './governance/data-governance';
@@ -148,6 +170,22 @@ import { PHARMA_DB_ICU } from './pharma-database-icu';
 import { PHARMA_DB_PALLIATIVE } from './pharma-database-palliative';
 import { PHARMA_DB_RM54_GAPS } from './pharma-database-rm54-gaps';
 import { PHARMA_DB_RM69_COMBOS } from './pharma-database-rm69-combos';
+import { RM108_ESSENCIAIS } from './pharma-database-rm108-essenciais';
+
+/**
+ * RM-108: produtos do catálogo cuja bula profissional foi aberta nesta auditoria E cujas apresentações conferem com ela. Só estes recebem o selo
+ * `verificado`; antes, a fusão marcava como verificado todo produto de qualquer laboratório, com ou sem bula. Fora da lista ⇒ "não verificado",
+ * o que não significa que o dado esteja errado.
+ */
+const PRODUTOS_COM_BULA_LIDA: ReadonlySet<string> = new Set([
+  'euro-valsartana-80', 'euro-bisoprolol-5', 'euro-noex-200', 'euro-afetus', 'euro-sertralina-50', 'euro-escitalopram-10', 'euro-venlafaxina-75',
+  'euro-carbolitium-300', 'euro-astro-500', 'euro-astro-sus', 'euro-prednisolona-20', 'euro-antara', 'euro-attenze-10', 'euro-bup', 'euro-bup-xl',
+  'euro-heimer', 'euro-ruva', 'euro-domperix', 'euro-ventus', 'euro-glif', 'euro-extensior', 'euro-poviztra', 'euro-betes', 'euro-esio', 'euro-coques',
+  'euro-proflam', 'euro-dualgi', 'euro-bicerto', 'euro-gesico', 'euro-gesico-duo', 'euro-dep', 'euro-vod', 'euro-esc-odt', 'euro-pondera-xr', 'euro-riss',
+  'euro-prysma', 'euro-turno', 'euro-turno-sl', 'euro-turno-xr', 'euro-amato', 'euro-pisa', 'euro-betina', 'euro-versa', 'euro-saliprevi', 'euro-vascor-mr',
+  'euro-altiva', 'euro-ebastel', 'euro-piemonte-sache', 'euro-vilaxy', 'euro-azox', 'euro-praiva-comp', 'euro-reuplaq', 'euro-dorto', 'euro-amalfi',
+  'euro-duomo', 'euro-voric',
+]);
 
 function produtoToQuickBrand(p: ProdutoComercial): QuickBrand {
   const formas = [...new Set(p.apresentacoes.map((a: { forma_farmaceutica: string }) => {
@@ -167,7 +205,7 @@ function produtoToQuickBrand(p: ProdutoComercial): QuickBrand {
     produto_id: p.id,
     bula_paciente: p.link_bula_paciente,
     bula_profissional: p.link_bula_profissional,
-    verificado: true,
+    verificado: PRODUTOS_COM_BULA_LIDA.has(p.id) || p.id in BULA_DE_ORIGEM,
   };
 }
 
@@ -239,10 +277,15 @@ export const PHARMA_DB: QuickDrug[] = [
     subclasse: 'Inibidor da ECA',
     indicacoes_principais: ['HAS', 'IC-FEr', 'DRC + proteinúria', 'Pós-IAM'],
     dose_adulto: {
-      habitual: '10', min: '2.5', max: '40', unidade: 'mg', via: 'VO',
+      habitual: '10', min: '2.5', max: '40 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Iniciar com 5 mg/dia. Aumentar progressivamente.',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão — início', via: 'VO', habitual: '5 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com diurético em uso ou ClCr ≤ 30 mL/min: iniciar 2,5 mg. Faixa usual 10–40 mg/dia, em 1 ou 2 tomadas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=39631f1f-5d19-43c1-b504-bf56d991ed97' },
+      { rotulo: 'Hipertensão — manutenção', via: 'VO', habitual: '10–40 mg/dia', max: '40 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Se o efeito cair no fim do intervalo, dividir em 2 tomadas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=39631f1f-5d19-43c1-b504-bf56d991ed97' },
+      { rotulo: 'Insuficiência cardíaca — manutenção', via: 'VO', habitual: '2,5–20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Dose inicial recomendada 2,5 mg; subir conforme tolerância.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=39631f1f-5d19-43c1-b504-bf56d991ed97' },
+    ],
     ajuste_renal: {
       normal: '5–40 mg/dia', tfg_60_30: '5 mg/dia',
       tfg_30_15: '2,5 mg/dia', tfg_lt_15: '2,5 mg no dia de diálise',
@@ -258,9 +301,8 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Tosse seca (10-15%) — trocar por BRA se intolerado', 'Angioedema — risco aumentado em afro-descendentes'],
     uso_gestante: 'contraindicado', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Enalapril Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
       { nome: 'EMS Enalapril', laboratorio: 'EMS', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
-      { nome: 'Vasopril', laboratorio: 'Aché', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
+      { nome: 'Vasopril', laboratorio: 'Biolab Sanus', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -317,6 +359,11 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'Dose máxima: 100 mg/dia. Sem tosse, substitui IECA.',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão', via: 'VO', habitual: '50 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode aumentar para 100 mg 1x/dia.', fonte: 'Genéricos Eurofarma__bula-losartana-potassica-profissional.txt' },
+      { rotulo: 'Insuficiência cardíaca — início', via: 'VO', habitual: '12,5 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Titular até a manutenção usual de 50 mg 1x/dia, conforme tolerância.', fonte: 'Genéricos Eurofarma__bula-losartana-potassica-profissional.txt' },
+      { rotulo: 'Proteção renal no DM2 com proteinúria', via: 'VO', habitual: '50 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode aumentar para 100 mg 1x/dia conforme a pressão arterial.', fonte: 'Genéricos Eurofarma__bula-losartana-potassica-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '50–100 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Cautela', tfg_lt_15: 'Não recomendado em nefropatia DM',
@@ -331,8 +378,8 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Não causa tosse (diferente dos IECAs)', 'Monitorar K+ e função renal'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Zart®', laboratorio: 'Eurofarma', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido revestido'], lab_id: 'eurofarma' },
-      { nome: 'Cozaar', laboratorio: 'MSD', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'] },
+      { nome: 'Zart®', laboratorio: 'Eurofarma', concentracoes: ['50 mg'], formas: ['Comprimido revestido'], lab_id: 'eurofarma' },
+      { nome: 'Cozaar', laboratorio: 'Organon', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'] },
       { nome: 'Losartana EMS', laboratorio: 'EMS', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -349,9 +396,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'BRA',
     indicacoes_principais: ['HAS', 'IC-FEr pós-IAM'],
     dose_adulto: {
-      habitual: '160', min: '80', max: '320', unidade: 'mg', via: 'VO',
+      habitual: '160', min: '80', max: '320 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
     },
+    esquemas: [
+      { rotulo: 'Hipertensão', via: 'VO', habitual: '80–160 mg', max: '320 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode chegar a 320 mg 1x/dia.', fonte: 'Genéricos Eurofarma__bula-valsartana-profissional.txt' },
+      { rotulo: 'Insuficiência cardíaca — início', via: 'VO', habitual: '40 mg', max: '320 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Titular até 160 mg 2x/dia conforme tolerância.', fonte: 'Genéricos Eurofarma__bula-valsartana-profissional.txt' },
+      { rotulo: 'Pós-infarto do miocárdio — início', via: 'VO', habitual: '20 mg', max: '320 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Titular até 160 mg 2x/dia conforme tolerância.', fonte: 'Genéricos Eurofarma__bula-valsartana-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '80–320 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
@@ -387,11 +439,8 @@ export const PHARMA_DB: QuickDrug[] = [
       habitual: '5', min: '2.5', max: '10', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
     },
-    dose_pediatrica: {
-      calculo: 'mg/kg/dia', dose_por_kg: 0.1, unidade: 'mg',
-      frequencia_divisoes: 1, max_dose_dia: 5, max_dose_dia_unidade: 'mg',
-      faixa_etaria: '> 6 anos',
-    },
+    // Bula Norvasc: eficácia e segurança não estabelecidas em crianças.
+    uso_pediatrico: 'nao_aplicavel',
     ajuste_renal: {
       normal: '5–10 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false,
@@ -405,7 +454,6 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Edema periférico dose-dependente (10-20%)', 'Não interromper abruptamente em angina vasoespástica'],
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Anlodipino Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
       { nome: 'Norvasc', laboratorio: 'Pfizer', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
       { nome: 'Anlodipino EMS', laboratorio: 'EMS', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
     ],
@@ -425,14 +473,21 @@ export const PHARMA_DB: QuickDrug[] = [
     dose_adulto: {
       habitual: '12.5', min: '12.5', max: '25', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia (manhã)'],
-      instrucoes: 'Doses > 25 mg não aumentam eficácia anti-hipertensiva.',
+      instrucoes: 'Dose baixa de uso corrente, menor que a da bula brasileira (Clorana: 50–100 mg/dia na hipertensão).',
     },
     ajuste_renal: {
-      normal: '12,5–25 mg/dia', tfg_60_30: 'Reduzir',
-      tfg_30_15: 'Evitar (ineficaz)', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '12,5–25 mg/dia', tfg_60_30: 'Sem ajuste definido em bula; vigiar potássio e creatinina',
+      tfg_30_15: 'Contraindicado (ClCr < 30)', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cuidado', child_b: 'Cuidado', child_c: 'Evitar' },
-    contraindicacoes_rapidas: ['Anúria', 'TFG < 30', 'Gota ativa'],
+    ajuste_hepatico: { child_a: 'Cuidado', child_b: 'Cuidado', child_c: 'Contraindicado (distúrbio hepático grave)' },
+    contraindicacoes_rapidas: [
+      'Anúria',
+      'TFG < 30',
+      'Distúrbio hepático grave',
+      'Distúrbio eletrolítico grave',
+      'Gota ativa',
+      'Hipersensibilidade à hidroclorotiazida ou a outros derivados de sulfonamida',
+    ],
     interacoes_importantes: [
       { com: 'Digoxina', severidade: 'grave', descricao: 'Hipocalemia aumenta toxicidade digitálica' },
       { com: 'Lítio', severidade: 'grave', descricao: 'Redução da excreção renal de lítio' },
@@ -440,7 +495,6 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Monitorar K+, Na+, ácido úrico e glicose', 'Fotossensibilidade'],
     uso_gestante: 'risco', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Hidroclorotiazida Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['25 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
       { nome: 'Clorana', laboratorio: 'Sanofi', concentracoes: ['25 mg', '50 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -458,16 +512,32 @@ export const PHARMA_DB: QuickDrug[] = [
     subclasse: 'Não-seletivo + alfa-1',
     indicacoes_principais: ['IC-FEr', 'HAS', 'Angina'],
     dose_adulto: {
-      habitual: '6.25', min: '3.125', max: '50', unidade: 'mg', via: 'VO',
+      habitual: '6.25', min: '3.125', max: '50 mg/dia (25 mg 2x/dia) — IC leve a moderada e peso > 85 kg: até 50 mg 2x/dia', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: 'Iniciar 3,125 mg 2x/dia. Dobrar a cada 2 semanas até máx 25 mg 2x/dia (< 85 kg). Tomar com alimentos.',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão — dias 1 e 2', via: 'VO', habitual: '12,5 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Depois, 25 mg 1x/dia. No idoso, manter 12,5 mg e subir só se preciso. Tomar com alimento.', fonte: 'https://consultaremedios.com.br/carvedilol/bula' },
+      { rotulo: 'Hipertensão — a partir do 3º dia', via: 'VO', habitual: '25 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Se preciso, aumentar a intervalos de 2 semanas ou mais, até 50 mg/dia em 1 ou 2 tomadas. Tomar com alimento.', fonte: 'https://consultaremedios.com.br/carvedilol/bula' },
+      { rotulo: 'Angina — dias 1 e 2', via: 'VO', habitual: '12,5 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Depois, 25 mg 2x/dia. Idoso: máximo 50 mg/dia. Tomar com alimento.', fonte: 'https://consultaremedios.com.br/carvedilol/bula' },
+      { rotulo: 'Angina — a partir do 3º dia', via: 'VO', habitual: '25 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Se preciso, aumentar a intervalos de 2 semanas ou mais. Idoso: máximo 50 mg/dia. Tomar com alimento.', fonte: 'https://consultaremedios.com.br/carvedilol/bula' },
+      { rotulo: 'Insuficiência cardíaca — início', via: 'VO', habitual: '3,125 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Dobrar a cada 2 semanas ou mais, até 25 mg 2x/dia (peso > 85 kg, IC leve a moderada: 50 mg 2x/dia). Tomar com alimento.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=07c619c6-4a0c-445e-94fa-664a54f68a39' },
+      { rotulo: 'Disfunção de VE pós-infarto — início', via: 'VO', habitual: '6,25 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Aumentar a cada 3–10 dias para 12,5 mg e depois 25 mg 2x/dia. Pode iniciar com 3,125 mg.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=07c619c6-4a0c-445e-94fa-664a54f68a39' },
+    ],
     ajuste_renal: {
       normal: '3,125–25 mg 2x/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste (met. hepático)', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela extrema', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Asma ativa', 'BAV 2°/3° grau sem MP', 'Bradicardia sintomática', 'Choque cardiogênico'],
+    contraindicacoes_rapidas: [
+      'Asma ativa ou broncoespasmo',
+      'BAV 2°/3° grau sem MP',
+      'Bradicardia sintomática',
+      'Doença do nó sinusal (sem marca-passo)',
+      'Choque cardiogênico',
+      'IC descompensada com necessidade de inotrópico IV',
+      'IH grave',
+    ],
     interacoes_importantes: [
       { com: 'Verapamil', severidade: 'grave', descricao: 'Bradicardia grave e BAV IV' },
       { com: 'Amiodarona', severidade: 'moderada', descricao: 'Bradicardia e hipotensão' },
@@ -475,8 +545,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Nunca suspender abruptamente', 'Mascaramento da hipoglicemia em diabéticos'],
     uso_gestante: 'avaliar', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Carvedilol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['6,25 mg', '12,5 mg', '25 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
-      { nome: 'Coreg', laboratorio: 'GSK', concentracoes: ['6,25 mg', '12,5 mg', '25 mg'], formas: ['Comprimido'] },
+      { nome: 'Coreg', laboratorio: 'Roche', concentracoes: ['6,25 mg', '12,5 mg', '25 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -495,14 +564,30 @@ export const PHARMA_DB: QuickDrug[] = [
     dose_adulto: {
       habitual: '5', min: '1.25', max: '10', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
-      instrucoes: 'IC: iniciar 1,25 mg/dia. Dobrar a cada 2 semanas até 10 mg/dia.',
+      instrucoes: 'IC: semana 1: 1,25 mg; semana 2: 2,5 mg; semana 3: 3,75 mg; semanas 4–7: 5 mg; semanas 8–11: 7,5 mg; semana 12 em diante: 10 mg 1x/dia, sempre conforme tolerância (bula Bizo).',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão ou angina', via: 'VO', habitual: '5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode aumentar para 10 mg 1x/dia.', fonte: 'bula-bizo-profissional.txt' },
+      { rotulo: 'IC crônica estável — semana 1', via: 'VO', habitual: '1,25 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Semana 2: 2,5 mg; semana 3: 3,75 mg; semanas 4–7: 5 mg; semanas 8–11: 7,5 mg; semana 12 em diante: 10 mg, se tolerado.', fonte: 'bula-bizo-profissional.txt' },
+      { rotulo: 'IC crônica estável — manutenção', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'A partir da 12ª semana de titulação; manter a maior dose tolerada.', fonte: 'bula-bizo-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '1,25–10 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Máx 10 mg/dia, cautela', tfg_lt_15: 'Cautela', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Máx 10 mg/dia', child_b: 'Máx 10 mg/dia', child_c: 'Cautela extrema' },
-    contraindicacoes_rapidas: ['Asma grave', 'BAV 2°/3° grau', 'Choque cardiogênico', 'Bradicardia (FC < 50)'],
+    contraindicacoes_rapidas: [
+      'Asma grave',
+      'BAV 2°/3° grau',
+      'Choque cardiogênico',
+      'Bradicardia (FC < 50)',
+      'IC aguda ou descompensada com inotrópico IV',
+      'Doença do nó sinusal ou bloqueio sinoatrial',
+      'Hipotensão sintomática',
+      'Doença arterial periférica grave ou Raynaud grave',
+      'Feocromocitoma não tratado',
+      'Acidose metabólica',
+    ],
     interacoes_importantes: [
       { com: 'Verapamil', severidade: 'grave', descricao: 'Risco de parada cardíaca' },
       { com: 'Amiodarona', severidade: 'moderada', descricao: 'Bradicardia sinusal' },
@@ -512,7 +597,7 @@ export const PHARMA_DB: QuickDrug[] = [
     marcas: [
       { nome: 'Concor', laboratorio: 'Merck', concentracoes: ['2,5 mg', '5 mg', '10 mg'], formas: ['Comprimido'] },
       { nome: 'Bisoprolol EMS', laboratorio: 'EMS', concentracoes: ['2,5 mg', '5 mg', '10 mg'], formas: ['Comprimido'] },
-      { nome: 'Bisoprolol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Bizo®', laboratorio: 'Eurofarma', concentracoes: ['2,5 mg', '5 mg', '10 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -528,9 +613,16 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'ARM — Antagonista da Aldosterona',
     indicacoes_principais: ['IC-FEr (NYHA II-IV)', 'HAS resistente', 'Hiperaldosteronismo', 'Ascite cirrótica'],
     dose_adulto: {
-      habitual: '25', min: '12.5', max: '50', unidade: 'mg', via: 'VO',
+      habitual: '25', min: '12.5', max: '200 mg/dia (HAS e IC) — ascite cirrótica com Na/K urinário < 1: até 400 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
     },
+    esquemas: [
+      { rotulo: 'Hipertensão', via: 'VO', habitual: '50–100 mg/dia', max: '200 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-espironolactona-profissional.txt' },
+      { rotulo: 'Insuficiência cardíaca congestiva', via: 'VO', habitual: '25–200 mg/dia', max: '200 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Bula: dose inicial 100 mg/dia, manutenção de 25 a 200 mg/dia. Monitorar potássio e função renal.', fonte: 'Genéricos Eurofarma__bula-espironolactona-profissional.txt' },
+      { rotulo: 'Cirrose, Na/K urinário > 1', via: 'VO', habitual: '100 mg/dia', max: '400 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-espironolactona-profissional.txt' },
+      { rotulo: 'Cirrose, Na/K urinário < 1', via: 'VO', habitual: '200–400 mg/dia', max: '400 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-espironolactona-profissional.txt' },
+      { rotulo: 'Síndrome nefrótica', via: 'VO', habitual: '100–200 mg/dia', max: '200 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-espironolactona-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '25–50 mg/dia', tfg_60_30: 'Cautela + monitorar K+',
       tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
@@ -544,7 +636,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Monitorar K+ e creatinina após 1 semana', 'Ginecomastia dose-dependente'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Espironolactona Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Espironolactona Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['25 mg', '50 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
       { nome: 'Aldactone', laboratorio: 'Pfizer', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -561,18 +653,23 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Diurético de Alça',
     indicacoes_principais: ['IC congestiva', 'Edema', 'HAS (DRC avançada)', 'Hipercalcemia'],
     dose_adulto: {
-      habitual: '40', min: '20', max: '600', unidade: 'mg', via: 'VO',
+      habitual: '40', min: '20', max: '600 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia (manhã)', '2x/dia', 'dose única'],
       instrucoes: 'Titular conforme sintomas e peso. Dose máxima em casos refratários: 600 mg/dia.',
     },
+    esquemas: [
+      { rotulo: 'Edema', via: 'VO', habitual: '20–80 mg', max: '600 mg/dia', unidade: 'mg', frequencias: ['1x/dia (manhã)'], instrucoes: 'Se preciso, repetir ou subir 20–40 mg após 6–8 h. Até 600 mg/dia só em edema grave, com monitorização.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f2b920b2-f8b3-1e6e-e053-2a95a90ae153' },
+      { rotulo: 'Hipertensão — início', via: 'VO', habitual: '20–80 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['1x/dia (manhã)'], instrucoes: 'Usar a menor dose eficaz.', fonte: 'https://consultaremedios.com.br/lasix/bula' },
+      { rotulo: 'Hipertensão — manutenção', via: 'VO', habitual: '20–40 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia (manhã)'], instrucoes: 'Usar a menor dose eficaz.', fonte: 'https://consultaremedios.com.br/lasix/bula' },
+    ],
     dose_pediatrica: {
-      calculo: 'mg/kg/dose', dose_por_kg: 1, unidade: 'mg',
-      frequencia_divisoes: 2, max_dose_dia: 6, max_dose_dia_unidade: 'mg/kg/dia',
-      faixa_etaria: 'Todas as idades',
+      calculo: 'mg/kg/dia', dose_por_kg: 2, unidade: 'mg',
+      frequencia_divisoes: 1, max_dose_dia: 40, max_dose_dia_unidade: 'mg/dia',
+      faixa_etaria: 'Todas as idades: VO 2 mg/kg/dia, máximo 40 mg/dia (bula Lasix)',
     },
     ajuste_renal: {
-      normal: '20–80 mg/dia', tfg_60_30: 'Pode necessitar doses maiores',
-      tfg_30_15: 'Doses maiores podem ser necessárias', tfg_lt_15: 'Preferir em relação a tiazídicos', dialisavel: false,
+      normal: '20–80 mg/dia', tfg_60_30: 'Sem ajuste; titular pela diurese',
+      tfg_30_15: 'Sem ajuste definido em bula; titular pela diurese (pode exigir dose maior)', tfg_lt_15: 'Sem ajuste definido em bula; titular pela diurese (pode exigir dose maior)', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cuidado', child_b: 'Cuidado', child_c: 'Risco de encefalopatia' },
     contraindicacoes_rapidas: ['Anúria', 'Hipocalemia grave', 'Coma hepático'],
@@ -583,7 +680,6 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Monitorar eletrólitos e hidratação', 'Ototoxicidade com doses altas IV'],
     uso_gestante: 'risco', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Furosemida Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['40 mg', '10 mg/mL'], formas: ['Comprimido', 'Solução oral'], lab_id: 'eurofarma' },
       { nome: 'Lasix', laboratorio: 'Sanofi', concentracoes: ['40 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -619,9 +715,9 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Monitorar CPK se dor muscular', 'Transaminases antes e após 3 meses'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Lipitor', laboratorio: 'Pfizer', concentracoes: ['10 mg', '20 mg', '40 mg', '80 mg'], formas: ['Comprimido'] },
+      { nome: 'Lipitor', laboratorio: 'Viatris', concentracoes: ['10 mg', '20 mg', '40 mg', '80 mg'], formas: ['Comprimido'] },
       { nome: 'Atorvastatina EMS', laboratorio: 'EMS', concentracoes: ['10 mg', '20 mg', '40 mg', '80 mg'], formas: ['Comprimido'] },
-      { nome: 'Vast®', laboratorio: 'Eurofarma', concentracoes: ['10 mg', '20 mg', '40 mg', '80 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Vast®', laboratorio: 'Eurofarma', concentracoes: ['10 mg', '20 mg', '40 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -642,10 +738,10 @@ export const PHARMA_DB: QuickDrug[] = [
       instrucoes: 'Alta intensidade: 20-40 mg. Iniciar com 5-10 mg em asiáticos (metabolização diferente).',
     },
     ajuste_renal: {
-      normal: '5–40 mg/dia', tfg_60_30: 'Máx 20 mg',
-      tfg_30_15: 'Máx 10 mg', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '5–40 mg/dia', tfg_60_30: 'Sem ajuste (bula: faixa habitual na insuficiência leve a moderada)',
+      tfg_30_15: 'Máximo 10 mg 1x/dia', tfg_lt_15: 'Máximo 10 mg 1x/dia', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Evitar', child_b: 'Contraindicado', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Faixa de dose habitual', child_b: 'Faixa de dose habitual', child_c: 'Dose > 10 mg só com avaliação cuidadosa (bula)' },
     contraindicacoes_rapidas: ['Hepatopatia ativa', 'Gestação', 'Miopatia', 'Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'Ciclosporina', severidade: 'contraindicado', descricao: 'Aumento extremo dos níveis de rosuvastatina' },
@@ -676,17 +772,26 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Biguanida',
     indicacoes_principais: ['DM2', 'Pré-diabetes (off-label)', 'SOP (off-label)'],
     dose_adulto: {
-      habitual: '850', min: '500', max: '3000', unidade: 'mg', via: 'VO',
+      habitual: '850', min: '500', max: '2550 mg/dia (liberação imediata, em doses divididas)', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia', '3x/dia'],
       instrucoes: 'Tomar com refeições. Iniciar com 500 mg 2x/dia. Aumentar 500 mg/semana.',
     },
+    esquemas: [
+      { rotulo: 'DM2 — início (500 mg)', via: 'VO', habitual: '500 mg', max: '2550 mg/dia', unidade: 'mg', clcr: [60, null], frequencias: ['2x/dia'], instrucoes: 'Com as refeições. Aumentar 500 mg por semana.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=48846f1d-54df-479f-9f24-4c9adb1f8829' },
+      { rotulo: 'DM2 — início (850 mg)', via: 'VO', habitual: '850 mg', max: '2550 mg/dia', unidade: 'mg', clcr: [60, null], frequencias: ['1x/dia'], instrucoes: 'Com a refeição. Aumentar 850 mg a cada 2 semanas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=48846f1d-54df-479f-9f24-4c9adb1f8829' },
+      { rotulo: 'DM2 — dose máxima', via: 'VO', habitual: '850 mg', max: '2550 mg/dia', unidade: 'mg', clcr: [60, null], frequencias: ['3x/dia'], instrucoes: 'Com as refeições. Acima de 2000 mg/dia, 3 tomadas são mais bem toleradas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=48846f1d-54df-479f-9f24-4c9adb1f8829' },
+      { rotulo: 'DM2 com ClCr 30–59 — início (500 mg)', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só sem outro fator de risco para acidose láctica. Reavaliar risco e benefício se ClCr < 45; interromper se < 30.', clcr: [30, 60], fonte: 'https://consultaremedios.com.br/glifage/bula' },
+      { rotulo: 'DM2 com ClCr 30–59 — início (850 mg)', via: 'VO', habitual: '850 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só sem outro fator de risco para acidose láctica. Reavaliar risco e benefício se ClCr < 45; interromper se < 30.', clcr: [30, 60], fonte: 'https://consultaremedios.com.br/glifage/bula' },
+      { rotulo: 'DM2 com ClCr 30–59 — dose máxima', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Teto de 1000 mg/dia. Função renal a cada 3–6 meses (ClCr 45–59) ou a cada 3 meses (30–44); interromper se < 30.', clcr: [30, 60], fonte: 'https://consultaremedios.com.br/glifage/bula' },
+    ],
     dose_pediatrica: {
       calculo: 'mg/dia', dose_por_kg: 0, unidade: 'mg',
-      frequencia_divisoes: 2, max_dose_dia: 2000, max_dose_dia_unidade: 'mg',
-      faixa_etaria: '≥ 10 anos: iniciar 500 mg 2x/dia',
+      frequencia_divisoes: 1, max_dose_dia: 2000, max_dose_dia_unidade: 'mg',
+      faixa_etaria: '≥ 10 anos: iniciar 500 ou 850 mg 1x/dia',
+      observacao: 'Máximo 2000 mg/dia. Titular; não calculada automaticamente. Fonte: bula Glifage.',
     },
     ajuste_renal: {
-      normal: '500–3000 mg/dia', tfg_60_30: 'Reduzir, monitorar',
+      normal: '500–2550 mg/dia', tfg_60_30: 'Iniciar 500 ou 850 mg 1x/dia; máximo 1000 mg/dia, só sem outro risco de acidose láctica. Reavaliar risco-benefício se < 45; interromper se < 30',
       tfg_30_15: 'Contraindicado (TFG < 30 — risco de acidose lática)', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Contraindicado', child_b: 'Contraindicado', child_c: 'Contraindicado' },
@@ -698,7 +803,6 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Suspender 48h antes de contraste iodado IV', 'Risco de acidose lática (raro, mas fatal)', 'Monitorar B12 anualmente'],
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Metformina', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '850 mg', '1000 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
       { nome: 'Glifage', laboratorio: 'Merck', concentracoes: ['500 mg', '850 mg', '1000 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -719,9 +823,13 @@ export const PHARMA_DB: QuickDrug[] = [
       habitual: '10', min: '10', max: '25', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia (manhã)'],
     },
+    esquemas: [
+      { rotulo: 'Diabetes tipo 2', via: 'VO', habitual: '10 mg', max: '25 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode aumentar para 25 mg 1x/dia. Não recomendado com TFG < 30.', fonte: 'https://bula.com.br/jardiance/posologia-como-usar' },
+      { rotulo: 'Insuficiência cardíaca', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Não recomendado com TFG < 20.', fonte: 'https://bula.com.br/jardiance/posologia-como-usar' },
+    ],
     ajuste_renal: {
-      normal: '10–25 mg/dia', tfg_60_30: 'TFG 30-45: apenas para IC/DRC, não para DM',
-      tfg_30_15: 'Apenas IC — não para controle glicêmico', tfg_lt_15: 'IC: 10 mg ainda avaliado', dialisavel: false,
+      normal: '10–25 mg/dia', tfg_60_30: 'DM2: sem ajuste com TFG ≥ 30. IC: 10 mg/dia',
+      tfg_30_15: 'DM2: não recomendado. IC: 10 mg/dia se TFG ≥ 20', tfg_lt_15: 'Não recomendado (bula: IC só com TFG ≥ 20)', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Não recomendado' },
     contraindicacoes_rapidas: ['DM tipo 1', 'TFG < 30 (indicação DM)', 'Cetoacidose diabética'],
@@ -753,7 +861,7 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
     },
     ajuste_renal: {
-      normal: '100 mg/dia', tfg_60_30: '50 mg/dia',
+      normal: '100 mg/dia', tfg_60_30: 'TFG 45–59: 100 mg/dia (sem ajuste). TFG 30–44: 50 mg/dia',
       tfg_30_15: '25 mg/dia', tfg_lt_15: '25 mg/dia', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Dados insuficientes' },
@@ -787,10 +895,15 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'SABA (Beta-2 agonista de curta ação)',
     indicacoes_principais: ['Broncoespasmo agudo', 'Asma (resgate)', 'DPOC (resgate)', 'Hipercalemia (EV)'],
     dose_adulto: {
-      habitual: '2 jatos', min: '1 jato', max: '4 jatos', unidade: 'mg', via: 'Inalatório',
+      habitual: '200 mcg', min: '100 mcg', max: '800 mcg/dia', unidade: 'mcg', via: 'Inalatório',
       frequencias: ['A cada 4-6h', 'Conforme necessidade (resgate)'],
-      instrucoes: 'Cada jato = 100 mcg. Usar espaçador. Crise: 2-4 jatos a cada 20 min x 3 vezes.',
+      instrucoes: '200 mcg = 2 jatos de 100 mcg. Usar espaçador. Bula Aerolin: até 2 jatos 4 vezes ao dia. Crise: 2-4 jatos a cada 20 min x 3 vezes.',
     },
+    esquemas: [
+      { rotulo: 'Broncoespasmo agudo / crise de asma (spray)', via: 'Inalatório', habitual: '100–200 mcg', max: '800 mcg/dia', unidade: 'mcg', frequencias: ['Conforme necessidade (resgate)'], instrucoes: '1 ou 2 jatos de 100 mcg. Não exceder 4 usos ao dia.', fonte: 'https://br.gsk.com/media/5wtj4ekh/aerolin-spray.pdf' },
+      { rotulo: 'Antes de exercício ou alérgeno (spray)', via: 'Inalatório', habitual: '200 mcg', max: '800 mcg/dia', unidade: 'mcg', frequencias: ['Dose única'], instrucoes: '2 jatos de 100 mcg antes da exposição.', fonte: 'https://br.gsk.com/media/5wtj4ekh/aerolin-spray.pdf' },
+      { rotulo: 'Terapia crônica (spray)', via: 'Inalatório', habitual: '200 mcg', max: '800 mcg/dia', unidade: 'mcg', frequencias: ['4x/dia'], instrucoes: 'Até 2 jatos de 100 mcg, 4 vezes ao dia. Aumento da necessidade indica piora da asma.', fonte: 'https://br.gsk.com/media/5wtj4ekh/aerolin-spray.pdf' },
+    ],
     dose_pediatrica: {
       calculo: 'jatos', dose_por_kg: 0, unidade: 'jatos',
       frequencia_divisoes: 1, max_dose_dia: 8, max_dose_dia_unidade: 'jatos/dia (manutenção)',
@@ -805,9 +918,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Não usar como monoterapia em asma — sempre associar ICS', 'Taquicardia e tremores são efeitos comuns'],
     uso_gestante: 'avaliar', uso_lactante: 'seguro',
     marcas: [
-      { nome: 'Aerolin', laboratorio: 'GSK', concentracoes: ['100 mcg/jato'], formas: ['Aerossol'] },
-      { nome: 'Ventolin', laboratorio: 'GSK', concentracoes: ['100 mcg/jato', '5 mg/mL nebulização'], formas: ['Aerossol', 'Solução'] },
-      { nome: 'Salbutamol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['100 mcg/jato'], formas: ['Aerossol'], lab_id: 'eurofarma' },
+      { nome: 'Aerolin', laboratorio: 'GSK', concentracoes: ['100 mcg/jato', '5 mg/mL nebulização'], formas: ['Aerossol', 'Solução'] },
     ],
   },
 
@@ -823,10 +934,16 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Corticosteroide Inalatório (ICS)',
     indicacoes_principais: ['Asma (manutenção)', 'DPOC (overlap)', 'Rinite alérgica (spray nasal)'],
     dose_adulto: {
-      habitual: '400', min: '200', max: '1600', unidade: 'mcg', via: 'Inalatório',
+      habitual: 'Individualizar pela apresentação (nasal ou inalatória) — escolha o esquema', min: '200', max: 'Conforme a apresentação e o esquema', unidade: 'mcg', via: 'Inalatório',
       frequencias: ['2x/dia'],
-      instrucoes: 'LAVAR A BOCA após cada uso (candidíase).',
+      instrucoes: 'Noex® é de uso NASAL (rinite e pólipo) e não trata asma. Via inalatória: LAVAR A BOCA após cada uso (candidíase).',
     },
+    esquemas: [
+      { rotulo: 'Rinite ou pólipo nasal — Noex® 32 ou 64 mcg', via: 'spray nasal', habitual: '256 mcg/dia', max: '256 mcg/dia', unidade: 'mcg/dia', frequencias: ['1x/dia (manhã)'], instrucoes: 'Total do dia somando as duas narinas: 4 aplicações de 32 mcg ou 2 de 64 mcg em cada narina. Reduzir à menor dose eficaz. ≥ 6 anos.', fonte: 'https://bula.com.br/original/noex' },
+      { rotulo: 'Rinite ou pólipo nasal — Noex® 50 ou 100 mcg', via: 'spray nasal', habitual: '400 mcg/dia', max: '400 mcg/dia', unidade: 'mcg/dia', frequencias: ['2x/dia'], instrucoes: 'Total do dia somando as duas narinas: por tomada, 2 aplicações de 50 mcg ou 1 de 100 mcg em cada narina. Reduzir à menor dose eficaz. ≥ 6 anos.', fonte: 'https://bula.com.br/original/noex' },
+      { rotulo: 'Asma — início (nebulização, Pulmicort®)', via: 'Inalatório', habitual: '1–2 mg/dia', max: '4 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'Suspensão para nebulização; reduzir à menor dose eficaz. Lavar a boca após o uso.', fonte: 'https://www.precopopular.com.br/_v/leaflet/download/MzczODU4' },
+      { rotulo: 'Asma — manutenção (nebulização, Pulmicort®)', via: 'Inalatório', habitual: '0,5–4 mg/dia', max: '4 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'De 0,25 a 1 mg/dia pode ser 1x/dia.', fonte: 'https://www.precopopular.com.br/_v/leaflet/download/MzczODU4' },
+    ],
     dose_pediatrica: {
       calculo: 'mcg/dia (dose total)', dose_por_kg: 0, unidade: 'mcg',
       frequencia_divisoes: 2, max_dose_dia: 400, max_dose_dia_unidade: 'mcg/dia',
@@ -841,8 +958,8 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Candidíase orofaríngea — lavar boca após uso', 'Uso contínuo — não suspender abruptamente'],
     uso_gestante: 'seguro', uso_lactante: 'seguro',
     marcas: [
-      { nome: 'Noex®', laboratorio: 'Eurofarma', concentracoes: ['200 mcg/dose', '400 mcg/dose'], formas: ['Inalatório'], lab_id: 'eurofarma' },
-      { nome: 'Pulmicort', laboratorio: 'AstraZeneca', concentracoes: ['200 mcg/dose', '400 mcg/dose'], formas: ['Inalatório'] },
+      { nome: 'Noex®', laboratorio: 'Eurofarma', concentracoes: ['32 mcg/dose', '50 mcg/dose', '64 mcg/dose', '100 mcg/dose'], formas: ['Spray nasal'], lab_id: 'eurofarma' },
+      { nome: 'Pulmicort', laboratorio: 'AstraZeneca', concentracoes: ['0,25 mg/mL', '0,5 mg/mL'], formas: ['Suspensão para nebulização'], verificado: true },
     ],
   },
 
@@ -864,7 +981,7 @@ export const PHARMA_DB: QuickDrug[] = [
     dose_pediatrica: {
       calculo: 'dose fixa por faixa', dose_por_kg: 0, unidade: 'mg',
       frequencia_divisoes: 1, max_dose_dia: 10, max_dose_dia_unidade: 'mg/dia',
-      faixa_etaria: '2-5 anos: 4 mg; 6-14 anos: 5 mg; ≥ 15 anos: 10 mg',
+      faixa_etaria: '≥ 6 meses: 6 meses a 2 anos (asma) 4 mg granulado; 2-5 anos: 4 mg; 6-14 anos: 5 mg; ≥ 15 anos: 10 mg',
     },
     ajuste_renal: { normal: '10 mg/dia', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Cautela extrema' },
@@ -876,7 +993,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Efeitos neuropsiquiátricos — pesadelos, depressão (raro mas notificar ANVISA)', 'Alerta FDA/ANVISA 2020'],
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Singulair', laboratorio: 'MSD', concentracoes: ['4 mg', '5 mg', '10 mg'], formas: ['Comprimido mastigável', 'Comprimido'] },
+      { nome: 'Singulair', laboratorio: 'Organon', concentracoes: ['4 mg', '5 mg', '10 mg'], formas: ['Comprimido mastigável', 'Comprimido'] },
       { nome: 'Montelucaste Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
@@ -901,15 +1018,21 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['2x/dia', '3x/dia'],
       instrucoes: 'Duração: 5-7 dias (PAC), 7-10 dias (outras infecções).',
     },
+    esquemas: [
+      { rotulo: 'Infecções — cápsula 500 mg', via: 'VO', habitual: '500 mg', max: '6000 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: 'Dose da bula para infecções mais graves; a dose padrão de 250 mg 3x/dia exige suspensão.', fonte: 'Genéricos Eurofarma__bula-amoxicilina-capsula-profissional.txt' },
+      { rotulo: 'Infecções — comprimido 875 mg', via: 'VO', habitual: '875 mg', max: '6000 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Não usar por mais de 14 dias sem reavaliação.', fonte: 'https://bula.com.br/original/amoxil-bd' },
+      { rotulo: 'Dose alta (infecção grave ou recorrente)', via: 'VO', habitual: '3000 mg', max: '6000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Somente em casos apropriados.', fonte: 'Genéricos Eurofarma__bula-amoxicilina-capsula-profissional.txt' },
+      { rotulo: 'Erradicação de H. pylori (em associação)', via: 'VO', habitual: '750–1000 mg', max: '6000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 7 dias, com inibidor de bomba e segundo antibiótico.', fonte: 'Genéricos Eurofarma__bula-amoxicilina-capsula-profissional.txt' },
+    ],
     dose_pediatrica: {
       calculo: 'mg/kg/dia', dose_por_kg: 45, unidade: 'mg',
       frequencia_divisoes: 2, max_dose_dia: 3000, max_dose_dia_unidade: 'mg/dia',
-      faixa_etaria: '2 meses a 12 anos: 25 mg/kg/dia (leve) ou 45 mg/kg/dia (grave) em 2 doses. > 40 kg: dose adulto.',
-      observacao: 'Sinot® Susp. 400 mg/5 mL (80 mg/mL): volume por dose = (peso × 45 ÷ 2) ÷ 80. Ex. 27 kg infecção grave: dose = 27×45 = 1215 mg/dia ÷ 2 = 607 mg/dose ÷ 80 = 7,6 mL 2x/dia.',
+      faixa_etaria: '3 meses a 12 anos: 25 mg/kg/dia (leve) ou 45 mg/kg/dia (grave) em 2 doses. > 40 kg: dose adulto.',
+      observacao: 'Até 3 meses: no máximo 30 mg/kg/dia, de 12/12 h (rótulo FDA) — não calculada aqui. Sinot® Susp. 400 mg/5 mL (80 mg/mL): volume por dose = (peso × 45 ÷ 2) ÷ 80. Ex. 27 kg infecção grave: dose = 27×45 = 1215 mg/dia ÷ 2 = 607 mg/dose ÷ 80 = 7,6 mL 2x/dia.',
     },
     ajuste_renal: {
-      normal: '500–875 mg 2-3x/dia', tfg_60_30: '500 mg 12/12h',
-      tfg_30_15: '500 mg/dia', tfg_lt_15: '250 mg/dia', dialisavel: true,
+      normal: '500–875 mg 2-3x/dia', tfg_60_30: 'Sem ajuste (ClCr > 30 mL/min)',
+      tfg_30_15: 'ClCr 10–30: no máximo 500 mg 2x/dia', tfg_lt_15: 'ClCr 10–15: no máximo 500 mg 2x/dia. ClCr < 10: no máximo 500 mg 1x/dia', dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Cautela' },
     contraindicacoes_rapidas: ['Alergia a penicilinas ou cefalosporinas (CRUZADA)', 'Mononucleose infecciosa (exantema)'],
@@ -920,7 +1043,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Anafilaxia — ter adrenalina disponível na 1ª dose em alérgicos a beta-lactâmicos', 'Completar tratamento mesmo após melhora'],
     uso_gestante: 'seguro', uso_lactante: 'seguro',
     marcas: [
-      { nome: 'Sinot®', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '875 mg', '250 mg/5 mL', '400 mg/5 mL'], formas: ['Cápsula', 'Comprimido', 'Suspensão Oral'], lab_id: 'eurofarma', produto_id: 'euro-sinot', verificado: true },
+      { nome: 'Sinot®', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '875 mg', '250 mg/5 mL', '400 mg/5 mL'], formas: ['Cápsula', 'Comprimido', 'Suspensão Oral'], lab_id: 'eurofarma', produto_id: 'euro-sinot' },
       { nome: 'Amoxil', laboratorio: 'GSK', concentracoes: ['500 mg', '875 mg', '250 mg/5 mL'], formas: ['Cápsula', 'Comprimido', 'Suspensão'] },
     ],
   },
@@ -941,6 +1064,10 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['2x/dia', '3x/dia'],
       instrucoes: 'Tomar no início da refeição para reduzir intolerância GI. A frequência depende da apresentação: 875/125 mg de 12/12h (2x/dia) e 500/125 mg de 8/8h (3x/dia). Faringoamigdalite: 875/125 mg 2x/dia por 10 dias. Não passar de 14 dias sem reavaliação (bula).',
     },
+    posologia_por_concentracao: [
+      { concentracoes: ['500/125 mg', '500 mg + 125 mg', '500 mg/125 mg'], habitual: '500/125', frequencias: ['3x/dia'], instrucoes: '500/125 mg de 8/8 h' },
+      { concentracoes: ['875/125 mg', '875 mg + 125 mg', '875 mg/125 mg'], habitual: '875/125', frequencias: ['2x/dia'], instrucoes: '875/125 mg de 12/12 h' },
+    ],
     dose_pediatrica: {
       calculo: 'mg/kg/dia', dose_por_kg: 45, unidade: 'mg',
       frequencia_divisoes: 2, max_dose_dia: 1750, max_dose_dia_unidade: 'mg/dia',
@@ -965,9 +1092,8 @@ export const PHARMA_DB: QuickDrug[] = [
       // apresentações de Sinot Clav — 250/62,5 e 500/125mg pertencem à linha
       // Clavulin/genéricos, nunca existiram sob esta marca; a entrada anterior
       // copiava as 4 concentrações do Clavulin sem verificação por marca).
-      { nome: 'Sinot Clav®', laboratorio: 'Eurofarma', concentracoes: ['400/57 mg/5 mL', '875/125 mg'], formas: ['Suspensão Oral', 'Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-sinot-clav', verificado: true },
+      { nome: 'Sinot Clav®', laboratorio: 'Eurofarma', concentracoes: ['400/57 mg/5 mL', '875/125 mg'], formas: ['Suspensão Oral', 'Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-sinot-clav' },
       { nome: 'Clavulin', laboratorio: 'GSK', concentracoes: ['250/62,5 mg/5 mL', '400/57 mg/5 mL', '500/125 mg', '875/125 mg'], formas: ['Suspensão Oral', 'Comprimido'] },
-      { nome: 'Augmentin', laboratorio: 'GSK', concentracoes: ['400/57 mg/5 mL', '875/125 mg'], formas: ['Suspensão Oral', 'Comprimido'] },
     ],
   },
 
@@ -988,6 +1114,10 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'PAC/infecções respiratórias: 500 mg/dia por 3 dias. DST (clamídia): 1 g dose única. DST (gonorréia suscetível): 1 g dose única.',
     },
+    esquemas: [
+      { rotulo: 'Infecções em geral — 3 dias', via: 'VO', habitual: '500 mg', max: '500 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 3 dias. Alternativa: 500 mg no 1º dia e 250 mg do 2º ao 5º dia.', fonte: 'Genéricos Eurofarma__bula-azitromicina-comprimido-profissional.txt' },
+      { rotulo: 'Infecção sexualmente transmissível — dose única', via: 'VO', habitual: '1000 mg', max: '1000 mg (dose única)', unidade: 'mg', frequencias: ['Dose única'], fonte: 'Genéricos Eurofarma__bula-azitromicina-comprimido-profissional.txt' },
+    ],
     dose_pediatrica: {
       calculo: 'mg/kg/dia', dose_por_kg: 10, unidade: 'mg',
       frequencia_divisoes: 1, max_dose_dia: 500, max_dose_dia_unidade: 'mg/dia',
@@ -996,7 +1126,7 @@ export const PHARMA_DB: QuickDrug[] = [
     },
     ajuste_renal: {
       normal: '250–500 mg/dia', tfg_60_30: 'Sem ajuste',
-      tfg_30_15: 'Cautela', tfg_lt_15: 'Não recomendado', dialisavel: false,
+      tfg_30_15: 'Sem ajuste (TFG 10–80)', tfg_lt_15: 'TFG 10–15: sem ajuste. TFG < 10: usar com cautela', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['Arritmia/QT prolongado', 'Hipersensibilidade a macrolídeos'],
@@ -1009,7 +1139,7 @@ export const PHARMA_DB: QuickDrug[] = [
     marcas: [
       { nome: 'Astro®', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Comprimido Revestido'], lab_id: 'eurofarma', produto_id: 'euro-astro-500', verificado: true },
       { nome: 'Astro® Suspensão Oral', laboratorio: 'Eurofarma', concentracoes: ['200 mg/5 mL'], formas: ['Suspensão Oral'], lab_id: 'eurofarma', produto_id: 'euro-astro-sus', verificado: true },
-      { nome: 'Zithromax', laboratorio: 'Pfizer', concentracoes: ['500 mg'], formas: ['Comprimido'] },
+      { nome: 'Zitromax', laboratorio: 'Pfizer', concentracoes: ['500 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -1033,11 +1163,17 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia (manhã ou noite)'],
       instrucoes: 'Iniciar 25-50 mg/dia. Aumentar 25-50 mg a cada 1-2 semanas conforme tolerância.',
     },
+    esquemas: [
+      { rotulo: 'Depressão ou TOC', via: 'VO', habitual: '50 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-cloridrato-de-sertralina-profissional.txt' },
+      { rotulo: 'Pânico, TEPT ou fobia social — início', via: 'VO', habitual: '25 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Após 1 semana, aumentar para 50 mg 1x/dia.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-sertralina-profissional.txt' },
+      { rotulo: 'Transtorno disfórico pré-menstrual', via: 'VO', habitual: '50 mg', max: '150 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Teto de 150 mg/dia no uso contínuo pelo ciclo.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-sertralina-profissional.txt' },
+    ],
+    dose_pediatrica: { calculo: 'titulacao', dose_por_kg: 0, unidade: 'mg', frequencia_divisoes: 1, max_dose_dia: 200, max_dose_dia_unidade: 'mg', faixa_etaria: '6 a 17 anos: só TOC', observacao: '6 a 12 anos: 25 mg 1x/dia, 50 mg/dia após 1 semana. 13 a 17 anos: 50 mg 1x/dia. Máximo 200 mg/dia, considerando o peso menor. Contraindicada abaixo de 18 anos fora do TOC: não calculada automaticamente. Fonte: bula Afetus.' },
     ajuste_renal: {
       normal: '50–200 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Metade da dose', child_b: 'Metade da dose ou menor frequência', child_c: 'Evitar' },
+    ajuste_hepatico: { child_a: 'Dose menor ou menos frequente', child_b: 'Não recomendado (Child-Pugh B)', child_c: 'Não recomendado (Child-Pugh C)' },
     contraindicacoes_rapidas: ['IMAOs (dentro de 14 dias)', 'Pimozida', 'Dissulfiram (gotas — contém álcool)'],
     interacoes_importantes: [
       { com: 'Varfarina', severidade: 'moderada', descricao: 'Pode aumentar o risco de sangramento — monitorar INR' },
@@ -1048,7 +1184,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Afetus®', laboratorio: 'Eurofarma', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
-      { nome: 'Zoloft', laboratorio: 'Pfizer', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'] },
+      { nome: 'Zoloft', laboratorio: 'Viatris', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'] },
       { nome: 'Sertralina EMS', laboratorio: 'EMS', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -1069,21 +1205,35 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'Iniciar 5-10 mg/dia. Aumentar após 1 semana para 20 mg se necessário.',
     },
+    esquemas: [
+      { rotulo: 'Depressão', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-esc-profissional.txt' },
+      { rotulo: 'Pânico — 1ª semana', via: 'VO', habitual: '5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Depois, 10 mg 1x/dia.', fonte: 'bula-esc-profissional.txt' },
+      { rotulo: 'Ansiedade social', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Ajustar entre 5 e 20 mg/dia conforme resposta.', fonte: 'bula-esc-profissional.txt' },
+      { rotulo: 'Ansiedade generalizada (TAG)', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-oxalato-de-escitalopram-profissional.txt' },
+      { rotulo: 'Transtorno obsessivo-compulsivo (TOC)', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Conforme a resposta, reduzir para 5 mg ou subir até 20 mg/dia.', fonte: 'Genéricos Eurofarma__bula-oxalato-de-escitalopram-profissional.txt' },
+      { rotulo: 'Acima de 65 anos — início', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode subir até 10 mg/dia. Eficácia na ansiedade social não estudada em idosos.', fonte: 'Genéricos Eurofarma__bula-oxalato-de-escitalopram-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '10–20 mg/dia', tfg_60_30: 'Sem ajuste',
       tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Máx 10 mg/dia', child_b: 'Máx 10 mg/dia', child_c: 'Evitar' },
-    contraindicacoes_rapidas: ['IMAOs', 'Com citalopram (duplicidade)', 'QT prolongado'],
+    contraindicacoes_rapidas: [
+      'IMAOs (inclui moclobemida e linezolida)',
+      'Uso com pimozida',
+      'Com citalopram (duplicidade)',
+      'QT prolongado ou síndrome do QT longo congênito',
+      'Uso com fármacos que prolongam o QT',
+    ],
     interacoes_importantes: [
       { com: 'Tramadol', severidade: 'grave', descricao: 'Síndrome serotoninérgica' },
       { com: 'Amiodarona', severidade: 'moderada', descricao: 'Prolongamento QT' },
     ],
-    alertas_especiais: ['Monitorar QT em cardiopatas (especialmente dose 20 mg)', 'Síndrome de descontinuação'],
+    alertas_especiais: ['⚠ Acima de 65 anos: considerar iniciar com 5 mg/dia e não passar de 10 mg/dia', 'Monitorar QT em cardiopatas (especialmente dose 20 mg)', 'Síndrome de descontinuação'],
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Lexapro', laboratorio: 'Lundbeck', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
-      { nome: 'Escitalopram Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['10 mg', '20 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Lexapro', laboratorio: 'Lundbeck', concentracoes: ['10 mg', '15 mg', '20 mg', '20 mg/mL gotas'], formas: ['Comprimido', 'Solução oral gotas'] },
+      { nome: 'ESC®', laboratorio: 'Eurofarma', concentracoes: ['10 mg', '15 mg', '20 mg', '20 mg/mL (1 mg/gota)'], formas: ['Comprimido', 'Solução oral gotas'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -1096,10 +1246,15 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Benzodiazepínico',
     indicacoes_principais: ['TAG', 'Pânico', 'Ansiedade situacional', 'Fobia social'],
     dose_adulto: {
-      habitual: '0.5', min: '0.25', max: '4', unidade: 'mg', via: 'VO',
+      habitual: '0.5', min: '0.25', max: '4 mg/dia (ansiedade, em doses divididas)', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia', '3x/dia'],
-      instrucoes: 'Uso pelo menor tempo necessário. Não suspender abruptamente — reduzir 25%/semana.',
+      instrucoes: 'Uso pelo menor tempo necessário. Não suspender abruptamente: reduzir no máximo 0,5 mg a cada 3 dias (bula); alguns pacientes exigem redução mais lenta.',
     },
+    esquemas: [
+      { rotulo: 'Ansiedade — início', via: 'VO', habitual: '0,25–0,5 mg', max: '4 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: 'Faixa usual 0,5–4 mg/dia em doses divididas.', fonte: 'Genéricos Eurofarma__bula-alprazolam-profissional.txt' },
+      { rotulo: 'Pânico — início ao deitar', via: 'VO', habitual: '0,5–1 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], instrucoes: 'Alternativa: 0,5 mg 3x/dia. Ajustar conforme resposta.', fonte: 'Genéricos Eurofarma__bula-alprazolam-profissional.txt' },
+      { rotulo: 'Idoso ou debilitado — início', via: 'VO', habitual: '0,25 mg', max: '0,75 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: '2 ou 3 tomadas ao dia; aumentar gradualmente se necessário e tolerado.', fonte: 'Genéricos Eurofarma__bula-alprazolam-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '0,25–0,5 mg 2-3x/dia', tfg_60_30: 'Reduzir dose',
       tfg_30_15: 'Reduzir 50%', tfg_lt_15: 'Cautela extrema', dialisavel: false,
@@ -1113,8 +1268,8 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['⚠ RECEITA ESPECIAL BRANCA', 'Risco de dependência e tolerância', 'Idosos: alto risco de quedas e confusão'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Xanax', laboratorio: 'Pfizer', concentracoes: ['0,25 mg', '0,5 mg', '1 mg', '2 mg'], formas: ['Comprimido'] },
-      { nome: 'Alprazolam Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['0,25 mg', '0,5 mg', '1 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Frontal®', laboratorio: 'Viatris', concentracoes: ['0,25 mg', '0,5 mg', '1 mg', '2 mg'], formas: ['Comprimido'], verificado: true },
+      { nome: 'Alprazolam Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['1 mg', '2 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', verificado: true },
     ],
   },
 
@@ -1137,14 +1292,24 @@ export const PHARMA_DB: QuickDrug[] = [
       habitual: '20', min: '20', max: '40', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia (30 min antes café)', '2x/dia (H. pylori)'],
     },
+    esquemas: [
+      { rotulo: 'Úlcera duodenal ativa', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 4 semanas; alguns pacientes precisam de mais 4.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fb314cb-6291-422c-98ff-24d8449992f6' },
+      { rotulo: 'Erradicação de H. pylori (esquema tríplice)', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 10 dias, com amoxicilina 1000 mg e claritromicina 500 mg, ambas 2x/dia.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fb314cb-6291-422c-98ff-24d8449992f6' },
+      { rotulo: 'Úlcera gástrica', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 4 semanas; mais 4 se não cicatrizar.', fonte: 'https://consultaremedios.com.br/losec-mups/bula' },
+      { rotulo: 'Úlcera gástrica pouco responsiva', via: 'VO', habitual: '40 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 8 semanas.', fonte: 'https://consultaremedios.com.br/losec-mups/bula' },
+      { rotulo: 'DRGE sintomática', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por até 4 semanas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fb314cb-6291-422c-98ff-24d8449992f6' },
+      { rotulo: 'Esofagite erosiva', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 4 a 8 semanas; mesma dose na manutenção.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fb314cb-6291-422c-98ff-24d8449992f6' },
+      { rotulo: 'Hipersecreção patológica — início', via: 'VO', habitual: '60 mg', max: 'Individualizar conforme resposta', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fb314cb-6291-422c-98ff-24d8449992f6' },
+    ],
     dose_pediatrica: {
-      calculo: 'mg/kg/dia', dose_por_kg: 0.7, unidade: 'mg',
-      frequencia_divisoes: 1, max_dose_dia: 20, max_dose_dia_unidade: 'mg/dia',
-      faixa_etaria: '> 1 ano: 0,7-3,3 mg/kg/dia; adulto: 20-40 mg/dia',
+      calculo: 'dose por faixa de peso', dose_por_kg: 0, unidade: 'mg',
+      frequencia_divisoes: 1, max_dose_dia: 40, max_dose_dia_unidade: 'mg/dia',
+      faixa_etaria: '≥ 1 ano: esofagite de refluxo grave',
+      observacao: '10 a 20 kg: 10 mg 1x/dia; acima de 20 kg: 20 mg 1x/dia. Se preciso, 20 mg e 40 mg/dia, respectivamente. Dose por faixa de peso: não calculada automaticamente. Fonte: bula Losec Mups.',
     },
     ajuste_renal: {
       normal: '20–40 mg/dia', tfg_60_30: 'Sem ajuste',
-      tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Máx 20 mg/dia', dialisavel: false,
+      tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Máx 20 mg/dia', child_c: 'Máx 20 mg/dia' },
     contraindicacoes_rapidas: ['Hipersensibilidade a IBP ou benzimidazóis'],
@@ -1155,8 +1320,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Deficiência de B12 e magnésio com uso prolongado', 'Risco de Clostridioides difficile', 'Hipomagnesemia com uso > 1 ano'],
     uso_gestante: 'seguro', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Losec', laboratorio: 'AstraZeneca', concentracoes: ['20 mg', '40 mg'], formas: ['Cápsula', 'Comprimido'] },
-      { nome: 'Omeprazol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['20 mg', '40 mg'], formas: ['Cápsula', 'Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Losec Mups', laboratorio: 'AstraZeneca', concentracoes: ['10 mg', '20 mg', '40 mg'], formas: ['Comprimido revestido'] },
     ],
   },
 
@@ -1196,7 +1360,6 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'seguro', uso_lactante: 'seguro',
     marcas: [
       { nome: 'Tylenol', laboratorio: 'J&J', concentracoes: ['500 mg', '750 mg'], formas: ['Comprimido', 'Solução'] },
-      { nome: 'Paracetamol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '750 mg'], formas: ['Comprimido', 'Solução oral'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -1209,14 +1372,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Analgésico/Antipirético/Espasmolítico',
     indicacoes_principais: ['Dor', 'Febre', 'Cólica renal/biliar'],
     dose_adulto: {
-      habitual: '1000', min: '500', max: '1000', unidade: 'mg', via: 'VO',
+      habitual: '1000', min: '500', max: '4000 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['A cada 6-8h'],
       instrucoes: 'Dose máxima: 4000 mg/dia. Gotas: 1 mL = 500 mg.',
     },
     dose_pediatrica: {
       calculo: 'mg/kg/dose', dose_por_kg: 10, unidade: 'mg',
       frequencia_divisoes: 4, max_dose_dia: 50, max_dose_dia_unidade: 'mg/kg/dia',
-      faixa_etaria: '> 3 meses: 10-15 mg/kg/dose; VO: 1 gota/kg/dose',
+      faixa_etaria: '≥ 3 meses (e ≥ 5 kg): 10-15 mg/kg/dose, até 4x/dia. Gotas pela tabela de peso da bula', observacao: 'Gotas 500 mg/mL (1 gota = 25 mg), dose por tomada: 5–8 kg 2–5; 9–15 kg 3–10; 16–23 kg 5–15; 24–30 kg 8–20; 31–45 kg 10–30; 46–53 kg 15–35 gotas (bula Novalgina).',
     },
     ajuste_renal: {
       normal: '500–1000 mg 3-4x/dia', tfg_60_30: 'Aumentar intervalo',
@@ -1231,7 +1394,6 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'contraindicado', uso_lactante: 'risco',
     marcas: [
       { nome: 'Novalgina', laboratorio: 'Sanofi', concentracoes: ['500 mg', '500 mg/mL gotas'], formas: ['Comprimido', 'Gotas'] },
-      { nome: 'Dipirona Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '500 mg/mL'], formas: ['Comprimido', 'Gotas', 'Solução injetável'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -1290,10 +1452,17 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AR-GLP-1',
     indicacoes_principais: ['DM2', 'Obesidade (IMC ≥ 30 ou ≥ 27 + comorbidade)', 'Prevenção CV'],
     dose_adulto: {
-      habitual: '0.5', min: '0.25', max: '2', unidade: 'mg', via: 'SC',
+      habitual: '0.5', min: '0.25', max: '1 mg/semana (DM2) — obesidade: até 2,4 mg/semana só com Poviztra®', unidade: 'mg', via: 'SC',
       frequencias: ['1x/semana'],
-      instrucoes: 'Titular: 0,25 mg/semana × 4 sem → 0,5 mg × 4 sem → 1 mg (DM2) ou até 2,4 mg (obesidade).',
+      instrucoes: 'DM2 (Extensior®): 0,25 mg/semana por 4 semanas, depois 0,5 mg; se necessário, 1 mg/semana. Doses acima de 1 mg/semana não são recomendadas no DM2. Obesidade: marca própria (Poviztra®).',
     },
+    esquemas: [
+      { rotulo: 'DM2 (Extensior®) — início', via: 'SC', habitual: '0,25 mg', max: '1 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'Por 4 semanas; não é dose de controle glicêmico.', fonte: 'bula-extensior-profissional.txt' },
+      { rotulo: 'DM2 (Extensior®) — manutenção', via: 'SC', habitual: '0,5 mg', max: '1 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'Após 4 semanas ou mais, pode aumentar para 1 mg/semana.', fonte: 'bula-extensior-profissional.txt' },
+      { rotulo: 'DM2 (Extensior®) — dose máxima', via: 'SC', habitual: '1 mg', max: '1 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], fonte: 'bula-extensior-profissional.txt' },
+      { rotulo: 'Obesidade (Poviztra®) — início', via: 'SC', habitual: '0,25 mg', max: '2,4 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'Escalonar ao longo de 16 semanas até a manutenção.', fonte: 'bula-poviztra-profissional.txt' },
+      { rotulo: 'Obesidade (Poviztra®) — manutenção', via: 'SC', habitual: '2,4 mg', max: '2,4 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], fonte: 'bula-poviztra-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Titular normalmente', tfg_60_30: 'Sem ajuste (dados disponíveis)', tfg_30_15: 'Cautela (dados limitados)', tfg_lt_15: 'Não recomendado', dialisavel: false,
     },
@@ -1359,14 +1528,18 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'IRSN',
     indicacoes_principais: ['Transtorno Depressivo Maior', 'TAG', 'Neuropatia diabética dolorosa', 'Fibromialgia', 'Dor musculoesquelética crônica'],
     dose_adulto: {
-      habitual: '60', min: '30', max: '120', unidade: 'mg', via: 'VO',
+      habitual: '60', min: '30', max: '120 mg/dia (em 2 tomadas)', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
       instrucoes: 'Não abrir cápsula. Iniciar com 30 mg/dia por 1 semana.',
     },
+    esquemas: [
+      { rotulo: '1ª semana (adaptação)', via: 'VO', habitual: '30 mg', max: '120 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Opcional, para melhorar a tolerância antes de 60 mg.', fonte: 'bula-dep-profissional.txt' },
+      { rotulo: 'Dose usual', via: 'VO', habitual: '60 mg', max: '120 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-dep-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '60 mg/dia', tfg_60_30: 'Cautela', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Não recomendado em doença hepática crônica ou cirrose', child_b: 'Não recomendado', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['IMAOs (washout 14 dias)', 'IH grave', 'ClCr < 30 mL/min', 'HAS não controlada'],
     interacoes_importantes: [
       { com: 'IMAOs', severidade: 'contraindicado', descricao: 'Síndrome serotoninérgica grave' },
@@ -1425,21 +1598,30 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antipsicótico Atípico',
     indicacoes_principais: ['Esquizofrenia', 'Transtorno Bipolar (mania aguda)', 'TEA (irritabilidade)', 'Depressão com psicose (adjuvante)'],
     dose_adulto: {
-      habitual: '4', min: '1', max: '16', unidade: 'mg', via: 'VO',
+      habitual: '4', min: '1', max: '16 mg/dia (acima de 10 mg/dia sem ganho de eficácia)', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
-      instrucoes: 'Iniciar com 2 mg/dia; titular 1–2 mg a cada 2 semanas. Dose usual esquizofrenia: 4–8 mg/dia.',
+      instrucoes: 'Esquizofrenia: iniciar com 2 mg/dia; dose usual 4–6 mg/dia. Doses acima de 10 mg/dia não mostraram eficácia superior.',
     },
+    esquemas: [
+      { rotulo: 'Esquizofrenia — início', via: 'VO', habitual: '2 mg/dia', max: '16 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-risperidona-profissional.txt' },
+      { rotulo: 'Esquizofrenia — manutenção', via: 'VO', habitual: '4–6 mg/dia', max: '16 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-risperidona-profissional.txt' },
+      { rotulo: 'Esquizofrenia no idoso — início', via: 'VO', habitual: '0,5 mg', max: '16 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Ajustar individualmente em incrementos de 0,5 mg 2x/dia.', fonte: 'Genéricos Eurofarma__bula-risperidona-profissional.txt' },
+      { rotulo: 'Mania bipolar — início', via: 'VO', habitual: '2 mg', max: '6 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-risperidona-profissional.txt' },
+      { rotulo: 'Agitação ou psicose na demência de Alzheimer — início', via: 'VO', habitual: '0,25 mg', max: '2 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Dose ótima usual 0,5 mg 2x/dia; alguns precisam de 1 mg 2x/dia. Até 12 semanas. Maior risco de AVC e morte em idosos com demência.', fonte: 'Genéricos Eurofarma__bula-risperidona-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '4–8 mg/dia', tfg_60_30: 'Iniciar 0,5 mg 2x/dia', tfg_30_15: 'Iniciar 0,5 mg 2x/dia; titular lentamente', tfg_lt_15: 'Evitar', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela; dose inicial 0,5 mg 2x/dia', child_c: 'Evitar' },
-    contraindicacoes_rapidas: ['Hipersensibilidade', 'Demência com psicose (Black Box — AVC/morte)'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade',
+    ],
     interacoes_importantes: [
       { com: 'Paroxetina/Fluoxetina', severidade: 'moderada', descricao: 'CYP2D6 — aumentam nível de risperidona' },
       { com: 'Carbamazepina', severidade: 'moderada', descricao: 'Reduz nível de risperidona (indução CYP3A4)' },
       { com: 'QT-prolongadores', severidade: 'moderada', descricao: 'Risco de prolongamento QT' },
     ],
-    alertas_especiais: ['Retenção especial ANVISA', 'Síndrome metabólica: monitorar peso, glicose, lipídios', 'Hiperprolactinemia (amenorreia, galactorreia, disfunção sexual)', '⚠ BEERS: alto risco em idosos com demência'],
+    alertas_especiais: ['Retenção especial ANVISA', 'Síndrome metabólica: monitorar peso, glicose, lipídios', 'Hiperprolactinemia (amenorreia, galactorreia, disfunção sexual)', '⚠ BEERS: alto risco em idosos com demência', '⚠ Demência com psicose: maior risco de AVC e morte (alerta FDA). A bula brasileira admite uso por até 12 semanas no Alzheimer moderado a grave'],
     uso_gestante: 'avaliar', uso_lactante: 'risco',
     marcas: [
       { nome: 'Riss®', laboratorio: 'Eurofarma', concentracoes: ['1 mg', '2 mg', '3 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-riss', verificado: true },
@@ -1458,14 +1640,29 @@ export const PHARMA_DB: QuickDrug[] = [
     indicacoes_principais: ['Insônia (curto prazo — máximo 4 semanas)'],
     dose_adulto: {
       habitual: '10', min: '5', max: '10', unidade: 'mg', via: 'VO',
-      frequencias: ['1x/noite'],
+      frequencias: ['1x/dia (ao deitar)'],
       instrucoes: 'Imediatamente antes de deitar. Mulheres e idosos: 5 mg. Retenção especial ANVISA.',
     },
+    esquemas: [
+      { rotulo: 'Comprimido 10 mg — adulto < 65 anos', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], instrucoes: 'Dose única, sem repetir na mesma noite. Até 4 semanas.', fonte: 'bula-turno-1-profissional.txt' },
+      { rotulo: 'Comprimido — > 65 anos ou insuficiência hepática', via: 'VO', habitual: '5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], instrucoes: 'Dose única, sem repetir na mesma noite. Até 4 semanas.', fonte: 'bula-turno-1-profissional.txt' },
+      { rotulo: 'Sublingual 5 mg — adulto < 65 anos', via: 'Sublingual', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], instrucoes: 'Dose única, sem repetir na mesma noite.', fonte: 'Genéricos Eurofarma__bula-zolpidem-hemitartarato-de-5mg-sublingual-profissional.txt' },
+      { rotulo: 'Liberação prolongada — adulto < 65 anos', via: 'VO', habitual: '12,5 mg', max: '12,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], instrucoes: '2 comprimidos de 6,25 mg. Dose única, sem repetir na mesma noite.', fonte: 'bula-turno-xr-profissional.txt' },
+      { rotulo: 'Liberação prolongada — > 65 anos ou debilitado', via: 'VO', habitual: '6,25 mg', max: '6,25 mg/dia', unidade: 'mg', frequencias: ['1x/dia (ao deitar)'], fonte: 'bula-turno-xr-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '10 mg (homens); 5 mg (mulheres/idosos)', tfg_60_30: 'Sem ajuste formal; monitorar', tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
     },
     ajuste_hepatico: { child_a: '5 mg', child_b: '5 mg', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Apneia do sono grave não tratada', 'Miastenia gravis', 'IH grave', 'Hipersensibilidade'],
+    contraindicacoes_rapidas: [
+      'Apneia do sono grave não tratada',
+      'Insuficiência respiratória grave ou aguda',
+      'Miastenia gravis',
+      'IH grave',
+      'Comportamento complexo do sono prévio com hipnóticos deste tipo',
+      '< 18 anos',
+      'Hipersensibilidade',
+    ],
     interacoes_importantes: [
       { com: 'Álcool', severidade: 'grave', descricao: 'Depressão grave do SNC — CONTRAINDICADO combinar' },
       { com: 'Cetoconazol', severidade: 'moderada', descricao: 'CYP3A4 — aumenta nível de zolpidem' },
@@ -1489,9 +1686,9 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Hipnótico Não-Benzodiazepínico',
     indicacoes_principais: ['Insônia (iniciação e manutenção do sono)'],
     dose_adulto: {
-      habitual: '2', min: '1', max: '3', unidade: 'mg', via: 'VO',
-      frequencias: ['1x/noite'],
-      instrucoes: 'Imediatamente antes de deitar. CI: > 65 anos e < 18 anos. Retenção especial ANVISA.',
+      habitual: '1', min: '1', max: '3', unidade: 'mg', via: 'VO',
+      frequencias: ['1x/dia (ao deitar)'],
+      instrucoes: 'Dose inicial 1 mg; aumentar para 2 ou 3 mg se necessário. Imediatamente antes de deitar. Idoso: iniciar com 1 mg, sem passar de 2 mg. CI: < 18 anos. Retenção especial ANVISA.',
     },
     ajuste_renal: {
       normal: '1–3 mg', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela', dialisavel: false,
@@ -1522,14 +1719,26 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE — Coxibe (seletivo COX-2)',
     indicacoes_principais: ['Artrite Reumatoide', 'Osteoartrite', 'Espondilite anquilosante', 'Dor aguda'],
     dose_adulto: {
-      habitual: '200', min: '100', max: '400', unidade: 'mg', via: 'VO',
+      habitual: '200', min: '100', max: '400 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
     },
+    esquemas: [
+      { rotulo: 'Osteoartrite ou espondilite anquilosante', via: 'VO', habitual: '200 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Alternativa: 100 mg 2x/dia.', fonte: 'bula-coques-profissional.txt' },
+      { rotulo: 'Artrite reumatoide', via: 'VO', habitual: '100–200 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'bula-coques-profissional.txt' },
+      { rotulo: 'Dor aguda ou dismenorreia — dose inicial', via: 'VO', habitual: '400 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Depois, 200 mg 2x/dia, a partir de 12 h.', fonte: 'bula-coques-profissional.txt' },
+      { rotulo: 'Dor aguda ou dismenorreia — manutenção', via: 'VO', habitual: '200 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'bula-coques-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '200–400 mg/dia', tfg_60_30: 'Cautela', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Reduzir 50%', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Alergia a sulfonamidas', 'Pós-CRM imediato', 'IR/IH grave', 'Gestação 3º trimestre'],
+    contraindicacoes_rapidas: [
+      'Alergia a sulfonamidas',
+      'Asma, urticária ou reação alérgica com AAS ou outros AINEs',
+      'Pós-CRM imediato',
+      'IR/IH grave',
+      'Gestação 3º trimestre',
+    ],
     interacoes_importantes: [
       { com: 'Varfarina', severidade: 'moderada', descricao: 'Aumenta INR — monitorar' },
       { com: 'Fluconazol', severidade: 'moderada', descricao: 'Inibidor CYP2C9 — aumenta celecoxibe significativamente' },
@@ -1555,10 +1764,16 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Anticonvulsivante',
     indicacoes_principais: ['Epilepsia focal', 'Epilepsia generalizada', 'Profilaxia de enxaqueca'],
     dose_adulto: {
-      habitual: '100', min: '25', max: '400', unidade: 'mg', via: 'VO',
+      habitual: '100', min: '25', max: '500 mg/dia (monoterapia na epilepsia) — em adjuvância, usual 200–400 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: 'Titular lentamente: 25–50 mg/semana. Pode ser tomado com ou sem alimentos.',
     },
+    esquemas: [
+      { rotulo: 'Epilepsia — 1ª semana (início)', via: 'VO', habitual: '25 mg', max: '500 mg/dia', unidade: 'mg', frequencias: ['1x/dia (à noite)'], instrucoes: 'Depois, subir 25–50 mg/dia a cada 1–2 semanas, em 2 tomadas. ClCr < 70: metade da dose.', fonte: 'Genéricos Eurofarma__bula-topiramato-profissional.txt' },
+      { rotulo: 'Epilepsia em monoterapia — alvo inicial', via: 'VO', habitual: '100 mg/dia', max: '500 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'Alcançar por titulação. ClCr < 70: metade da dose.', fonte: 'Genéricos Eurofarma__bula-topiramato-profissional.txt' },
+      { rotulo: 'Epilepsia, tratamento adjuvante — manutenção', via: 'VO', habitual: '200–400 mg/dia', max: '1600 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'Alcançar por titulação. ClCr < 70: metade da dose.', fonte: 'Genéricos Eurofarma__bula-topiramato-profissional.txt' },
+      { rotulo: 'Profilaxia da enxaqueca — alvo', via: 'VO', habitual: '100 mg/dia', max: '100 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'Alcançar por titulação, iniciando com 25 mg à noite. Contraindicado na gestação e em quem pode engravidar sem contracepção altamente eficaz.', fonte: 'Genéricos Eurofarma__bula-topiramato-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '100–400 mg/dia', tfg_60_30: 'Reduzir 50%', tfg_30_15: 'Reduzir 50%', tfg_lt_15: 'Evitar', dialisavel: true,
     },
@@ -1573,7 +1788,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'contraindicado', uso_lactante: 'risco',
     marcas: [
       { nome: 'Amato®', laboratorio: 'Eurofarma', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-amato', verificado: true },
-      { nome: 'Topamax', laboratorio: 'Janssen', concentracoes: ['25 mg', '50 mg', '100 mg', '200 mg'], formas: ['Comprimido'] },
+      { nome: 'Topamax', laboratorio: 'Janssen', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -1587,15 +1802,24 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Agonista Dopaminérgico D2/D3',
     indicacoes_principais: ['Doença de Parkinson', 'Síndrome das Pernas Inquietas (SPI)'],
     dose_adulto: {
-      habitual: '1.5', min: '0.375', max: '4.5', unidade: 'mg', via: 'VO',
+      habitual: '0,375', min: '0.375', max: '4.5', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
-      instrucoes: 'LP: 1x/dia qualquer horário. Titular: aumentar 0,75 mg/semana a cada 5–7 dias.',
+      instrucoes: 'LP: 1x/dia, qualquer horário. Iniciar 0,375 mg/dia; a cada 5–7 dias: 0,75 mg e depois 1,5 mg/dia. Se necessário, subir 0,75 mg/dia por semana até 4,5 mg/dia.',
     },
+    esquemas: [
+      { rotulo: 'Parkinson, LP — 1ª semana', via: 'VO', habitual: '0,375 mg', max: '4,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-pisa-profissional.txt' },
+      { rotulo: 'Parkinson, LP — 2ª semana', via: 'VO', habitual: '0,75 mg', max: '4,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-pisa-profissional.txt' },
+      { rotulo: 'Parkinson, LP — 3ª semana em diante', via: 'VO', habitual: '1,5 mg', max: '4,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Se necessário, subir 0,75 mg/dia por semana até 4,5 mg/dia.', fonte: 'bula-pisa-profissional.txt' },
+      { rotulo: 'Parkinson, LP — ClCr 30–50, início', via: 'VO', habitual: '0,375 mg', max: '2,25 mg/dia', unidade: 'mg', clcr: [30, 50.01], frequencias: ['A cada 2 dias'], instrucoes: 'Dias alternados na 1ª semana; depois subir 0,375 mg/dia por semana, até 2,25 mg/dia.', fonte: 'bula-pisa-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '0,375–4,5 mg/dia', tfg_60_30: 'Titular mais lentamente', tfg_30_15: 'Máx 2,25 mg/dia', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '0,375–4,5 mg/dia', tfg_60_30: 'ClCr > 50: sem ajuste. ClCr 30–50 (LP): iniciar 0,375 mg em dias alternados; subir 0,375 mg/semana; máx. 2,25 mg/dia', tfg_30_15: 'Não usar o LP com ClCr < 30 mL/min (sem dados)', tfg_lt_15: 'Não usar o LP (sem dados)', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Cautela' },
-    contraindicacoes_rapidas: ['Hipersensibilidade', 'ClCr < 20 mL/min'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade',
+      'Liberação prolongada: não usar com ClCr < 30 mL/min (sem dados)',
+    ],
     interacoes_importantes: [
       { com: 'Metoclopramida', severidade: 'grave', descricao: 'Antagonismo dopaminérgico — reduz efeito; usar domperidona se necessário' },
       { com: 'Levodopa', severidade: 'leve', descricao: 'Efeito aditivo — possível potencialização; monitorar discinesias' },
@@ -1604,7 +1828,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'Pisa®', laboratorio: 'Eurofarma', concentracoes: ['0,375 mg', '0,75 mg', '1,5 mg'], formas: ['Comprimido lib. prolongada'], lab_id: 'eurofarma', produto_id: 'euro-pisa', verificado: true },
-      { nome: 'Mirapex ER', laboratorio: 'Boehringer', concentracoes: ['0,375 mg', '0,75 mg', '1,5 mg', '3 mg'], formas: ['Comprimido lib. prolongada'] },
+      { nome: 'Sifrol ER', laboratorio: 'Boehringer', concentracoes: ['0,375 mg', '0,75 mg', '1,5 mg'], formas: ['Comprimido lib. prolongada'] },
     ],
   },
 
@@ -1617,10 +1841,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antivertiginoso — Análogo da Histamina',
     indicacoes_principais: ['Doença de Ménière', 'Vertigem vestibular'],
     dose_adulto: {
-      habitual: '24', min: '16', max: '48', unidade: 'mg', via: 'VO',
-      frequencias: ['2x/dia', '3x/dia'],
-      instrucoes: 'Tomar às refeições. Efeito máximo em 2–4 semanas.',
+      habitual: '24', min: '16', max: '48 mg/dia', unidade: 'mg', via: 'VO',
+      frequencias: ['2x/dia'],
+      instrucoes: '24 mg: 1 comprimido 2x/dia. 16 mg: ½ a 1 comprimido 3x/dia. Tomar às refeições. Efeito máximo em 2–4 semanas.',
     },
+    posologia_por_concentracao: [
+      { concentracoes: ['16 mg'], habitual: '16 mg', frequencias: ['3x/dia'], instrucoes: '½ a 1 comprimido de 16 mg 3x/dia' },
+      { concentracoes: ['24 mg'], habitual: '24 mg', frequencias: ['2x/dia'], instrucoes: '1 comprimido de 24 mg 2x/dia' },
+    ],
     ajuste_renal: {
       normal: '16–48 mg/dia', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela', dialisavel: false,
     },
@@ -1634,7 +1862,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Betina®', laboratorio: 'Eurofarma', concentracoes: ['16 mg', '24 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-betina', verificado: true },
-      { nome: 'Serc', laboratorio: 'Abbott', concentracoes: ['8 mg', '16 mg', '24 mg'], formas: ['Comprimido'] },
+      { nome: 'Betaserc', laboratorio: 'Abbott', concentracoes: ['16 mg', '24 mg'], formas: ['Comprimido'], verificado: true },
     ],
   },
 
@@ -1654,15 +1882,30 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Anticoagulante — HBPM',
     indicacoes_principais: ['Profilaxia de TVP (cirurgia, internação)', 'Tratamento de TVP/TEP', 'SCA (UA/IAMSST)', 'Anticoagulação na gestação'],
     dose_adulto: {
-      habitual: '40', min: '20', max: '80', unidade: 'mg', via: 'SC',
-      frequencias: ['1x/dia (profilaxia)', '12/12h (tratamento)'],
-      instrucoes: 'Profilaxia: 40 mg SC 1x/dia. Tratamento: 1 mg/kg SC 12/12h.',
+      habitual: '40', min: '20', max: '40 mg/dia (profilaxia) — tratamento é por peso, sem teto fixo de 80 mg', unidade: 'mg', via: 'SC',
+      frequencias: ['1x/dia (profilaxia)'],
+      instrucoes: 'Profilaxia: 20 ou 40 mg SC 1x/dia conforme o risco. Tratamento: 1 mg/kg SC 12/12h ou 1,5 mg/kg 1x/dia (TVP).',
     },
+    esquemas: [
+      { rotulo: 'Profilaxia cirúrgica — risco moderado', via: 'SC', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'Profilaxia cirúrgica — risco alto', via: 'SC', habitual: '40 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'ClCr < 30: 20 mg 1x/dia.', fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'Profilaxia no paciente clínico', via: 'SC', habitual: '40 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 6 a 14 dias. ClCr < 30: 20 mg 1x/dia.', fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'TVP — 2x/dia', via: 'SC', habitual: '1 mg/kg', max: '2 mg/kg/dia', unidade: 'mg/kg', frequencias: ['12/12h'], instrucoes: 'ClCr < 30: 1 mg/kg 1x/dia.', fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'TVP — 1x/dia', via: 'SC', habitual: '1,5 mg/kg', max: '1,5 mg/kg/dia', unidade: 'mg/kg', frequencias: ['1x/dia'], instrucoes: 'ClCr < 30: 1 mg/kg 1x/dia.', fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'Profilaxia — ClCr 15 a 30 mL/min', via: 'SC', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', clcr: [15, 30], frequencias: ['1x/dia'], fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'Tratamento (TVP ou angina/IAM sem onda Q) — ClCr 15 a 30 mL/min', via: 'SC', habitual: '1 mg/kg', max: '1 mg/kg/dia', unidade: 'mg/kg', clcr: [15, 30], frequencias: ['1x/dia'], fonte: 'bula-versa-profissional.txt' },
+      { rotulo: 'Angina instável / IAM sem onda Q', via: 'SC', habitual: '1 mg/kg', max: '2 mg/kg/dia', unidade: 'mg/kg', frequencias: ['12/12h'], instrucoes: 'Com AAS 100–325 mg/dia, por 2 a 8 dias. ClCr < 30: 1 mg/kg 1x/dia.', fonte: 'bula-versa-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '40 mg/dia (profilaxia) ou 1 mg/kg 12/12h (tratamento)', tfg_60_30: 'Monitorar anti-Xa', tfg_30_15: 'Reduzir: profilaxia 20 mg/dia; tratamento 1 mg/kg 1x/dia', tfg_lt_15: 'Evitar ou usar apenas com monitoração anti-Xa', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Evitar (trombocitopenia, sangramento)' },
-    contraindicacoes_rapidas: ['Sangramento ativo maior', 'HIT (trombocitopenia induzida por heparina)', 'Hipersensibilidade'],
+    contraindicacoes_rapidas: [
+      'Sangramento ativo maior',
+      'AVC hemorrágico recente ou outra condição com alto risco de hemorragia incontrolável',
+      'HIT (trombocitopenia induzida por heparina)',
+      'Hipersensibilidade a enoxaparina, heparina ou outras HBPM',
+    ],
     interacoes_importantes: [
       { com: 'Varfarina', severidade: 'moderada', descricao: 'Sangramento aditivo — monitorar durante transição' },
       { com: 'AINE/Aspirina', severidade: 'moderada', descricao: 'Risco hemorrágico aumentado' },
@@ -1695,7 +1938,16 @@ export const PHARMA_DB: QuickDrug[] = [
       normal: '100 mg/dia', tfg_60_30: 'Sem ajuste (cautela — maior risco sangramento)', tfg_30_15: 'Evitar doses analgésicas', tfg_lt_15: 'Evitar doses analgésicas', dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar (sangramento GI)', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Sangramento ativo', 'Úlcera péptica ativa', 'Alergia a AINEs', '< 16 anos (Síndrome de Reye)', 'Gestação 3º trimestre'],
+    contraindicacoes_rapidas: [
+      'Sangramento ativo ou diátese hemorrágica',
+      'Úlcera péptica ativa',
+      'Alergia a AINEs ou asma induzida por salicilatos',
+      'IR, IH ou IC grave',
+      'Metotrexato ≥ 15 mg/semana',
+      'Suspeita de dengue',
+      '< 16 anos (Síndrome de Reye)',
+      'Gestação 3º trimestre',
+    ],
     interacoes_importantes: [
       { com: 'Ibuprofeno', severidade: 'moderada', descricao: 'Ibuprofeno bloqueia sítio da COX — tomar AAS 2h antes de ibuprofeno' },
       { com: 'Varfarina', severidade: 'grave', descricao: 'Sangramento aumentado — monitorar INR e sinais de sangramento' },
@@ -1705,7 +1957,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'risco', uso_lactante: 'risco',
     marcas: [
       { nome: 'Saliprevi®', laboratorio: 'Eurofarma', concentracoes: ['100 mg'], formas: ['Comprimido gastrorresistente'], lab_id: 'eurofarma', produto_id: 'euro-saliprevi', verificado: true },
-      { nome: 'AAS Bayer', laboratorio: 'Bayer', concentracoes: ['100 mg'], formas: ['Comprimido gastrorresistente'] },
+      { nome: 'Aspirina Prevent®', laboratorio: 'Bayer', concentracoes: ['100 mg', '300 mg'], formas: ['Comprimido gastrorresistente'] },
     ],
   },
 
@@ -1722,12 +1974,21 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antiviral — Pró-fármaco do Aciclovir',
     indicacoes_principais: ['Herpes zoster', 'HSV genital (1º episódio e recorrências)', 'Herpes labial', 'Supressão de HSV recorrente'],
     dose_adulto: {
-      habitual: '1000', min: '500', max: '3000', unidade: 'mg', via: 'VO',
+      habitual: '1000', min: '500', max: '3000 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia', '3x/dia'],
-      instrucoes: 'Zoster: 1 g 3x/dia × 7 dias. HSV genital 1º ep.: 1 g 2x/dia × 10 dias. Supressão: 500 mg 1x/dia.',
+      instrucoes: 'Zóster: 1 g 3x/dia × 7 dias. Herpes simples: 500 mg 2x/dia (inicial 5–10 dias; recorrente 3–5 dias). Supressão: 500 mg 1x/dia (imunossuprimido: 500 mg 2x/dia).',
     },
+    esquemas: [
+      { rotulo: 'Herpes-zóster', via: 'VO', habitual: '1000 mg', max: '3000 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: 'Por 7 dias. ClCr 15–30: 1 g 12/12h; ClCr < 15: 1 g 1x/dia.', fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Herpes simples — episódio inicial', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 5 a 10 dias. ClCr < 15: 500 mg 1x/dia.', fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Herpes simples — recorrência', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 3 a 5 dias. ClCr < 15: 500 mg 1x/dia.', fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Herpes labial — 1 dia', via: 'VO', habitual: '2000 mg', max: '4000 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Somente 2 doses, com 12 h de intervalo.', fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Supressão do herpes simples — imunocompetente', via: 'VO', habitual: '500 mg', max: '500 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Supressão do herpes simples — imunossuprimido', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'bula-vilaxy-profissional.txt' },
+      { rotulo: 'Profilaxia de CMV', via: 'VO', habitual: '2000 mg', max: '8000 mg/dia', unidade: 'mg', frequencias: ['4x/dia'], instrucoes: 'Por 90 dias. Ajustar pela função renal conforme a bula.', fonte: 'bula-vilaxy-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '1 g 3x/dia (zoster)', tfg_60_30: '1 g 12/12h', tfg_30_15: '1 g 1x/dia', tfg_lt_15: '500 mg 1x/dia', dialisavel: true,
+      normal: '1 g 3x/dia (zoster)', tfg_60_30: 'Sem ajuste no zóster e no herpes simples', tfg_30_15: 'Zóster: 1 g 12/12h. Herpes simples: sem ajuste', tfg_lt_15: 'Zóster: 1 g 1x/dia. Herpes simples: 500 mg 1x/dia', dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Dados insuficientes' },
     contraindicacoes_rapidas: ['Hipersensibilidade a valaciclovir/aciclovir', '< 12 anos'],
@@ -1756,11 +2017,16 @@ export const PHARMA_DB: QuickDrug[] = [
     indicacoes_principais: ['Rinite alérgica sazonal e perene', 'Urticária crônica idiopática'],
     dose_adulto: {
       habitual: '180', min: '60', max: '180', unidade: 'mg', via: 'VO',
-      frequencias: ['1x/dia', '2x/dia (120 mg)'],
+      frequencias: ['1x/dia'],
       instrucoes: 'NÃO tomar com suco de laranja, toranja ou maçã (reduz absorção em 36%). Tomar com água.',
     },
+    esquemas: [
+      { rotulo: 'Rinite alérgica — 120 mg', via: 'VO', habitual: '120 mg', max: '180 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-altiva-profissional.txt' },
+      { rotulo: 'Rinite alérgica — 180 mg', via: 'VO', habitual: '180 mg', max: '180 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-altiva-profissional.txt' },
+      { rotulo: 'Urticária', via: 'VO', habitual: '180 mg', max: '180 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-altiva-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '180 mg/dia', tfg_60_30: '60 mg 1x/dia', tfg_30_15: '60 mg 1x/dia', tfg_lt_15: '60 mg 1x/dia', dialisavel: false,
+      normal: '180 mg/dia', tfg_60_30: 'Sem ajuste (bula Altiva)', tfg_30_15: 'Sem ajuste (bula Altiva)', tfg_lt_15: 'Sem ajuste (bula Altiva)', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Cautela' },
     contraindicacoes_rapidas: ['Hipersensibilidade à fexofenadina'],
@@ -1787,6 +2053,7 @@ export const PHARMA_DB: QuickDrug[] = [
       habitual: '10', min: '10', max: '20', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
     },
+    dose_pediatrica: { calculo: 'dose_fixa', dose_por_kg: 5, unidade: 'mg', frequencia_divisoes: 1, max_dose_dia: 5, max_dose_dia_unidade: 'mg/dia', faixa_etaria: '6 a 11 anos: 5 mg (5 mL do xarope 1 mg/mL) 1x/dia', observacao: '2 a 5 anos: 2,5 mg (2,5 mL) 1x/dia. ≥ 12 anos: 10 mg (10 mL) 1x/dia. Bula Ebastel.' },
     ajuste_renal: {
       normal: '10 mg/dia', tfg_60_30: 'Sem ajuste formal', tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
     },
@@ -1815,15 +2082,31 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE — Inibidor COX não seletivo (potente analgésico)',
     indicacoes_principais: ['Dor aguda moderada a intensa de curta duração', 'Dor pós-operatória', 'Cólica renal', 'Dor musculoesquelética aguda'],
     dose_adulto: {
-      habitual: '10', min: '10', max: '40', unidade: 'mg', via: 'VO',
-      frequencias: ['4x/dia', '6x/dia'],
-      instrucoes: '10 mg a cada 4–6h. Máximo 40 mg/dia VO. Uso máximo: 5 dias.',
+      habitual: '10', min: '10', max: '60 mg/dia (≤ 65 anos) — 40 mg/dia se > 65 anos, < 50 kg ou insuficiência renal', unidade: 'mg', via: 'Sublingual',
+      frequencias: ['3x/dia', '4x/dia'],
+      instrucoes: 'Comprimido sublingual: 10 a 20 mg em dose única ou 10 mg a cada 6–8 h. Uso máximo: 5 dias.',
     },
+    esquemas: [
+      { rotulo: 'Dor aguda, até 65 anos — dose única', via: 'Sublingual', habitual: '10–20 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['Dose única'], fonte: 'bula-voric-profissional.txt' },
+      { rotulo: 'Dor aguda, até 65 anos — 8/8h', via: 'Sublingual', habitual: '10 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Pode ser a cada 6–8 h. Até 5 dias.', fonte: 'bula-voric-profissional.txt' },
+      { rotulo: '> 65 anos, < 50 kg ou insuficiência renal leve — 8/8h', via: 'Sublingual', habitual: '10 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Até 5 dias. Contraindicado na insuficiência renal moderada ou grave.', fonte: 'bula-voric-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '10 mg até 4x/dia', tfg_60_30: 'Reduzir dose', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '10 mg até 4x/dia', tfg_60_30: 'Contraindicado na IR moderada (bula Voric)', tfg_30_15: 'Contraindicado', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Uso > 5 dias', 'Úlcera péptica ativa', 'IR/IH grave', 'Gestação 3º trimestre', 'Alergia a AINEs'],
+    contraindicacoes_rapidas: [
+      'Uso > 5 dias',
+      'Úlcera péptica ativa',
+      'Sangramento GI ou cerebrovascular, ou distúrbio de coagulação',
+      'Uso de anticoagulantes (inclusive heparina em dose baixa)',
+      'Uso com outros AINEs, pentoxifilina, probenecida ou lítio',
+      'IR moderada ou grave, ou hipovolemia',
+      'IC grave',
+      'Pós-operatório de revascularização miocárdica',
+      'Asma ou alergia a AAS/AINEs',
+      'Gestação, parto e lactação',
+    ],
     interacoes_importantes: [
       { com: 'Anticoagulantes', severidade: 'grave', descricao: 'Alto risco hemorrágico' },
       { com: 'Outros AINEs', severidade: 'grave', descricao: 'Não combinar — toxicidade aditiva' },
@@ -1848,9 +2131,9 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE — Inibidor COX preferencial (COX-2 > COX-1)',
     indicacoes_principais: ['Osteoartrite', 'Artrite Reumatoide', 'Espondilite Anquilosante', 'Dor musculoesquelética aguda'],
     dose_adulto: {
-      habitual: '15', min: '7.5', max: '15', unidade: 'mg', via: 'VO',
+      habitual: '7.5', min: '7.5', max: '15 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
-      instrucoes: '7,5–15 mg 1x/dia com refeição. Iniciar com menor dose eficaz.',
+      instrucoes: 'Iniciar 7,5 mg 1x/dia; pode aumentar para 15 mg 1x/dia. Usar a menor dose eficaz pelo menor tempo. Hemodiálise: máximo 7,5 mg/dia.',
     },
     ajuste_renal: {
       normal: '15 mg/dia', tfg_60_30: 'Cautela — 7,5 mg/dia', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
@@ -1864,7 +2147,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Menor risco GI que AINEs não seletivos (COX-2 preferencial, não exclusivo)', 'Preferir dose mínima eficaz pelo menor tempo possível'],
     uso_gestante: 'risco', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Mobic®', laboratorio: 'Boehringer Ingelheim', concentracoes: ['7,5 mg', '15 mg'], formas: ['Comprimido'] },
+      { nome: 'Movatec', laboratorio: 'Boehringer Ingelheim', concentracoes: ['15 mg'], formas: ['Comprimido'] },
       { nome: 'Meloxicam EMS', laboratorio: 'EMS', concentracoes: ['7,5 mg', '15 mg'], formas: ['Comprimido'] },
       { nome: 'Meloxicam Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['15 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
@@ -1884,7 +2167,7 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Corticosteroide Sistêmico — Glicocorticoide',
     indicacoes_principais: ['Asma aguda', 'DPOC exacerbado', 'Doenças autoimunes', 'Reações alérgicas graves', 'Artrite Reumatoide (ponte)'],
     dose_adulto: {
-      habitual: '20', min: '5', max: '60', unidade: 'mg', via: 'VO',
+      habitual: '20', min: '5', max: '80 mg/dia (dose inicial usual: 5–60 mg/dia)', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Dose altamente variável conforme indicação. Asma: 40–60 mg/dia por 5–7 dias. Tomar pela manhã com alimento.',
     },
@@ -1909,7 +2192,7 @@ export const PHARMA_DB: QuickDrug[] = [
     marcas: [
       { nome: 'Preni®', laboratorio: 'Eurofarma', concentracoes: ['20 mg', '40 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-prednisolona-20', verificado: true },
       { nome: 'Preni® Solução Oral', laboratorio: 'Eurofarma', concentracoes: ['3 mg/mL'], formas: ['Solução Oral'], lab_id: 'eurofarma', produto_id: 'euro-prednisolona-sol', verificado: true },
-      { nome: 'Preni® Gotas', laboratorio: 'Eurofarma', concentracoes: ['1 mg/gota'], formas: ['Gotas'], lab_id: 'eurofarma', produto_id: 'euro-prednisolona-gotas', verificado: true },
+      { nome: 'Preni® Gotas', laboratorio: 'Eurofarma', concentracoes: ['11 mg/mL (0,55 mg/gota)'], formas: ['Gotas'], lab_id: 'eurofarma', produto_id: 'euro-prednisolona-gotas' },
     ],
   },
 
@@ -1930,14 +2213,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE — Inibidor COX preferencial (COX-2 > COX-1)',
     indicacoes_principais: ['Osteoartrite', 'Artrite Reumatoide', 'Espondilite Anquilosante', 'Lombalgias', 'Dor musculoesquelética aguda'],
     dose_adulto: {
-      habitual: '100', min: '100', max: '200', unidade: 'mg', via: 'VO',
+      habitual: '100', min: '100', max: '200 mg/dia (100 mg 12/12h)', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: 'Tomar com alimentos. 100 mg 2x/dia (manhã e noite).',
     },
     ajuste_renal: {
       normal: '100 mg 2x/dia', tfg_60_30: 'Cautela', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Iniciar 100 mg 1x/dia', child_b: 'Evitar', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['Úlcera péptica ativa', 'IRC grave', 'IC grave', 'Alergia a AINEs', 'Gestação 3º trimestre'],
     interacoes_importantes: [
       { com: 'Anticoagulantes (varfarina)', severidade: 'grave', descricao: 'Aumenta risco de sangramento — monitorar INR' },
@@ -1967,10 +2250,15 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'IRSN — Inibidor da Recaptação de Serotonina e Noradrenalina',
     indicacoes_principais: ['Transtorno Depressivo Maior (TDM)', 'Transtorno de Ansiedade Generalizada (TAG)', 'Transtorno de Pânico', 'Fobia Social', 'Dor neuropática (off-label)'],
     dose_adulto: {
-      habitual: '75', min: '37.5', max: '225', unidade: 'mg', via: 'VO',
-      frequencias: ['1x/dia', '2x/dia'],
-      instrucoes: 'Iniciar 37,5–75 mg/dia. Aumentar 75 mg a cada 4 semanas conforme resposta. Tomar com alimento.',
+      habitual: '75', min: '37.5', max: '225 mg/dia', unidade: 'mg', via: 'VO',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Cápsula de liberação prolongada: 1x/dia com alimento. Iniciar 75 mg/dia (pânico: 37,5 mg por 7 dias). Aumentar conforme resposta até 225 mg/dia.',
     },
+    esquemas: [
+      { rotulo: 'Depressão ou ansiedade generalizada (LP)', via: 'VO', habitual: '75 mg', max: '225 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-cloridrato-de-venlafaxina-profissional.txt' },
+      { rotulo: 'Fobia social (LP)', via: 'VO', habitual: '75 mg', max: '225 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-cloridrato-de-venlafaxina-profissional.txt' },
+      { rotulo: 'Pânico (LP) — primeiros 7 dias', via: 'VO', habitual: '37,5 mg', max: '225 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Depois, 75 mg 1x/dia.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-venlafaxina-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Reduzir 25–50%', tfg_30_15: 'Reduzir 50%', tfg_lt_15: 'Evitar', dialisavel: false,
     },
@@ -1987,9 +2275,9 @@ export const PHARMA_DB: QuickDrug[] = [
     monitoramento: ['PA (monitoramento regular em doses ≥ 150 mg)', 'FC', 'Sintomas depressivos', 'Ideação suicida (< 24 anos)'],
     marcas: [
       { nome: 'Efexor XR®', laboratorio: 'Pfizer', concentracoes: ['37,5 mg', '75 mg', '150 mg'], formas: ['Cápsula LP'] },
-      { nome: 'Venlift OD®', laboratorio: 'Torrent/Aché', concentracoes: ['75 mg', '150 mg'], formas: ['Cápsula LP'] },
+      { nome: 'Venlift OD®', laboratorio: 'Torrent', concentracoes: ['37,5 mg', '75 mg', '150 mg'], formas: ['Cápsula LP'] },
       { nome: 'Venlafaxina EMS', laboratorio: 'EMS', concentracoes: ['75 mg', '150 mg'], formas: ['Cápsula LP'] },
-      { nome: 'Venlafaxina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['75 mg', '150 mg'], formas: ['Comprimido LP'], lab_id: 'eurofarma' },
+      { nome: 'Venlafaxina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['37,5 mg', '75 mg', '150 mg'], formas: ['Cápsula liberação prolongada'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -2005,12 +2293,22 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'ISRS — Inibidor Seletivo da Recaptação de Serotonina',
     indicacoes_principais: ['Transtorno Depressivo Maior', 'Transtorno de Pânico', 'TOC', 'Fobia Social', 'TEPT', 'TAG'],
     dose_adulto: {
-      habitual: '20', min: '10', max: '60', unidade: 'mg', via: 'VO',
+      habitual: '20', min: '10', max: '50 mg/dia (60 mg/dia só no TOC) — formulação XR usa outra escala', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
       instrucoes: 'Iniciar 10–20 mg/dia. Aumentar 10 mg a cada 2 semanas. Tomar pela manhã com alimento.',
     },
+    esquemas: [
+      { rotulo: 'Depressão', via: 'VO', habitual: '20 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Aumentar 10 mg por vez, conforme resposta.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-paroxetina-profissional.txt' },
+      { rotulo: 'TOC', via: 'VO', habitual: '20 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Dose recomendada 40 mg/dia; aumentar 10 mg por vez.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-paroxetina-profissional.txt' },
+      { rotulo: 'Pânico — início', via: 'VO', habitual: '10 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Dose recomendada 40 mg/dia; aumentar 10 mg por vez.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-paroxetina-profissional.txt' },
+      { rotulo: 'Fobia social, TAG ou TEPT', via: 'VO', habitual: '20 mg', max: '50 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma__bula-cloridrato-de-paroxetina-profissional.txt' },
+      { rotulo: 'XR — depressão', via: 'VO', habitual: '25 mg', max: '62,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só liberação modificada; não intercambiar mg a mg com o comprimido comum.', fonte: 'bula-pondera-xr-profissional.txt' },
+      { rotulo: 'XR — pânico, início', via: 'VO', habitual: '12,5 mg', max: '75 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só liberação modificada.', fonte: 'bula-pondera-xr-profissional.txt' },
+      { rotulo: 'XR — disfórico pré-menstrual', via: 'VO', habitual: '12,5 mg', max: '25 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só liberação modificada.', fonte: 'bula-pondera-xr-profissional.txt' },
+      { rotulo: 'XR — fobia social', via: 'VO', habitual: '12,5 mg', max: '37,5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só liberação modificada.', fonte: 'bula-pondera-xr-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: 'Dose habitual', tfg_60_30: 'Iniciar com dose baixa', tfg_30_15: '10 mg/dia máximo', tfg_lt_15: '10 mg/dia', dialisavel: false,
+      normal: 'Dose habitual', tfg_60_30: 'Iniciar com dose baixa', tfg_30_15: '20 mg/dia; aumentos restritos à menor dose eficaz', tfg_lt_15: '20 mg/dia; aumentos restritos à menor dose eficaz', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Iniciar com dose baixa', child_b: '10 mg/dia máximo', child_c: 'Evitar' },
     contraindicacoes_rapidas: ['IMAOs (14 dias)', 'Tioridazina', 'Pimozida', 'Gestação (Cat. D — especialmente 3º trim.)'],
@@ -2040,10 +2338,16 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'IRND — Inibidor da Recaptação de Noradrenalina e Dopamina',
     indicacoes_principais: ['Transtorno Depressivo Maior', 'Cessação do tabagismo', 'TDAH (off-label adultos)', 'Depressão com hipersônia/fadiga'],
     dose_adulto: {
-      habitual: '150', min: '150', max: '300', unidade: 'mg', via: 'VO',
+      habitual: '150', min: '150', max: '300 mg/dia (dose única máxima 150 mg no comprimido de 12 h)', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
-      instrucoes: 'Iniciar 150 mg/dia por 3 dias, depois 150 mg 2x/dia (intervalo ≥ 8h). Comprimido SR. Não partir/mastigar.',
+      instrucoes: 'Comprimido de 12 h (Bup®): iniciar 150 mg 1x/dia; depois 150 mg 2x/dia (intervalo ≥ 8h). XL (24 h): 1x/dia pela manhã. Não partir/mastigar.',
     },
+    esquemas: [
+      { rotulo: 'Comprimido de 12 h — início', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-bup-profissional.txt' },
+      { rotulo: 'Comprimido de 12 h — manutenção', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Intervalo mínimo de 8 h entre as tomadas; nunca mais de 150 mg por tomada (risco de convulsão).', fonte: 'bula-bup-profissional.txt' },
+      { rotulo: 'XL (24 h) — início', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia (manhã)'], fonte: 'bula-bup-xl-profissional.txt' },
+      { rotulo: 'XL (24 h) — manutenção', via: 'VO', habitual: '300 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia (manhã)'], instrucoes: 'Somente comprimido XL.', fonte: 'bula-bup-xl-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: '150 mg/dia máximo', tfg_lt_15: '150 mg/dia', dialisavel: false,
     },
@@ -2056,7 +2360,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Risco de convulsão dose-dependente (raro com doses corretas)', 'Não causa disfunção sexual — vantagem sobre ISRS/IRSN', 'Pode auxiliar em perda de peso'],
     uso_gestante: 'avaliar', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Wellbutrin XL®', laboratorio: 'Pfizer', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido LP'] },
+      { nome: 'Wellbutrin XL®', laboratorio: 'GSK', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido LP'] },
       { nome: 'Bup®', laboratorio: 'Eurofarma', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido LP'], lab_id: 'eurofarma' },
       { nome: 'Zyban®', laboratorio: 'GSK', concentracoes: ['150 mg'], formas: ['Comprimido LP'] },
       { nome: 'Bupropiona EMS', laboratorio: 'EMS', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido LP'] },
@@ -2072,10 +2376,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antidepressivo Tricíclico (ATC) — Amina Secundária',
     indicacoes_principais: ['Transtorno Depressivo Maior', 'Dor neuropática', 'Profilaxia de enxaqueca', 'Incontinência urinária (off-label)'],
     dose_adulto: {
-      habitual: '50', min: '25', max: '150', unidade: 'mg', via: 'VO',
+      habitual: '50', min: '25', max: '150 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Iniciar 25 mg/dia. Aumentar 25 mg a cada 1–2 semanas. Tomar à noite (sedação).',
     },
+    esquemas: [
+      { rotulo: 'Depressão — adulto', via: 'VO', habitual: '25 mg', max: '150 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: '3 ou 4 tomadas; começar com dose baixa. A dose total pode ser dada 1x/dia. Acima de 100 mg/dia, monitorar nível sérico.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=60763e7a-d22c-47d5-a260-f64bd4a4f654' },
+      { rotulo: 'Depressão — idoso', via: 'VO', habitual: '30–50 mg/dia', max: '50 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Dose única ou dividida.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=60763e7a-d22c-47d5-a260-f64bd4a4f654' },
+    ],
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: 'Dose reduzida', tfg_lt_15: 'Evitar', dialisavel: false,
     },
@@ -2092,9 +2400,9 @@ export const PHARMA_DB: QuickDrug[] = [
     beers_criteria: 'Cautela em idosos — anticolinérgico (preferir outros antidepressivos) (Beers 2023)',
     monitoramento: ['ECG (QTc) antes e após ajuste de dose', 'PA ortostática (hipotensão)', 'Nível sérico (se disponível: 50–150 ng/mL)'],
     marcas: [
-      { nome: 'Pamelor®', laboratorio: 'Novartis', concentracoes: ['10 mg', '25 mg', '50 mg', '75 mg', '10 mg/mL solução'], formas: ['Cápsula', 'Solução Oral'] },
+      { nome: 'Pamelor®', laboratorio: 'Cellera', concentracoes: ['10 mg', '25 mg', '50 mg', '75 mg', '2 mg/mL solução'], formas: ['Cápsula', 'Solução Oral'], verificado: true },
       { nome: 'Nortriptilina EMS', laboratorio: 'EMS', concentracoes: ['25 mg', '50 mg', '75 mg'], formas: ['Cápsula'] },
-      { nome: 'Nortriptilina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['25 mg', '50 mg'], formas: ['Cápsula'], lab_id: 'eurofarma' },
+      { nome: 'Nortriptilina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['25 mg'], formas: ['Cápsula'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -2110,15 +2418,30 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Estabilizador do Humor — Sal de Lítio',
     indicacoes_principais: ['Transtorno Afetivo Bipolar (TAB) — manutenção', 'Episódio maníaco agudo', 'Prevenção de recaídas no TAB', 'Potencialização de antidepressivos'],
     dose_adulto: {
-      habitual: '900', min: '600', max: '1800', unidade: 'mg/dia', via: 'VO',
+      habitual: '900', min: '600', max: '1800 mg/dia', unidade: 'mg/dia', via: 'VO',
       frequencias: ['2x/dia', '3x/dia'],
       instrucoes: 'Dose guiada por litemia. Nível terapêutico: 0,6–1,2 mEq/L (manutenção). Tomar com alimento.',
     },
+    esquemas: [
+      { rotulo: 'Mania aguda — comprimido 300 mg', via: 'VO', habitual: '600 mg', max: '1800 mg/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Alvo de litemia 0,8–1,4 mEq/L.', fonte: 'bula-carbolitium-profissional.txt' },
+      { rotulo: 'Mania aguda — CR 450 mg', via: 'VO', habitual: '900–1800 mg/dia', max: '1800 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: 'Só liberação prolongada. Alvo de litemia 0,8–1,4 mEq/L.', fonte: 'bula-carbolitium-profissional.txt' },
+      { rotulo: 'Manutenção — comprimido 300 mg', via: 'VO', habitual: '300 mg', max: '1800 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: '3 ou 4 tomadas ao dia. Alvo de litemia 0,6–1,2 mEq/L.', fonte: 'bula-carbolitium-profissional.txt' },
+      { rotulo: 'Manutenção — CR 450 mg', via: 'VO', habitual: '450 mg', max: '1800 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Só liberação prolongada. Alvo de litemia 0,6–1,2 mEq/L.', fonte: 'bula-carbolitium-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Litemia 0,6–1,2 mEq/L', tfg_60_30: 'Reduzir dose — litemia semanal', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste (excreção renal)' },
-    contraindicacoes_rapidas: ['IR grave', 'Gestação 1º trimestre (anomalia de Ebstein)', 'Doença de Addison', 'Síndrome do nó sinusal'],
+    contraindicacoes_rapidas: [
+      'IR grave',
+      'Doença cardiovascular significativa',
+      'Paciente debilitado, desidratado ou com depleção de sódio',
+      'Uso de diuréticos',
+      'Gestação (anomalia de Ebstein no 1º trimestre)',
+      'Aleitamento',
+      'Doença de Addison',
+      'Síndrome do nó sinusal',
+    ],
     interacoes_importantes: [
       { com: 'AINEs/tiazídicos', severidade: 'grave', descricao: 'Elevam litemia — risco de toxicidade' },
       { com: 'IECA/BRA', severidade: 'grave', descricao: 'Reduzem clearance renal do lítio' },
@@ -2130,7 +2453,6 @@ export const PHARMA_DB: QuickDrug[] = [
     monitoramento: ['Litemía (0,6–1,2 mEq/L; colher 12h após última dose)', 'TSH anual', 'Creatinina/TFGe semestral', 'ECG (onda T)', 'Na+ sérico'],
     marcas: [
       { nome: 'Carbolitium®', laboratorio: 'Eurofarma', concentracoes: ['300 mg', '450 mg LP'], formas: ['Comprimido', 'Comprimido LP'], lab_id: 'eurofarma' },
-      { nome: 'Litiocar®', laboratorio: 'Biolab', concentracoes: ['300 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -2143,15 +2465,27 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Psicoestimulante — Inibidor da Recaptação de Dopamina e Noradrenalina',
     indicacoes_principais: ['TDAH (Transtorno de Déficit de Atenção e Hiperatividade)', 'Narcolepsia (off-label)'],
     dose_adulto: {
-      habitual: '20', min: '10', max: '60', unidade: 'mg', via: 'VO',
+      habitual: '20', min: '10', max: '80 mg/dia (TDAH no adulto) — 60 mg/dia na narcolepsia e em crianças', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia', '3x/dia'],
       instrucoes: 'Iniciar 5–10 mg 2x/dia (café da manhã e almoço). Não tomar após 18h. Liberação prolongada: 1x/dia pela manhã.',
     },
+    esquemas: [
+      { rotulo: 'Narcolepsia no adulto (liberação imediata)', via: 'VO', habitual: '20–30 mg/dia', max: '60 mg/dia', unidade: 'mg/dia', frequencias: ['2x/dia'], instrucoes: '2 ou 3 tomadas; última antes das 18 h.', fonte: 'bula-attenze-10mg-profissional.txt' },
+    ],
+    dose_pediatrica: { calculo: 'dose_fixa', dose_por_kg: 5, unidade: 'mg', frequencia_divisoes: 1, max_dose_dia: 60, max_dose_dia_unidade: 'mg/dia', faixa_etaria: '≥ 6 anos: TDAH, iniciar 5 mg 1 ou 2x/dia', observacao: 'Aumentar 5–10 mg por semana, em doses divididas (café da manhã e almoço). Máximo 60 mg/dia. Comprimido de liberação imediata (bula Attenze).' },
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Evitar' },
-    contraindicacoes_rapidas: ['Ansiedade/agitação grave', 'Glaucoma', 'Tiques/Tourette (relativo)', 'IMAOs (14 dias)', 'Hipertireoidismo não controlado'],
+    contraindicacoes_rapidas: [
+      'Ansiedade, tensão ou agitação',
+      'Glaucoma',
+      'Tiques/Tourette (pessoal ou familiar)',
+      'IMAOs (14 dias)',
+      'Hipertireoidismo',
+      'Doença cardiovascular preexistente (HAS grave, angina, DAOP, IC, cardiopatia congênita relevante, cardiomiopatia, IAM, arritmias, canalopatias)',
+      'Feocromocitoma',
+    ],
     interacoes_importantes: [
       { com: 'IMAOs', severidade: 'grave', descricao: 'Crise hipertensiva — contraindicado' },
       { com: 'Antihipertensivos', severidade: 'moderada', descricao: 'Pode antagonizar efeito anti-hipertensivo' },
@@ -2161,7 +2495,7 @@ export const PHARMA_DB: QuickDrug[] = [
     marcas: [
       { nome: 'Ritalina®', laboratorio: 'Novartis', concentracoes: ['10 mg'], formas: ['Comprimido'] },
       { nome: 'Ritalina LA®', laboratorio: 'Novartis', concentracoes: ['20 mg', '30 mg', '40 mg'], formas: ['Cápsula LP'] },
-      { nome: 'Concerta®', laboratorio: 'Janssen', concentracoes: ['18 mg', '27 mg', '36 mg', '54 mg'], formas: ['Comprimido LP'] },
+      { nome: 'Concerta®', laboratorio: 'Janssen', concentracoes: ['18 mg', '36 mg', '54 mg'], formas: ['Comprimido LP'], verificado: true },
       { nome: 'Metilfenidato EMS', laboratorio: 'EMS', concentracoes: ['10 mg', '20 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -2180,15 +2514,26 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Opioide Fraco — Agonista µ parcial + Inibidor Recaptação Serotonina/Noradrenalina',
     indicacoes_principais: ['Dor moderada a intensa', 'Dor pós-operatória', 'Dor oncológica (escada OMS 2ª degrau)', 'Dor neuropática'],
     dose_adulto: {
-      habitual: '50', min: '50', max: '400', unidade: 'mg/dia', via: 'VO',
-      frequencias: ['4x/dia', '6x/dia'],
-      instrucoes: '50–100 mg a cada 4–6 horas. Máximo: 400 mg/dia. LP (Gésico® 100 mg): 1 cp 12/12h.',
+      habitual: '50', min: '50', max: '400 mg/dia', unidade: 'mg', via: 'VO',
+      frequencias: ['4x/dia'],
+      instrucoes: 'Liberação imediata: 50–100 mg a cada 4–6 horas, sem passar de 400 mg/dia. LP (Gésico Retard® 100 mg): 12/12h.',
     },
+    esquemas: [
+      { rotulo: 'Dor — cápsula 50 mg, 6/6h', via: 'VO', habitual: '50–100 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'A bula admite 4/4h ou 6/6h, respeitando 400 mg/dia. > 75 anos, IR ou IH: aumentar o intervalo.', fonte: 'bula-gesico-profissional.txt' },
+      { rotulo: 'Dor — liberação prolongada (Gésico Retard®)', via: 'VO', habitual: '100 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Pode chegar a 150–200 mg 12/12h. Não usar em IR ou IH grave.', fonte: 'bula-gesico-retard-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '50 mg 4–6x/dia', tfg_60_30: 'Intervalo ≥ 12h', tfg_30_15: 'Evitar liberação prolongada', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '50 mg 4–6x/dia', tfg_60_30: 'Sem ajuste definido; considerar intervalo maior', tfg_30_15: 'Intervalo ≥ 12h, máximo 200 mg/dia (rótulo FDA). Não usar liberação prolongada', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: '50 mg a cada 12h', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Epilepsia não controlada', 'Uso com IMAOs (14 dias)', 'Depressão respiratória aguda', '< 12 anos'],
+    contraindicacoes_rapidas: [
+      'Intoxicação aguda por álcool, hipnóticos, analgésicos, opioides ou psicotrópicos',
+      'Epilepsia não controlada',
+      'Uso com IMAOs (14 dias)',
+      'Depressão respiratória aguda',
+      'Tratamento de abstinência de opioides',
+      '< 12 anos',
+    ],
     interacoes_importantes: [
       { com: 'IMAOs/antidepressivos serotoninérgicos', severidade: 'grave', descricao: 'Síndrome serotoninérgica — risco de vida' },
       { com: 'Benzodiazepínicos/depressores SNC', severidade: 'grave', descricao: 'Depressão respiratória aditiva' },
@@ -2197,8 +2542,9 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['⚠ Abaixar limiar convulsivo — cuidado em epilépticos', 'Síndrome de abstinência com retirada abrupta', 'Receita Especial Branca em 2 vias (lista C1)', 'Gésico Duo® = tramadol 37,5 mg + paracetamol 325 mg'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Gésico®', laboratorio: 'Eurofarma', concentracoes: ['50 mg', '100 mg LP'], formas: ['Comprimido', 'Comprimido LP'], lab_id: 'eurofarma', produto_id: 'euro-gesico', verificado: true },
+      { nome: 'Gésico®', laboratorio: 'Eurofarma', concentracoes: ['50 mg'], formas: ['Cápsula'], lab_id: 'eurofarma', produto_id: 'euro-gesico', verificado: true },
       { nome: 'Gésico Duo®', laboratorio: 'Eurofarma', concentracoes: ['37,5 mg + 325 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-gesico-duo', verificado: true },
+      { nome: 'Gésico Retard®', laboratorio: 'Eurofarma', concentracoes: ['100 mg LP'], formas: ['Comprimido liberação prolongada'], lab_id: 'eurofarma', verificado: true },
     ],
   },
 
@@ -2218,10 +2564,16 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Betabloqueador Cardiosseletivo (β1) — Ação Prolongada',
     indicacoes_principais: ['Hipertensão Arterial', 'Insuficiência Cardíaca (FE reduzida)', 'Angina Estável', 'Pós-IAM', 'Taquiarritmias supraventriculares'],
     dose_adulto: {
-      habitual: '50', min: '25', max: '200', unidade: 'mg', via: 'VO',
+      habitual: '50', min: '25', max: '200 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia'],
       instrucoes: 'Succinato (LP): 1x/dia. Iniciar com dose baixa e titular. Tomar com ou sem alimento.',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão (succinato)', via: 'VO', habitual: '50 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Se não houver resposta, 100–200 mg/dia ou associação.', fonte: 'https://bula.com.br/original/selozok' },
+      { rotulo: 'Angina (succinato)', via: 'VO', habitual: '100–200 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://bula.com.br/original/selozok' },
+      { rotulo: 'IC crônica estável (succinato) — início', via: 'VO', habitual: '25 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'NYHA III–IV: 12,5 mg na 1ª semana. Dobrar a cada 2 semanas até 200 mg/dia ou a dose tolerada.', fonte: 'https://bula.com.br/original/selozok' },
+      { rotulo: 'Arritmia ou profilaxia da enxaqueca (succinato)', via: 'VO', habitual: '100–200 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://bula.com.br/original/selozok' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste necessário', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste (excreção hepática)', dialisavel: false,
     },
@@ -2234,9 +2586,8 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Não suspender abruptamente (angina de rebote/IAM)', 'Preferir succinato (LP) ao tartarato para IC e dose única diária', 'Pode mascarar hipoglicemia em diabéticos insulino-dependentes'],
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Seloken ZOK®', laboratorio: 'AstraZeneca', concentracoes: ['25 mg', '50 mg', '100 mg', '200 mg'], formas: ['Comprimido LP'] },
+      { nome: 'Selozok', laboratorio: 'AstraZeneca', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido LP'] },
       { nome: 'Metoprolol EMS', laboratorio: 'EMS', concentracoes: ['25 mg', '50 mg', '100 mg'], formas: ['Comprimido'] },
-      { nome: 'Metoprolol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -2256,6 +2607,10 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: '150 mg/dia. Pode aumentar para 300 mg/dia conforme resposta.',
     },
+    esquemas: [
+      { rotulo: 'Hipertensão', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Depleção de volume ou sal: iniciar com 75 mg.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7885b2a8-be4e-48ab-8113-4e6ab791eb98' },
+      { rotulo: 'Nefropatia do DM2', via: 'VO', habitual: '300 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7885b2a8-be4e-48ab-8113-4e6ab791eb98' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela — monitorar K+', dialisavel: false,
     },
@@ -2268,8 +2623,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Não usar em gestação (fetotóxico)', 'Monitorar K+ e creatinina especialmente em IRC'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Aprovel®', laboratorio: 'Sanofi', concentracoes: ['75 mg', '150 mg', '300 mg'], formas: ['Comprimido'] },
-      { nome: 'Irovel®', laboratorio: 'Eurofarma', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Aprovel®', laboratorio: 'Sanofi', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido'] },
       { nome: 'Irbesartana EMS', laboratorio: 'EMS', concentracoes: ['150 mg', '300 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -2288,6 +2642,11 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'HPB: iniciar 1 mg/dia à noite. Dobrar dose a cada 1–2 semanas até 4 mg/dia. Tomar à noite para minimizar hipotensão postural.',
     },
+    esquemas: [
+      { rotulo: 'HPB ou hipertensão — início', via: 'VO', habitual: '1 mg', max: '8 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Dobrar a cada 1–2 semanas conforme resposta. Risco de hipotensão postural.', fonte: 'bula-duomo-profissional.txt' },
+      { rotulo: 'HPB — manutenção', via: 'VO', habitual: '2–4 mg', max: '8 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-duomo-profissional.txt' },
+      { rotulo: 'Hipertensão — manutenção', via: 'VO', habitual: '2–4 mg', max: '16 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-duomo-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela', dialisavel: false,
     },
@@ -2318,8 +2677,13 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia', 'uso sob demanda'],
       instrucoes: 'DE sob demanda: 10 mg antes da atividade (máx 20 mg). DE diário: 2,5–5 mg/dia. HPB: 5 mg/dia.',
     },
+    esquemas: [
+      { rotulo: 'Disfunção erétil — sob demanda', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Antes da relação; no máximo 1x/dia. Ajustar para 5 ou 20 mg. Contraindicado com nitratos.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bcd8f8ab-81a2-4891-83db-24a0b0e25895' },
+      { rotulo: 'Disfunção erétil — uso diário', via: 'VO', habitual: '2,5–5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Contraindicado com nitratos.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bcd8f8ab-81a2-4891-83db-24a0b0e25895' },
+      { rotulo: 'HPB — uso diário', via: 'VO', habitual: '5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Contraindicado com nitratos.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bcd8f8ab-81a2-4891-83db-24a0b0e25895' },
+    ],
     ajuste_renal: {
-      normal: 'Dose habitual', tfg_60_30: 'Não ultrapassar 10 mg/dose', tfg_30_15: '5 mg dose única máxima', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: 'Dose habitual', tfg_60_30: 'ClCr 30–50, sob demanda: iniciar 5 mg; máx. 10 mg a cada 48 h', tfg_30_15: 'Sob demanda: máx. 5 mg a cada 72 h. Uso diário não recomendado', tfg_lt_15: 'Sob demanda: máx. 5 mg a cada 72 h. Uso diário não recomendado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Não ultrapassar 10 mg', child_b: 'Não recomendado', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['Nitratos (qualquer forma — hipotensão grave)', 'Alfabloqueadores (cautela — hipotensão)', 'Riociguate'],
@@ -2331,7 +2695,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Cialis®', laboratorio: 'Eli Lilly', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
-      { nome: 'Tadalafila Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
+      { nome: 'Tadalafila Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['20 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', verificado: true },
       { nome: 'Tadalafila EMS', laboratorio: 'EMS', concentracoes: ['5 mg', '10 mg', '20 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -2356,6 +2720,12 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'Tomar 30–60 min antes da refeição principal. DRGE: 20–40 mg/dia por 4–8 semanas.',
     },
+    esquemas: [
+      { rotulo: 'Esofagite de refluxo erosiva', via: 'VO', habitual: '40 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 4 semanas; mais 4 se não cicatrizar.', fonte: 'bula-esio-comprimido-profissional.txt' },
+      { rotulo: 'Manutenção, sintomas de DRGE ou proteção no uso de AINE', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-esio-comprimido-profissional.txt' },
+      { rotulo: 'Erradicação de H. pylori (em associação)', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 7 dias, com os antibióticos.', fonte: 'bula-esio-comprimido-profissional.txt' },
+      { rotulo: 'Hipersecreção / Zollinger-Ellison — início', via: 'VO', habitual: '40 mg', max: '240 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Individualizar.', fonte: 'bula-esio-comprimido-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela', dialisavel: false,
     },
@@ -2383,15 +2753,21 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Procinético — Antagonista Dopaminérgico D2 Periférico',
     indicacoes_principais: ['Náuseas e vômitos', 'Gastroparesia', 'Dispepsia funcional', 'Refluxo gastroesofágico (adjuvante)'],
     dose_adulto: {
-      habitual: '10', min: '10', max: '30', unidade: 'mg', via: 'VO',
+      habitual: '10', min: '10', max: '30 mg/dia usual (bula Domperix: até 40 mg/dia)', unidade: 'mg', via: 'VO',
       frequencias: ['3x/dia'],
       instrucoes: '10 mg 3x/dia, 15–30 min antes das refeições. Duração máxima recomendada: 7 dias (risco QT).',
     },
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Reduzir frequência para 2x/dia', tfg_30_15: '1x/dia', tfg_lt_15: 'Evitar', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['QT prolongado', 'Prolactinoma', 'Hemorragia GI/perfuração', 'Uso com inibidores CYP3A4 fortes'],
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Contraindicado', child_c: 'Contraindicado' },
+    contraindicacoes_rapidas: [
+      'QT prolongado',
+      'Prolactinoma',
+      'Hemorragia GI/perfuração',
+      'IH moderada ou grave',
+      'Uso com fármacos que prolongam o QT ou inibidores fortes de CYP3A4 (azólicos, macrolídeos, amiodarona, ritonavir)',
+    ],
     interacoes_importantes: [
       { com: 'Antifúngicos azólicos (cetoconazol)', severidade: 'grave', descricao: 'Prolongamento QT — contraindicado' },
       { com: 'Eritromicina/claritromicina', severidade: 'grave', descricao: 'Risco QT aditivo' },
@@ -2421,12 +2797,18 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antagonista do Receptor NMDA — Antidemencial',
     indicacoes_principais: ['Doença de Alzheimer moderada a grave', 'Demência Vascular moderada a grave'],
     dose_adulto: {
-      habitual: '20', min: '5', max: '20', unidade: 'mg', via: 'VO',
-      frequencias: ['1x/dia', '2x/dia'],
-      instrucoes: 'Titular: sem 1: 5 mg/dia; sem 2: 10 mg/dia; sem 3: 15 mg/dia; sem 4+: 20 mg/dia (1x/dia ou 10 mg 2x/dia).',
+      habitual: '20', min: '5', max: '20 mg/dia', unidade: 'mg', via: 'VO',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Titular: semana 1: 5 mg/dia; semana 2: 10 mg/dia; semana 3: 15 mg/dia; semana 4 em diante: 20 mg 1x/dia.',
     },
+    esquemas: [
+      { rotulo: 'Alzheimer — semana 1', via: 'VO', habitual: '5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-heimer-profissional.txt' },
+      { rotulo: 'Alzheimer — semana 2', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-heimer-profissional.txt' },
+      { rotulo: 'Alzheimer — semana 3', via: 'VO', habitual: '15 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-heimer-profissional.txt' },
+      { rotulo: 'Alzheimer — semana 4 em diante', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'ClCr 5–29: 10 mg/dia.', fonte: 'bula-heimer-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '20 mg/dia', tfg_60_30: '10 mg/dia máximo', tfg_30_15: '5 mg 2x/dia', tfg_lt_15: 'Contraindicado', dialisavel: false,
+      normal: '20 mg/dia', tfg_60_30: 'ClCr 30–49: 10 mg/dia; se tolerado por 7 dias ou mais, até 20 mg/dia', tfg_30_15: '10 mg/dia', tfg_lt_15: 'ClCr 5–14: 10 mg/dia. ClCr < 5: sem dados', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Não recomendado' },
     contraindicacoes_rapidas: ['TFG < 5 mL/min', 'Hipersensibilidade'],
@@ -2437,7 +2819,6 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'Ebix®', laboratorio: 'Lundbeck', concentracoes: ['10 mg', '20 mg', '10 mg/mL solução'], formas: ['Comprimido', 'Solução Oral'] },
-      { nome: 'Akatinol®', laboratorio: 'Merz', concentracoes: ['10 mg'], formas: ['Comprimido'] },
       { nome: 'Memantina EMS', laboratorio: 'EMS', concentracoes: ['10 mg', '20 mg'], formas: ['Comprimido'] },
     ],
   },
@@ -2459,6 +2840,10 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'Iniciar 5 mg/dia por 4–6 semanas, depois 10 mg/dia. Tomar à noite (reduz insônia).',
     },
+    esquemas: [
+      { rotulo: 'Alzheimer — início', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia (à noite)'], instrucoes: 'Manter por 4 a 6 semanas antes de aumentar.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=98e451e1-e4d7-4439-a675-c5457ba20975' },
+      { rotulo: 'Alzheimer — manutenção', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia (à noite)'], instrucoes: 'Só após 4 a 6 semanas com 5 mg.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=98e451e1-e4d7-4439-a675-c5457ba20975' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela', dialisavel: false,
     },
@@ -2471,7 +2856,7 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Efeitos colinérgicos: náuseas, diarreia, cãibras, bradicardia', 'Não modifica a progressão da doença — melhora sintomática'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Eranz®', laboratorio: 'Eisai/Pfizer', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
+      { nome: 'Eranz®', laboratorio: 'Pfizer', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
       { nome: 'Aricept®', laboratorio: 'Eisai', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
       { nome: 'Donepezila EMS', laboratorio: 'EMS', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
     ],
@@ -2489,14 +2874,21 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Anticonvulsivante — Ligante da Proteína SV2A da Vesícula Sináptica',
     indicacoes_principais: ['Epilepsia focal (com ou sem generalização)', 'Epilepsia mioclônica juvenil', 'Crises tônico-clônicas generalizadas'],
     dose_adulto: {
-      habitual: '1000', min: '500', max: '3000', unidade: 'mg/dia', via: 'VO',
+      habitual: '1000', min: '500', max: '3000 mg/dia', unidade: 'mg/dia', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: 'Iniciar 500 mg 2x/dia. Aumentar 500 mg/dose a cada 2 semanas conforme resposta.',
     },
+    esquemas: [
+      { rotulo: 'Monoterapia ≥ 16 anos — início', via: 'VO', habitual: '250 mg', max: '3000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Após 2 semanas, 500 mg 2x/dia.', fonte: 'bula-antara-profissional.txt' },
+      { rotulo: 'Monoterapia ≥ 16 anos — dose terapêutica inicial', via: 'VO', habitual: '500 mg', max: '3000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Aumentar conforme resposta até 1500 mg 2x/dia.', fonte: 'bula-antara-profissional.txt' },
+      { rotulo: 'Terapia adjuvante (≥ 50 kg)', via: 'VO', habitual: '500 mg', max: '3000 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Aumentar conforme resposta até 1500 mg 2x/dia.', fonte: 'bula-antara-profissional.txt' },
+      { rotulo: 'XR em monoterapia ≥ 16 anos — início', via: 'VO', habitual: '500 mg', max: '3000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Só liberação prolongada. Após 2 semanas, 1000 mg 1x/dia.', fonte: 'bula-antara-xr-profissional.txt' },
+    ],
+    dose_pediatrica: { calculo: 'mg/kg/dose', dose_por_kg: 10, unidade: 'mg', frequencia_divisoes: 2, max_dose_dia: 60, max_dose_dia_unidade: 'mg/kg/dia', faixa_etaria: '6 a 17 anos: < 50 kg, terapia adjuvante, 10 mg/kg 2x/dia', observacao: 'Pode subir até 30 mg/kg 2x/dia. ≥ 50 kg: dose de adulto. Bula Antara.' },
     ajuste_renal: {
       normal: '500–1500 mg 2x/dia', tfg_60_30: '250–750 mg 2x/dia', tfg_30_15: '250–500 mg 2x/dia', tfg_lt_15: '500–1000 mg/dia', dialisavel: true,
     },
-    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Cautela (IH + IR frequentemente coexistem)' },
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Reduzir 50% da dose diária de manutenção se ClCr < 60 mL/min' },
     contraindicacoes_rapidas: ['Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'Carbamazepina e outros indutores enzimáticos', severidade: 'leve', descricao: 'Podem ↑clearance do levetiracetam (↓nível ~20–30% via glicuronidação) — monitorar controle de crises' },
@@ -2505,8 +2897,9 @@ export const PHARMA_DB: QuickDrug[] = [
     alertas_especiais: ['Pouquíssimas interações medicamentosas — vantagem em politerapia', 'Efeito adverso principal: irritabilidade/alterações de humor (10–15%)', 'Monitorar humor especialmente em pacientes com histórico psiquiátrico'],
     uso_gestante: 'risco', uso_lactante: 'risco',
     marcas: [
-      { nome: 'Keppra®', laboratorio: 'UCB', concentracoes: ['250 mg', '500 mg', '750 mg', '1000 mg', '100 mg/mL sol oral', '5 mg/mL IV'], formas: ['Comprimido', 'Solução Oral', 'Solução Injetável'] },
+      { nome: 'Keppra®', laboratorio: 'UCB', concentracoes: ['250 mg', '750 mg', '100 mg/mL sol oral'], formas: ['Comprimido', 'Solução Oral'] },
       { nome: 'Levetiracetam EMS', laboratorio: 'EMS', concentracoes: ['250 mg', '500 mg', '750 mg', '1000 mg'], formas: ['Comprimido'] },
+      { nome: 'Keppra® XR', laboratorio: 'UCB', concentracoes: ['500 mg LP', '750 mg LP'], formas: ['Comprimido liberação prolongada'] },
     ],
   },
 
@@ -2523,10 +2916,15 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Corticosteroide Nasal Tópico',
     indicacoes_principais: ['Rinite alérgica sazonal e perene', 'Profilaxia de rinite alérgica', 'Pólipos nasais', 'Rinossinusite aguda (adjuvante)'],
     dose_adulto: {
-      habitual: '200', min: '100', max: '400', unidade: 'mcg', via: 'spray nasal',
+      habitual: '200', min: '100', max: '400 mcg/dia', unidade: 'mcg', via: 'spray nasal',
       frequencias: ['1x/dia'],
       instrucoes: '2 jatos em cada narina 1x/dia (200 mcg/dia). Profilaxia: iniciar 2–4 semanas antes da temporada.',
     },
+    esquemas: [
+      { rotulo: 'Rinite alérgica (≥ 12 anos)', via: 'spray nasal', habitual: '200 mcg/dia', max: '400 mcg/dia', unidade: 'mcg/dia', frequencias: ['1x/dia'], instrucoes: '2 jatos de 50 mcg em cada narina. Manutenção: 1 jato em cada narina (100 mcg/dia).', fonte: 'bula-ventus-profissional.txt' },
+      { rotulo: 'Pólipo nasal (≥ 18 anos)', via: 'spray nasal', habitual: '400 mcg/dia', max: '400 mcg/dia', unidade: 'mcg/dia', frequencias: ['2x/dia'], instrucoes: '2 jatos de 50 mcg em cada narina por tomada. Com controle, reduzir para 200 mcg/dia.', fonte: 'bula-ventus-profissional.txt' },
+      { rotulo: 'Rinossinusite aguda (≥ 12 anos)', via: 'spray nasal', habitual: '400 mcg/dia', max: '400 mcg/dia', unidade: 'mcg/dia', frequencias: ['2x/dia'], instrucoes: '2 jatos de 50 mcg em cada narina por tomada.', fonte: 'bula-ventus-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false,
     },
@@ -2567,7 +2965,16 @@ export const PHARMA_DB: QuickDrug[] = [
       normal: 'Sem ajuste', tfg_60_30: 'Cautela — monitorar glicemia', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['DM1', 'Cetoacidose diabética', 'IR/IH grave', 'Gestação', 'Alergia a sulfonamidas'],
+    contraindicacoes_rapidas: [
+      'DM1',
+      'Cetoacidose diabética',
+      'IR/IH grave',
+      'Uso de miconazol (hipoglicemia grave)',
+      'Gestação',
+      'Aleitamento',
+      '< 18 anos',
+      'Alergia a sulfonamidas',
+    ],
     interacoes_importantes: [
       { com: 'Fluconazol/miconazol', severidade: 'grave', descricao: 'Hipoglicemia grave — inibem metabolismo da glicazida' },
       { com: 'AINEs/salicilatos', severidade: 'moderada', descricao: 'Potencializam hipoglicemia' },
@@ -2578,9 +2985,7 @@ export const PHARMA_DB: QuickDrug[] = [
     monitoramento: ['Glicemia em jejum', 'HbA1c trimestral', 'Hipoglicemia (sintomas)', 'Peso', 'TFGe (suspender se < 30)'],
     marcas: [
       { nome: 'Diamicron MR®', laboratorio: 'Servier', concentracoes: ['30 mg', '60 mg'], formas: ['Comprimido MR'] },
-      { nome: 'Azulix®', laboratorio: 'Torrent', concentracoes: ['30 mg', '60 mg'], formas: ['Comprimido MR'] },
       { nome: 'Glicazida EMS', laboratorio: 'EMS', concentracoes: ['30 mg', '80 mg'], formas: ['Comprimido'] },
-      { nome: 'Glicazida Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['30 mg', '60 mg'], formas: ['Comprimido MR'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -2597,10 +3002,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Sulfonilureia de 2ª Geração',
     indicacoes_principais: ['Diabetes Mellitus tipo 2 (DM2)'],
     dose_adulto: {
-      habitual: '5', min: '2.5', max: '20', unidade: 'mg', via: 'VO',
+      habitual: '5', min: '2.5', max: '20 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Iniciar 2,5–5 mg/dia com refeição. Aumentar 2,5 mg a cada 1–2 semanas. Máx: 20 mg/dia.',
     },
+    esquemas: [
+      { rotulo: 'DM2 — início', via: 'VO', habitual: '2,5–5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'No café da manhã ou 1ª refeição. Aumentar no máximo 2,5 mg por semana.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7e661288-2d24-4403-86a1-754afa1d04ff' },
+      { rotulo: 'DM2, paciente sensível à hipoglicemia — início', via: 'VO', habitual: '1,25 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7e661288-2d24-4403-86a1-754afa1d04ff' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste', tfg_60_30: 'Evitar', tfg_30_15: 'Contraindicado', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
@@ -2619,7 +3028,6 @@ export const PHARMA_DB: QuickDrug[] = [
       { nome: 'Daonil®', laboratorio: 'Sanofi', concentracoes: ['5 mg'], formas: ['Comprimido'] },
       { nome: 'Euglucon®', laboratorio: 'Sanofi', concentracoes: ['5 mg'], formas: ['Comprimido'] },
       { nome: 'Glibenclamida EMS', laboratorio: 'EMS', concentracoes: ['5 mg'], formas: ['Comprimido'] },
-      { nome: 'Glibenclamida Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['5 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -2636,10 +3044,15 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'DMARD Convencional — Antimalárico',
     indicacoes_principais: ['Artrite Reumatoide (moderada)', 'Lúpus Eritematoso Sistêmico (LES)', 'Artrite Psoriásica'],
     dose_adulto: {
-      habitual: '400', min: '200', max: '400', unidade: 'mg', via: 'VO',
+      habitual: '400', min: '200', max: '400 mg/dia na manutenção (respeitar também 5 mg/kg/dia)', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Dose máxima: 5 mg/kg de peso ideal. Tomar com alimento para reduzir dispepsia.',
     },
+    esquemas: [
+      { rotulo: 'Lúpus — manutenção', via: 'VO', habitual: '200–400 mg/dia', max: '400 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Bula: fase inicial de 400 a 800 mg/dia. Respeitar 5 mg/kg/dia no uso crônico (retinopatia).', fonte: 'bula-reuplaq-profissional.txt' },
+      { rotulo: 'Artrite reumatoide — manutenção', via: 'VO', habitual: '200–400 mg/dia', max: '400 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Bula: fase inicial de 400 a 600 mg/dia. Respeitar 5 mg/kg/dia no uso crônico (retinopatia).', fonte: 'bula-reuplaq-profissional.txt' },
+      { rotulo: 'Malária — tratamento supressivo', via: 'VO', habitual: '400 mg', max: '400 mg/semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'Sempre no mesmo dia da semana.', fonte: 'bula-reuplaq-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '400 mg/dia', tfg_60_30: 'Reduzir dose/frequência', tfg_30_15: 'Cautela significativa', tfg_lt_15: 'Evitar', dialisavel: false,
     },
@@ -2671,7 +3084,7 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antiisquêmico Metabólico — Inibidor Parcial da Beta-Oxidação de Ácidos Graxos',
     indicacoes_principais: ['Angina estável (tratamento adjuvante)', 'Cardiopatia isquêmica crônica'],
     dose_adulto: {
-      habitual: '35', min: '35', max: '70', unidade: 'mg', via: 'VO',
+      habitual: '35', min: '35', max: '70 mg/dia (35 mg 2x/dia)', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: 'Vascor MR® 35 mg LP: 1 cp 2x/dia (manhã e noite, com refeição).',
     },
@@ -2679,7 +3092,13 @@ export const PHARMA_DB: QuickDrug[] = [
       normal: '35 mg 2x/dia', tfg_60_30: 'Reduzir para 35 mg 1x/dia', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem dados', child_b: 'Cautela', child_c: 'Não recomendado' },
-    contraindicacoes_rapidas: ['TFG < 30 mL/min', 'Doença de Parkinson ou sintomas parkinsonianos', 'Hipersensibilidade'],
+    contraindicacoes_rapidas: [
+      'TFG < 30 mL/min',
+      'Doença de Parkinson ou sintomas parkinsonianos',
+      'Tremores, síndrome das pernas inquietas e outros distúrbios do movimento',
+      '< 18 anos',
+      'Hipersensibilidade',
+    ],
     interacoes_importantes: [
       { com: '(sem interação medicamentosa relevante documentada)', severidade: 'leve', descricao: 'Bula/EMA não referem interações relevantes; uso concomitante permitido com betabloqueadores, BCC, nitratos, anticoagulantes, digitálicos e hipolipemiantes. Risco principal é contraindicação (Parkinson/distúrbios do movimento), não interação.' },
     ],
@@ -2703,15 +3122,23 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Retinóide Sistêmico — Derivado da Vitamina A',
     indicacoes_principais: ['Acne vulgar grave (nódulo-cística)', 'Acne moderada resistente a antibióticos', 'Rosácea grave (off-label)'],
     dose_adulto: {
-      habitual: '0.5-1', min: '0.1', max: '1', unidade: 'mg/kg/dia', via: 'VO',
+      habitual: '0.5-1', min: '0.1', max: '1 mg/kg/dia (até 2 mg/kg/dia em doença muito grave ou de tronco)', unidade: 'mg/kg/dia', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Dose cumulativa alvo: 120–150 mg/kg. Iniciar com 0,5 mg/kg/dia. Tomar com refeição gordurosa.',
     },
     ajuste_renal: {
-      normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: 'Cautela', tfg_lt_15: 'Evitar', dialisavel: false,
+      normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: 'Iniciar com dose menor (a bula não define valor) e subir conforme a tolerância, até 1 mg/kg/dia', tfg_lt_15: 'Iniciar com dose menor (a bula não define valor) e subir conforme a tolerância, até 1 mg/kg/dia', dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cautela — monitorar TGO/TGP', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['GESTAÇÃO (Cat. X — teratogênico grave)', 'Lactação', 'Hipervitaminose A', 'Uso concomitante de tetraciclinas (hipertensão intracraniana)'],
+    ajuste_hepatico: { child_a: 'Contraindicado', child_b: 'Contraindicado', child_c: 'Contraindicado' },
+    contraindicacoes_rapidas: [
+      'GESTAÇÃO (Cat. X — teratogênico grave)',
+      'Lactação',
+      'Insuficiência hepática',
+      'Hiperlipidemia acentuada',
+      'Hipervitaminose A',
+      'Alergia a soja ou parabenos (cápsula Amalfi®)',
+      'Uso concomitante de tetraciclinas (hipertensão intracraniana)',
+    ],
     interacoes_importantes: [
       { com: 'Tetraciclinas', severidade: 'grave', descricao: 'Pseudotumor cerebri — contraindicado combinação' },
       { com: 'Vitamina A suplementar', severidade: 'grave', descricao: 'Hipervitaminose A aditiva' },
@@ -2742,15 +3169,25 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE + Analgésico não opioide — Combinação Fixa',
     indicacoes_principais: ['Dor aguda moderada', 'Cefaleia', 'Dor dentária', 'Dor musculoesquelética aguda', 'Dismenorreia'],
     dose_adulto: {
-      habitual: '200+500', min: '200+500', max: '400+1000', unidade: 'mg', via: 'VO',
-      frequencias: ['3x/dia', '4x/dia'],
-      instrucoes: 'Dualgi®: 1 cp (ibuprofeno 200 mg + paracetamol 500 mg) a cada 6–8h. Máx: 3 cp/dia. Tomar com alimento.',
+      habitual: '200+500', min: '200+500', max: '1200 mg/dia de ibuprofeno + 3000 mg/dia de paracetamol (6 comprimidos)', unidade: 'mg', via: 'VO',
+      frequencias: ['3x/dia'],
+      instrucoes: 'Dualgi®: 1 cp (ibuprofeno 200 mg + paracetamol 500 mg) até 3x/dia, intervalo mínimo de 6h. Se insuficiente, 2 cp por tomada. Máximo: 6 cp/dia. Tomar com alimento.',
     },
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Reduzir dose ibuprofeno', tfg_30_15: 'Evitar ibuprofeno', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela (paracetamol)', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Alergia a AINEs/paracetamol', 'Úlcera péptica ativa', 'IRC/IH grave', 'Gestação 3º trimestre'],
+    contraindicacoes_rapidas: [
+      'Alergia a AAS, AINEs ou paracetamol',
+      'Úlcera péptica ativa',
+      'Hemorragia ou perfuração GI, atual ou prévia',
+      'Distúrbio de coagulação',
+      'IC, IR ou IH grave',
+      'Uso com outros AINEs ou outros produtos com paracetamol',
+      'Suspeita de dengue',
+      'Gestação 3º trimestre',
+      '< 16 anos',
+    ],
     interacoes_importantes: [
       { com: 'Anticoagulantes', severidade: 'moderada', descricao: 'Ibuprofeno aumenta risco hemorrágico' },
       { com: 'Álcool (paracetamol)', severidade: 'grave', descricao: 'Hepatotoxicidade por paracetamol com álcool' },
@@ -2775,10 +3212,14 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'AINE — Inibidor COX não seletivo (derivado do ácido propiônico)',
     indicacoes_principais: ['Artrite Reumatoide', 'Osteoartrite', 'Espondilite Anquilosante', 'Dor aguda musculoesquelética', 'Dismenorreia'],
     dose_adulto: {
-      habitual: '150', min: '100', max: '200', unidade: 'mg', via: 'VO',
+      habitual: '150', min: '100', max: '300 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['1x/dia', '2x/dia'],
       instrucoes: 'Bicerto® LP 150 mg: 1 cp 1x/dia (preferir LP para maior tolerabilidade GI). Tomar com alimento.',
     },
+    esquemas: [
+      { rotulo: 'Ataque (LP 150 mg)', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'bula-bicerto-profissional.txt' },
+      { rotulo: 'Manutenção (LP 150 mg)', via: 'VO', habitual: '150 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'bula-bicerto-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: 'Dose habitual', tfg_60_30: 'Cautela', tfg_30_15: 'Evitar', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
@@ -2841,15 +3282,25 @@ export const PHARMA_DB: QuickDrug[] = [
     classe: 'Antiprotozoário — Nitrotiazolil-Salicilamida',
     indicacoes_principais: ['Giardíase', 'Criptosporidiose', 'Amebíase intestinal', 'Diarreia por Clostridioides difficile (adjuvante)'],
     dose_adulto: {
-      habitual: '500', min: '500', max: '1000', unidade: 'mg', via: 'VO',
+      habitual: '500', min: '500', max: '1000 mg/dia', unidade: 'mg', via: 'VO',
       frequencias: ['2x/dia'],
       instrucoes: '500 mg 2x/dia por 3 dias (giardíase/amebíase). Tomar com alimento.',
     },
+    esquemas: [
+      { rotulo: 'Gastroenterite viral, helmintíase, amebíase ou giardíase', via: 'VO', habitual: '500 mg', max: '1000 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 3 dias, com alimento.', fonte: 'bula-azox-profissional.txt' },
+      { rotulo: 'Criptosporidíase no imunodeprimido', via: 'VO', habitual: '500–1000 mg', max: '2000 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 14 dias ou por 8 semanas ou mais, conforme a imunidade (ver bula).', fonte: 'bula-azox-profissional.txt' },
+    ],
     ajuste_renal: {
-      normal: '500 mg 2x/dia', tfg_60_30: 'Cautela', tfg_30_15: 'Evitar', tfg_lt_15: 'Evitar', dialisavel: false,
+      normal: '500 mg 2x/dia', tfg_60_30: 'Contraindicado em doença renal (bula Azox)', tfg_30_15: 'Contraindicado', tfg_lt_15: 'Contraindicado', dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Evitar', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Hipersensibilidade', 'IR/IH grave'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade',
+      'Doença hepática (qualquer grau)',
+      'Doença renal (qualquer grau)',
+      'Comprimido: < 12 anos',
+      'Suspensão: < 1 ano',
+    ],
     interacoes_importantes: [
       { com: 'Varfarina', severidade: 'moderada', descricao: 'Alta ligação proteica — pode deslocar varfarina; monitorar INR' },
     ],
@@ -2857,6 +3308,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar', uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Azox®', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', produto_id: 'euro-azox', verificado: true },
+      { nome: 'Azox® Suspensão', laboratorio: 'Eurofarma', concentracoes: ['20 mg/mL'], formas: ['Pó para suspensão oral'], lab_id: 'eurofarma', verificado: true },
     ],
   },
 
@@ -2910,13 +3362,17 @@ export const PHARMA_DB: QuickDrug[] = [
     subclasse: 'Anticolinérgico inalatório de longa ação',
     indicacoes_principais: ['DPOC — broncodilatador de manutenção (GOLD 2025 grupo B/E)', 'Asma — terapia adicional em GINA step 4–5'],
     dose_adulto: {
-      habitual: '18 mcg (HandiHaler) ou 2,5 mcg (Respimat)',
+      habitual: '18 mcg (HandiHaler) ou 5 mcg (Respimat: 2 jatos de 2,5 mcg)',
       max: '18 mcg/dia (HandiHaler) ou 5 mcg/dia (Respimat)',
       unidade: 'mcg',
       via: 'Inalatório',
       frequencias: ['1x/dia (manhã)'],
       instrucoes: 'Inalar cápsula perfurada pelo HandiHaler ou 2 jatos do Respimat. Técnica correta essencial.',
     },
+    esquemas: [
+      { rotulo: 'DPOC — Respimat (2 jatos de 2,5 mcg)', via: 'Inalatório', habitual: '5 mcg', max: '5 mcg/dia', unidade: 'mcg', frequencias: ['1x/dia'], instrucoes: '2 jatos seguidos, sempre no mesmo horário. Não repetir em 24 h.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7b656b14-fcaa-2741-f6f0-e0be48971c02' },
+      { rotulo: 'DPOC — HandiHaler (1 cápsula de 18 mcg)', via: 'Inalatório', habitual: '18 mcg', max: '18 mcg/dia', unidade: 'mcg', frequencias: ['1x/dia'], instrucoes: 'Conteúdo de 1 cápsula em 2 inalações. Não engolir a cápsula.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=820839ef-e53d-47e8-a3b9-d911ff92e6a9' },
+    ],
     ajuste_renal: { normal: 'Dose padrão', tfg_60_30: 'Dose padrão com monitoramento', tfg_30_15: 'Monitorar efeitos anticolinérgicos', tfg_lt_15: 'Usar com cautela — clearance reduzido', dialisavel: false },
     contraindicacoes_rapidas: ['Hipersensibilidade a tiotrópio, ipratrópio ou atropina', 'Glaucoma de ângulo fechado (precaução)', 'Retenção urinária grave (precaução)'],
     interacoes_importantes: [
@@ -2926,7 +3382,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Spiriva® Respimat', laboratorio: 'Boehringer Ingelheim', concentracoes: ['2,5 mcg/jato'], formas: ['Solução inalatória'], lab_id: 'boehringer', verificado: true },
+      { nome: 'Spiriva® Respimat', laboratorio: 'Boehringer Ingelheim', concentracoes: ['2,5 mcg/jato'], formas: ['Solução inalatória'], lab_id: 'boehringer' },
     ],
   },
 
@@ -2953,7 +3409,12 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: 'Usar pelo inalador Ellipta. 1 inalação por dia, preferencialmente no mesmo horário.',
     },
-    contraindicacoes_rapidas: ['Hipersensibilidade', 'Glaucoma de ângulo fechado agudo (precaução)', 'Retenção urinária grave (precaução)'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade',
+      'Hipersensibilidade grave à proteína do leite',
+      'Glaucoma de ângulo fechado agudo (precaução)',
+      'Retenção urinária grave (precaução)',
+    ],
     interacoes_importantes: [
       { com: 'tiotropio', severidade: 'moderada', descricao: 'Duplicidade de LAMA — não combinar dois anticolinérgicos inalatórios de longa ação' },
     ],
@@ -2961,7 +3422,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Incruse® Ellipta', laboratorio: 'GSK', concentracoes: ['62,5 mcg/dose'], formas: ['Pó inalatório'], lab_id: 'gsk', verificado: true },
+      { nome: 'Vanisto®', laboratorio: 'GSK', concentracoes: ['62,5 mcg/dose'], formas: ['Pó inalatório'], lab_id: 'gsk', verificado: true },
     ],
   },
 
@@ -2998,7 +3459,7 @@ export const PHARMA_DB: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     marcas: [
-      { nome: 'Oxis® Turbuhaler', laboratorio: 'AstraZeneca', concentracoes: ['6 mcg/dose', '12 mcg/dose'], formas: ['Pó inalatório'], lab_id: 'astrazeneca', verificado: true },
+      { nome: 'Oxis® Turbuhaler', laboratorio: 'AstraZeneca', concentracoes: ['6 mcg/dose', '12 mcg/dose'], formas: ['Pó inalatório'], lab_id: 'astrazeneca' },
     ],
   },
 
@@ -3024,7 +3485,13 @@ export const PHARMA_DB: QuickDrug[] = [
       frequencias: ['2x/dia (manhã e noite)'],
       instrucoes: 'Sempre associar a ICS em asma. Nunca usar isolado em asma. Início de ação mais lento (10–20 min) — não usar como resgate.',
     },
-    contraindicacoes_rapidas: ['LABA isolado em asma (FDA Black Box Warning)', 'Hipersensibilidade', 'Taquiarritmias'],
+    contraindicacoes_rapidas: [
+      'LABA isolado em asma (FDA Black Box Warning)',
+      'Crise aguda de asma ou DPOC',
+      'Hipersensibilidade',
+      'Hipersensibilidade grave à proteína do leite',
+      'Taquiarritmias',
+    ],
     interacoes_importantes: [
       { com: 'beta-bloqueador', severidade: 'grave', descricao: 'Antagonismo farmacológico — beta-bloqueadores não seletivos bloqueiam broncodilatação' },
       { com: 'cetoconazol', severidade: 'moderada', descricao: 'CYP3A4 — aumento da exposição ao salmeterol, risco cardiovascular' },
@@ -3120,7 +3587,9 @@ export function getDrugById(id: string): QuickDrug | undefined {
 let _allDrugs: QuickDrug[] | null = null;
 export function getAllDrugs(): QuickDrug[] {
   if (_allDrugs) return _allDrugs;
-  const raw = [...PHARMA_DB, ...PHARMA_DB_CARDIO, ...PHARMA_DB_ENDO, ...PHARMA_DB_INFECTOLOGY_AB, ...PHARMA_DB_INFECTOLOGY_AF, ...PHARMA_DB_PULMO_A, ...PHARMA_DB_PULMO_B, ...PHARMA_DB_NEURO_A, ...PHARMA_DB_NEURO_B, ...PHARMA_DB_GASTRO_A, ...PHARMA_DB_NEFRO, ...PHARMA_DB_PEDIATRIA, ...PHARMA_DB_GINECO, ...PHARMA_DB_ONCO, ...PHARMA_DB_ICU, ...PHARMA_DB_PALLIATIVE, ...PHARMA_DB_RM54_GAPS, ...PHARMA_DB_RM69_COMBOS];
+  // RM-108: as extensões também recebem o catálogo (antes só a base recebia, e nas 300 moléculas restantes valia o texto digitado à mão).
+  const extensoes = [...PHARMA_DB_CARDIO, ...PHARMA_DB_ENDO, ...PHARMA_DB_INFECTOLOGY_AB, ...PHARMA_DB_INFECTOLOGY_AF, ...PHARMA_DB_PULMO_A, ...PHARMA_DB_PULMO_B, ...PHARMA_DB_NEURO_A, ...PHARMA_DB_NEURO_B, ...PHARMA_DB_GASTRO_A, ...PHARMA_DB_NEFRO, ...PHARMA_DB_PEDIATRIA, ...PHARMA_DB_GINECO, ...PHARMA_DB_ONCO, ...PHARMA_DB_ICU, ...PHARMA_DB_PALLIATIVE, ...PHARMA_DB_RM54_GAPS, ...PHARMA_DB_RM69_COMBOS, ...RM108_ESSENCIAIS];
+  const raw = [...PHARMA_DB, ...extensoes.map(d => ({ ...d, marcas: comCatalogoEurofarma(d) }))];
   // Deduplicate brands within each molecule: same nome (case-insensitive) → keep verificado:true or first
   _allDrugs = raw.map(drug => {
     const seen = new Map<string, QuickBrand>();
@@ -3182,6 +3651,19 @@ export function isFormaLiquida(brand: QuickBrand): boolean {
     brand.formas.some(f => FORMAS_LIQUIDAS.some(liq => f.toLowerCase().includes(liq))) ||
     brand.concentracoes.some(c => /mg\/ml|mg\/gota|mg\/5\s*ml|mcg\/ml/i.test(c))
   );
+}
+
+/**
+ * RM-108: forma farmacêutica coerente com a concentração escolhida. Antes usava sempre `formas[0]` da marca, e uma suspensão podia ser prescrita como
+ * "Comprimido". Sem correspondência inequívoca ⇒ '' (a receita não afirma uma forma que não se sabe).
+ */
+export function formaParaConcentracao(brand: QuickBrand | null | undefined, conc: string): string {
+  const formas = brand?.formas ?? [];
+  if (formas.length === 1) return formas[0];
+  const liquida = isConcLiquida(conc);
+  const ehLiq = (f: string) => /solu|suspens|gota|xarope|l[íi]quid|elixir|injet|ampola|frasco/i.test(f);
+  const cand = formas.filter(f => ehLiq(f) === liquida);
+  return cand.length === 1 ? cand[0] : '';
 }
 
 const CONC_LIQUIDA_RE = /\/\s*ml|\/\s*gota|mg\/5\s*ml|mcg\/ml|xarope|solução|suspensão/i;
@@ -3260,18 +3742,61 @@ export const CATEGORIA_LABELS: Record<DrugCategory, string> = {
 };
 
 // ─── ENRIQUECIMENTO COM CATÁLOGO DE LABORATÓRIOS VERIFICADOS ─
-// Passo 1: Eurofarma — substitui marcas hardcoded pelos dados reais.
-// normMol() garante matching exato após normalizar prefixos salinos.
+// Passo 1: Eurofarma — substitui marcas hardcoded pelos dados do catálogo.
+// normMol() compara o conjunto de componentes: associação nunca casa com monodroga.
+type ViaGrupo = 'injetavel' | 'inalatoria' | 'nasal' | 'topica' | 'oral';
+
+function gruposDaVia(via: string): Set<ViaGrupo> {
+  const g = new Set<ViaGrupo>();
+  if (/\b(?:IV|EV|IM|SC)\b|intraven|intramus|subcut|infus|injet/i.test(via)) g.add('injetavel');
+  if (/inal|nebuliz/i.test(via)) g.add('inalatoria');
+  if (/nasal/i.test(via)) g.add('nasal');
+  if (/t[oó]pic|vagin|cut[aâ]ne|orabase/i.test(via.replace(/subcut\S*/gi, ''))) g.add('topica');
+  if (/\b(?:VO|SL|SNG)\b|oral|sublingual/i.test(via)) g.add('oral');
+  return g;
+}
+
+function grupoDaForma(forma: string): ViaGrupo {
+  if (/injetavel/.test(forma)) return 'injetavel';
+  if (forma === 'inalatorio') return 'inalatoria';
+  if (forma === 'spray') return 'nasal';
+  if (/^(?:creme|pomada|gel|adesivo|supositorio)$/.test(forma)) return 'topica';
+  return 'oral';
+}
+
+/**
+ * RM-108: a marca só entra na ficha se tiver apresentação na via da dose exibida (spray nasal não aparece na ficha da budesonida inalatória,
+ * nem frasco-ampola numa ficha só oral). Via não reconhecida ⇒ não filtra.
+ */
+export function apresentacoesNaVia(p: ProdutoComercial, via: string | undefined): ProdutoComercial['apresentacoes'] {
+  const grupos = gruposDaVia(via ?? '');
+  if (grupos.size === 0) return p.apresentacoes;
+  return p.apresentacoes.filter(a => grupos.has(grupoDaForma(a.forma_farmaceutica)));
+}
+
+const NOMES_DO_CATALOGO = new Set(EUROFARMA_CATALOG.map(p => p.nome_comercial.toLowerCase()));
+
+// Etinilestradiol + desogestrel tem duas fichas (gineco e rm69-combos). As marcas Primera ficam só na de rm69-combos, para a mesma marca não
+// aparecer em duas entidades. Ao unificar as fichas, remova esta exceção.
+const FICHAS_DUPLICADAS_SEM_CATALOGO = new Set(['etinilestradiol-desogestrel']);
+
+function comCatalogoEurofarma(drug: QuickDrug): QuickBrand[] {
+  if (FICHAS_DUPLICADAS_SEM_CATALOGO.has(drug.id)) return drug.marcas ?? [];
+  const dn = normMol(drug.molecula);
+  const daMolecula = EUROFARMA_CATALOG.filter(p => normMol(p.molecula) === dn);
+  const doCatalogo = daMolecula.filter(p => apresentacoesNaVia(p, drug.dose_adulto?.via).length > 0);
+  // Marca Eurofarma digitada à mão só permanece se o catálogo não a conhece: com esse nome no catálogo, quem decide é o catálogo
+  // (o produto é de outra molécula ou de outra via, e não pode ficar nesta ficha).
+  const outras = (drug.marcas ?? []).filter(m => {
+    const eurofarma = m.lab_id === 'eurofarma' || m.laboratorio.toLowerCase() === 'eurofarma';
+    if (!eurofarma) return true;
+    return doCatalogo.length === 0 && !NOMES_DO_CATALOGO.has(m.nome.toLowerCase());
+  });
+  return [...doCatalogo.map(produtoToQuickBrand), ...outras];
+}
+
 (function enrichWithEurofarma() {
-  for (const drug of PHARMA_DB) {
-    const dn = normMol(drug.molecula);
-    const verified = EUROFARMA_CATALOG.filter(p => normMol(p.molecula) === dn);
-    if (verified.length === 0) continue;
-    const nonEurofarma = drug.marcas.filter(
-      m => m.lab_id !== 'eurofarma' && m.laboratorio.toLowerCase() !== 'eurofarma'
-    );
-    drug.marcas = [...verified.map(produtoToQuickBrand), ...nonEurofarma];
-  }
+  for (const drug of PHARMA_DB) drug.marcas = comCatalogoEurofarma(drug);
 })();
 
 // Passo 2: Multi-lab — adiciona marcas dos demais laboratórios ativos.
@@ -3282,8 +3807,11 @@ export const CATEGORIA_LABELS: Record<DrugCategory, string> = {
     for (const drug of PHARMA_DB) {
       const dn = normMol(drug.molecula);
       const existingLabIds = new Set(drug.marcas.map(m => m.lab_id).filter(Boolean));
+      // RM-108: a mesma marca pode já estar na ficha sem lab_id; sem isto ela aparecia duas vezes.
+      const semMarca = (n: string) => n.replace(/®/g, '').trim().toLowerCase();
+      const nomes = new Set(drug.marcas.map(m => semMarca(m.nome)));
       const newProducts = allProducts.filter(p =>
-        normMol(p.molecula) === dn && !existingLabIds.has(p.lab_id)
+        normMol(p.molecula) === dn && !existingLabIds.has(p.lab_id) && !nomes.has(semMarca(p.nome_comercial))
       );
       if (newProducts.length === 0) continue;
       drug.marcas = [...drug.marcas, ...newProducts.map(produtoToQuickBrand)];
@@ -3305,6 +3833,63 @@ export const GESTANTE_LABELS: Record<string, { label: string; color: string }> =
 // Referência: WHO Collaborating Centre for Drug Statistics Methodology
 // ══════════════════════════════════════════════════════════════════
 export const PHARMA_ATC_CODES: Record<string, string> = {
+  // RM-108: sem código, a ficha ficava fora de TODAS as regras de interação por classe (ex.: losartana+HCTZ não contava como BRA). ATC/OMS.
+  'losartana_hidroclorotiazida': 'C09DA01',
+  'olmesartana_hidroclorotiazida': 'C09DA08',
+  'levocetirizina': 'R06AE09',
+  'divalproato-sodio': 'N03AG01',
+  'acido-ibandronico': 'M05BA06',
+  'trimebutina': 'A03AA05',
+  'colecalciferol': 'A11CC05',
+  'hidroxocobalamina': 'B03BA03',
+  'nitrato-fenticonazol': 'G01AF12',
+  'promestrieno': 'G03CA09',
+  'canabidiol': 'N03AX24',
+  'formoterol_fluticasona': 'R03AK11',
+  'montelucaste_levocetirizina': 'R03DC53',
+  'doxazosina_finasterida': 'G04CA55',
+  'tramadol_paracetamol': 'N02AJ13',
+  'diosmina_hesperidina': 'C05CA53',
+  'betametasona_dipropionato_fosfato': 'H02AB01',
+  'etinilestradiol_ciproterona': 'G03HB01',
+  'clormadinona_etinilestradiol': 'G03AA15',
+  'desogestrel_etinilestradiol': 'G03AA09',
+  'cetoconazol_betametasona': 'D01AC20',
+  'betametasona_gentamicina': 'D07CC01',
+  'cetoconazol_betametasona_neomicina': 'D01AC20',
+  'tinidazol_miconazol': 'G01AF20',
+  'propranolol': 'C07AA05',
+  'benzilpenicilina_benzatina': 'J01CE08',
+  'rhze': 'J04AM06',
+  'dolutegravir': 'J05AJ03',
+  'tenofovir_lamivudina': 'J05AR12',
+  'metotrexato_semanal_baixa_dose': 'L04AX03',
+  'colchicina': 'M04AC01',
+  'sumatriptana': 'N02CC01',
+  'alopurinol_gota': 'M04AA01',
+  'dexametasona_sistemica': 'H02AB02',
+  'hidrocortisona_sistemica': 'H02AB09',
+  'gentamicina_sistemica': 'J01GB03',
+  'amicacina': 'J01GB06',
+  'nitrofurantoina': 'J01XE01',
+  'lidocaina_sem_vaso': 'N01BB02',
+  'bupivacaina_sem_vaso': 'N01BB01',
+  'timolol_colirio': 'S01ED01',
+  'latanoprosta_colirio': 'S01EE01',
+  'permetrina': 'P03AC04',
+  'loratadina': 'R06AX13',
+  'sais_reidratacao_oral': 'A07CA',
+  'sulfato_ferroso': 'B03AA07',
+  'ciclofosfamida_oral': 'L01AA01',
+  'tamoxifeno': 'L02BA01',
+  'anastrozol': 'L02BG03',
+  'leflunomida': 'L04AK01',
+  'adalimumabe': 'L04AB04',
+  'mesalazina': 'A07EC02',
+  'hidroxiureia': 'L01XX05',
+  'fator_viii': 'B02BD02',
+  'biperideno': 'N04AA02',
+  'clorpromazina': 'N05AA01',
   // Cardiovascular — C
   enalapril: 'C09AA02', lisinopril: 'C09AA03', ramipril: 'C09AA05',
   perindopril: 'C09AA04', captopril: 'C09AA01',

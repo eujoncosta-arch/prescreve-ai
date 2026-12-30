@@ -72,17 +72,19 @@ describe('RM-105 — sinônimo farmacológico inequívoco e nome comercial', () 
     expect(v.identidade_confirmada).toBe(true);
   });
 
-  it('nome comercial NÃO verificado ("augmentin"): reconhecido, mas a identidade fica marcada como não confirmada e a mensagem diz isso', () => {
+  it('marca fora do catálogo ("augmentin", RM-108): reconhecida, mas a identidade fica marcada como não confirmada e a mensagem diz isso', () => {
     const r = runSafetyCheck({ moleculas: ['augmentin', 'varfarina'] });
-    expect(r.moleculas_verificadas[0]).toMatchObject({ entrada: 'augmentin', identificacao: 'nome_comercial_nao_verificado', identidade_confirmada: false });
+    expect(r.moleculas_verificadas[0]).toMatchObject({ entrada: 'augmentin', identificacao: 'sinonimo_nao_validado', identidade_confirmada: false });
     expect(r.status).toBe('completa');
     expect(r.mensagem).toContain('Identidade não confirmada');
     expect(r.mensagem).toContain('augmentin');
   });
 
-  it('nome comercial verificado ("sinot clav"): identidade confirmada', () => {
+  it('nome comercial: só o selo "verificado" confirma a identidade ("sinot clav" perdeu o selo na RM-108)', () => {
     const v = runSafetyCheck({ moleculas: ['sinot clav'] }).moleculas_verificadas[0];
-    expect(v).toMatchObject({ identificacao: 'nome_comercial_verificado', identidade_confirmada: true });
+    expect(v).toMatchObject({ id: 'amoxicilina_clavulanato', identificacao: 'nome_comercial_nao_verificado', identidade_confirmada: false });
+    const verificada = runSafetyCheck({ moleculas: ['attenze'] }).moleculas_verificadas[0];
+    expect(verificada).toMatchObject({ id: 'metilfenidato', identificacao: 'nome_comercial_verificado', identidade_confirmada: true });
   });
 
   it('sinônimo cadastrado sem validação não é promovido a confirmado', () => {
@@ -259,7 +261,7 @@ describe('RM-105 — preservação dos alertas anteriores (baseline do estado RM
     'antidepressivo||sertralina': { removidos: ['dup-ISRS — Inibidor Seletivo da Recaptação de Serotonina'], adicionados: [] },
   };
 
-  it('o baseline cobre as 382 moléculas, 25 pares reais e os termos de classe/indicação com 5 parceiros', () => {
+  it('o baseline cobre todas as moléculas, 25 pares reais e os termos de classe/indicação com 5 parceiros', () => {
     expect(Object.keys(baseline).length).toBe(539);
   });
 
@@ -357,7 +359,7 @@ describe('RM-105 — governança de sinônimos: integridade dos dados', () => {
     }
   });
 
-  it('382 moléculas reconhecidas; com ID todas completas; sem ID só as de identidade não confirmada ficam parciais (RM-105.1)', () => {
+  it('todas as moléculas reconhecidas; com ID todas completas; sem ID só as de identidade não confirmada ficam parciais (RM-105.1)', () => {
     expect(getAllDrugs().every(d => runSafetyCheck({ moleculas: [d.molecula] }).moleculas_verificadas.length === 1)).toBe(true);
     expect(getAllDrugs().every(d => runSafetyCheck({ moleculas: [d.molecula], entidade_ids: [d.id] }).status === 'completa')).toBe(true);
     const naoCompletas = getAllDrugs().map(d => ({ d, r: runSafetyCheck({ moleculas: [d.molecula] }) })).filter(x => x.r.status !== 'completa');

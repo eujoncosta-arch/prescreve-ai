@@ -263,10 +263,11 @@ describe('calcFullDose() — dose total diária NUNCA calculada quando a frequê
 // ============================================================
 
 describe('calcFullDose() — volume em mL visível mesmo com frequência indeterminada (RM-84)', () => {
+  // RM-108: adulto e dose única em mg. Antes o caso era uma criança de 8 anos recebendo o mínimo da faixa de ADULTO, que hoje é bloqueado.
   const baseLiquido = (frequencia: string): FullDoseInput => ({
     molecula: 'Hidroxizina',
     dose_adulto: {
-      habitual: '25–50 mg VO 3–4×/dia',
+      habitual: '25 mg',
       max: '400 mg/dia',
       unidade: 'mg',
       via: 'VO',
@@ -278,29 +279,29 @@ describe('calcFullDose() — volume em mL visível mesmo com frequência indeter
   });
 
   it('formulação líquida com frequência variável: volume_por_tomada é calculado normalmente (independe da frequência)', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral');
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral');
     expect(r.frequencia_indeterminada).toBe(true);
     expect(r.volume_por_tomada).toBe(12.5); // 25 mg ÷ 2 mg/mL
   });
 
   it('a posologia sugerida (linha principal) MOSTRA o volume em mL, não só "X mg" — achado do usuário: volume não aparecia', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral');
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral');
     expect(r.posologia_sugerida).toMatch(/12\.5 mL/);
   });
 
   it('tomadas_faixa expõe [3,4] para a UI oferecer confirmação manual de frequência', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral');
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral');
     expect(r.tomadas_faixa).toEqual([3, 4]);
   });
 
   it('sem confirmação manual: dose total diária continua bloqueada (0), nenhuma frequência é assumida', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral');
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral');
     expect(r.dose_total_dia).toBe(0);
     expect(r.tomadas_dia).toBe(0);
   });
 
   it('médico confirma manualmente "4x/dia": dose total diária passa a ser calculada (25 × 4 = 100mg), frequencia_indeterminada vira false', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 4);
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 4);
     expect(r.frequencia_indeterminada).toBe(false);
     expect(r.tomadas_dia).toBe(4);
     expect(r.dose_total_dia).toBe(100);
@@ -308,15 +309,15 @@ describe('calcFullDose() — volume em mL visível mesmo com frequência indeter
   });
 
   it('médico confirma manualmente "3x/dia": dose total diária = 75mg (25 × 3), diferente da confirmação de 4x/dia', () => {
-    const r = calcFullDose(baseLiquido('3–4x/dia'), 8, 24, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 3);
+    const r = calcFullDose(baseLiquido('3–4x/dia'), 40, 70, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 3);
     expect(r.tomadas_dia).toBe(3);
     expect(r.dose_total_dia).toBe(75);
   });
 
   it('confirmação manual não é aceita quando a frequência JÁ é calculável normalmente (parâmetro é ignorado, não sobrepõe um valor real)', () => {
     const drug = baseLiquido('2x/dia');
-    const semConfirmacao = calcFullDose(drug, 8, 24, '2 mg/mL solução oral');
-    const comConfirmacaoIrrelevante = calcFullDose(drug, 8, 24, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 4);
+    const semConfirmacao = calcFullDose(drug, 40, 70, '2 mg/mL solução oral');
+    const comConfirmacaoIrrelevante = calcFullDose(drug, 40, 70, '2 mg/mL solução oral', undefined, undefined, undefined, undefined, undefined, 4);
     expect(semConfirmacao.tomadas_dia).toBe(2);
     expect(comConfirmacaoIrrelevante.tomadas_dia).toBe(2); // ignora o "4" — 2x/dia já era calculável
   });

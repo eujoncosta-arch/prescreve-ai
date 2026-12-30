@@ -11,6 +11,7 @@ import { AuthModule } from '../src/auth/auth.module';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { encryptMfaSecret } from '../src/auth/mfa-crypto.util';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // MFA (TOTP, RFC 6238) — e2e
@@ -87,7 +88,7 @@ describe('MFA (e2e)', () => {
       ],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -194,6 +195,7 @@ describe('MFA (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/mfa/setup')
       .set('Authorization', `Bearer ${token}`)
+      .send({ senha: SENHA_PLANA })
       .expect(201);
     expect(res.body.otpauth_url).toMatch(/^otpauth:\/\/totp\//);
     expect(res.body.secret_base32).toMatch(/^[A-Z2-7]+$/);

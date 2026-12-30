@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState, useMemo, useCallback, useSyncExternalStore } from 'react';
 import {
   Shield, Search, Download, Eye, AlertTriangle, CheckCircle2,
@@ -28,7 +29,7 @@ type ViewMode = 'lista' | 'detalhe' | 'dashboard';
 
 // RM-52 (react-hooks/set-state-in-effect): seed é idempotente — chamado
 // uma vez no escopo do módulo em vez de num useEffect de mount.
-seedAuditDemo();
+if (IS_DEMO_MODE) seedAuditDemo();
 
 // ═══════════════════════════════════════════════════════════
 // HELPERS
@@ -790,7 +791,7 @@ function Dashboard({ stats, entries }: { stats: AuditStats; entries: AuditEntry[
       {Object.keys(stats.alertas_por_severidade).length > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
           <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3">Alertas ignorados por severidade</p>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {(['critico','grave','aviso','info'] as SeveridadeAlerta[]).map(sev => (
               <div key={sev} className={cn('p-3 rounded-xl text-center border', SEVERIDADE_COR[sev].replace('text-', 'border-').split(' ')[0])}>
                 <p className="text-lg font-black text-slate-800 dark:text-slate-200">{stats.alertas_por_severidade[sev] ?? 0}</p>
@@ -858,7 +859,7 @@ export default function AuditoriaPage() {
     const ts       = new Date().toISOString().slice(0, 10);
     downloadArquivo(conteudo, `auditoria_prescreve_ai_${ts}.${ext}`, mime);
     registrarAudit({
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Usuário de demonstração', crm: '000000', uf_crm: 'SP', especialidade: 'Demonstração' },
       timestamp_inicio: new Date().toISOString(),
       paciente: { id_anonimo: 'SISTEMA', alergias_registradas: [], comorbidades_ativas: [] },
       tipo_evento: 'exportacao_realizada',
@@ -930,7 +931,7 @@ export default function AuditoriaPage() {
             <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
               {([
                 { id: 'lista',     label: 'Lista',      icon: FileText   },
-                { id: 'dashboard', label: 'Dashboard',  icon: BarChart3  },
+                { id: 'dashboard', label: 'Painel',  icon: BarChart3  },
               ] as { id: ViewMode; label: string; icon: React.ElementType }[]).map(v => {
                 const Icon = v.icon;
                 return (

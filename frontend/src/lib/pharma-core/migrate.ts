@@ -11,6 +11,7 @@
 // ============================================================
 
 import { getAllDrugs, getATCCode } from '../pharma-database';
+import { sinonimosParaReconhecimento } from '../nomes-reconhecidos';
 import type { QuickDrug } from '../pharma-database';
 import { EUROFARMA_CATALOG } from '../eurofarma-sync';
 import { getAllLabProducts } from '../lab-catalog';
@@ -226,7 +227,7 @@ function toEntity(d: QuickDrug, prodByBrandId: Map<string, ProdutoComercial>): D
       name: d.molecula,
       fullName: d.nome_generico,
       atc,
-      sinonimos: d.sinonimos ?? [],
+      sinonimos: sinonimosParaReconhecimento(d.id, d.sinonimos),
     },
     category: d.categoria,
     therapeuticClass: d.classe,

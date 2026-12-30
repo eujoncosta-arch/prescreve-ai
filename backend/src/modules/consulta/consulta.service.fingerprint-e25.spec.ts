@@ -62,7 +62,10 @@ describe('ConsultaService.criarPrescricao — fingerprint de conteúdo (Prisma m
           provide: AuditService,
           useValue: { registrarAuditoria: jest.fn().mockResolvedValue({}) },
         },
-        { provide: ConfigService, useValue: { get: jest.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn(() => 'cc'.repeat(32)) },
+        },
       ],
     }).compile();
     service = mod.get(ConsultaService);

@@ -21,10 +21,13 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   Matches,
+  IsIn,
+  IsISO8601,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { NivelRisco } from '@prisma/client';
+import { NivelRisco, StatusConsulta } from '@prisma/client';
 import { MaxJsonSize } from '../../../common/validators/max-json-size.validator';
+import { cpfValido } from '../../../common/validators/documentos-br.util';
 
 // ============================================================
 // PRESCREVE-AI — Integridade de persistência (idempotência)
@@ -58,7 +61,24 @@ function IsIdempotencyKey() {
 // "sem limite nenhum".
 // ============================================================
 
+@ValidatorConstraint({ name: 'cpfValido', async: false })
+class CpfValidoConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return cpfValido(value);
+  }
+  defaultMessage(): string {
+    return 'paciente_cpf inválido: confira os dígitos';
+  }
+}
+
 export class CriarConsultaDto {
+  /** Único dado de identificação da consulta (minimização, LGPD). Gravado cifrado; nunca em log ou auditoria. */
+  @IsOptional()
+  @IsString()
+  @Matches(/\S/, { message: 'paciente_nome não pode ser vazio' })
+  @MaxLength(150)
+  paciente_nome?: string;
+
   /**
    * CPF em texto puro (só dígitos ou com pontuação — normalizado no
    * service). Auditoria de privacidade: o cliente NUNCA deve calcular esse
@@ -76,6 +96,7 @@ export class CriarConsultaDto {
   @Matches(/^\d{11}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/, {
     message: 'paciente_cpf deve ter 11 dígitos (com ou sem pontuação)',
   })
+  @Validate(CpfValidoConstraint)
   paciente_cpf?: string;
 
   @IsOptional()
@@ -87,6 +108,18 @@ export class CriarConsultaDto {
 
   @IsIdempotencyKey()
   idempotency_key?: string;
+}
+
+export class AtualizarConsultaDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/\S/, { message: 'paciente_nome não pode ser vazio' })
+  @MaxLength(150)
+  paciente_nome?: string;
+
+  @IsOptional()
+  @IsEnum(StatusConsulta)
+  status?: StatusConsulta;
 }
 
 export class CriarDiagnosticoDto {
@@ -286,6 +319,241 @@ export class ItemMedicamentoDto {
   observacoes?: string;
 }
 
+// ============================================================
+// RM-108 (G9-40) — documento emitido: cópia fiel do que foi impresso. O servidor NÃO interpreta estes textos (a dose estruturada em
+// `medicamentos` continua sendo a fonte para segurança); guarda-os cifrados para que a receita possa ser reproduzida e conferida.
+// ============================================================
+
+export class PacienteDocumentoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  nome: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  data_nascimento?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  cpf?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  endereco?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  idade?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  sexo?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  peso?: string;
+}
+
+export class MedicoDocumentoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  nome: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  crm: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  uf?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  especialidade?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  endereco?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  telefone?: string;
+}
+
+export class ItemDocumentoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  medicamento: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  posologia: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  concentracao?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  forma_farmaceutica?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  quantidade?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  via?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  duracao?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  instrucoes_especiais?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  uso_continuo?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  @MaxJsonSize(5_000)
+  adicionais?: Record<string, unknown>;
+}
+
+export class DocumentoEmitidoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  tipo: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  data_emissao: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  validade?: string;
+
+  @IsObject()
+  @ValidateNested()
+  @Type(() => PacienteDocumentoDto)
+  paciente: PacienteDocumentoDto;
+
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MedicoDocumentoDto)
+  medico: MedicoDocumentoDto;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ItemDocumentoDto)
+  itens: ItemDocumentoDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  orientacoes_gerais?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  retorno?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  diagnostico?: string;
+
+  /** Livre: o que o impresso tiver e não couber nos campos acima (nº de notificação, comprador, vias…). */
+  @IsOptional()
+  @IsObject()
+  @MaxJsonSize(20_000)
+  adicionais?: Record<string, unknown>;
+}
+
+/** Alerta de segurança que o médico viu e decidiu manter, com o motivo. */
+export class AlertaJustificadoDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  codigo?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  gravidade: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  mensagem: string;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(2000)
+  justificativa: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(300, { each: true })
+  medicamentos?: string[];
+
+  @IsOptional()
+  @IsISO8601()
+  confirmado_em?: string;
+}
+
+export class EmitirPrescricaoDto {
+  @IsObject()
+  @ValidateNested()
+  @Type(() => DocumentoEmitidoDto)
+  documento: DocumentoEmitidoDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => AlertaJustificadoDto)
+  alertas_justificados?: AlertaJustificadoDto[];
+}
+
+export class CancelarPrescricaoDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(1000)
+  motivo: string;
+}
+
 export class CriarPrescricaoDto {
   @IsString()
   @IsNotEmpty()
@@ -323,6 +591,46 @@ export class CriarPrescricaoDto {
   @Max(365)
   validade_dias?: number;
 
+  /** Ausente = rascunho (clientes anteriores à RM-108). */
+  @IsOptional()
+  @IsIn(['rascunho', 'finalizada'])
+  status?: 'rascunho' | 'finalizada';
+
+  /** Obrigatório para emitir; não faz sentido em rascunho. */
+  @ValidateIf(
+    (o: CriarPrescricaoDto) =>
+      o.status === 'finalizada' || o.documento !== undefined,
+  )
+  @IsObject({ message: 'documento é obrigatório para emitir a prescrição' })
+  @ValidateNested()
+  @Type(() => DocumentoEmitidoDto)
+  documento?: DocumentoEmitidoDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => AlertaJustificadoDto)
+  alertas_justificados?: AlertaJustificadoDto[];
+
+  /** Retificação: id da prescrição que esta substitui. */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  substitui_id?: string;
+
+  @ValidateIf(
+    (o: CriarPrescricaoDto) =>
+      o.substitui_id !== undefined || o.motivo_substituicao !== undefined,
+  )
+  @IsString()
+  @MinLength(5, {
+    message: 'motivo_substituicao é obrigatório (mínimo 5 caracteres)',
+  })
+  @MaxLength(1000)
+  motivo_substituicao?: string;
+
   @IsIdempotencyKey()
   idempotency_key?: string;
 }
@@ -354,39 +662,56 @@ export class RiskScorePayloadDto {
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_cardiovascular?: Record<string, unknown>;
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_renal?: Record<string, unknown>;
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_hemorragico?: Record<string, unknown>;
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_farmacologico?: Record<string, unknown>;
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_interacao?: Record<string, unknown>;
 
   @IsOptional()
   @IsObject()
-  @MaxJsonSize(5_000)
+  @MaxJsonSize(20_000)
   risco_terapeutico?: Record<string, unknown>;
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(20)
+  @ArrayMaxSize(100)
   @IsString({ each: true })
+  @MaxLength(2000, { each: true })
   recomendacoes_prioritarias?: string[];
+
+  // RM-108 (G9-16): o motor envia estes campos; rejeitá-los fazia TODA gravação de risco falhar com 400.
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  justificativa_global?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  timestamp?: string;
+
+  /** Aceito por compatibilidade e ignorado: o vínculo é sempre a consulta. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  paciente_id?: string;
 }
 
 export class SalvarRiscoDto {

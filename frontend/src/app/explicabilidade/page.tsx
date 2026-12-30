@@ -6,6 +6,9 @@
 // CDSS — Suporte à decisão. Decisão médica soberana.
 // ============================================================
 
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState, useMemo } from 'react';
 import {
   Brain, ShieldAlert, GitCompareArrows, ListChecks,
@@ -32,12 +35,12 @@ import { resolverContextoExplicabilidade, computarExplicabilidade } from '@/lib/
 type Aba = 'why' | 'whynot' | 'whatif' | 'alternativas' | 'evidencias' | 'confianca';
 
 const ABAS: { id: Aba; label: string; icon: React.ReactNode; cor: string }[] = [
-  { id: 'why',          label: 'WHY',          icon: <Brain size={15} />,           cor: 'blue' },
-  { id: 'whynot',       label: 'WHY NOT',      icon: <ShieldAlert size={15} />,     cor: 'red' },
-  { id: 'whatif',       label: 'WHAT IF',      icon: <GitCompareArrows size={15} />, cor: 'purple' },
-  { id: 'alternativas', label: 'ALTERNATIVAS', icon: <ListChecks size={15} />,      cor: 'emerald' },
-  { id: 'evidencias',   label: 'EVIDÊNCIAS',   icon: <BookOpen size={15} />,        cor: 'amber' },
-  { id: 'confianca',    label: 'CONFIANÇA',    icon: <BarChart3 size={15} />,       cor: 'violet' },
+  { id: 'why',          label: 'A favor',          icon: <Brain size={15} />,           cor: 'blue' },
+  { id: 'whynot',       label: 'Contra',      icon: <ShieldAlert size={15} />,     cor: 'red' },
+  { id: 'whatif',       label: 'E se…',      icon: <GitCompareArrows size={15} />, cor: 'purple' },
+  { id: 'alternativas', label: 'Alternativas', icon: <ListChecks size={15} />,      cor: 'emerald' },
+  { id: 'evidencias',   label: 'Evidências',   icon: <BookOpen size={15} />,        cor: 'amber' },
+  { id: 'confianca',    label: 'Confiança',    icon: <BarChart3 size={15} />,       cor: 'violet' },
 ];
 
 // ══════════════════════════════════════════════════════════════
@@ -478,7 +481,7 @@ function AbaEVIDENCIAS({ result }: { result: ExplainableAIv2Result }) {
             <p className="text-xs text-blue-600">{e.desfecho_primario}</p>
           </div>
           <p className="text-sm text-gray-700 mb-3">{e.resultado}</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {e.nnt !== undefined && (
               <div className="text-center bg-emerald-50 rounded-lg p-2">
                 <p className="text-xs text-emerald-600 font-semibold">NNT</p>
@@ -625,6 +628,20 @@ export default function ExplicabilidadePage() {
     );
   }
 
+  // RM-108: sem consulta nem anamnese reais, a tela explicava a conduta de um
+  // paciente fictício. Fora do modo demonstração, orienta em vez disso.
+  if (!IS_DEMO_MODE && contexto.fonte === 'demonstracao') {
+    return (
+      <div className="mx-auto max-w-lg py-16 text-center">
+        <h1 className="text-xl font-semibold text-foreground">Nenhuma consulta em andamento</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Esta tela explica a conduta da consulta aberta. Comece uma consulta e volte aqui depois do plano terapêutico.
+        </p>
+        <Button size="lg" className="mt-6" nativeButton={false} render={<Link href="/consulta/nova" />}>Nova consulta</Button>
+      </div>
+    );
+  }
+
   if (computado.status === 'erro') {
     return (
       <div className="p-8 text-center space-y-4">
@@ -675,8 +692,7 @@ export default function ExplicabilidadePage() {
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Brain size={20} className="text-violet-600" />
-              <h1 className="text-lg font-bold text-gray-900">Explicabilidade da Consulta</h1>
-              <span className="px-2 py-0.5 text-xs font-bold bg-violet-100 text-violet-700 rounded">Phase 14</span>
+              <h1 className="text-lg font-bold text-gray-900">Por que esta conduta</h1>
             </div>
             <select
               value={selectorValue}
@@ -692,9 +708,7 @@ export default function ExplicabilidadePage() {
             </select>
           </div>
           <p className="text-xs text-gray-500">
-            Explicação personalizada para o paciente desta consulta (ou demonstração, quando não há consulta
-            ativa) — WHY · WHY NOT · WHAT IF · ALTERNATIVAS · EVIDÊNCIAS · CONFIANÇA. Para o racional clínico
-            geral de uma condição, veja <strong>Racional por Condição</strong>.
+            A justificativa da conduta da consulta em atendimento: a favor, contra, alternativas e fontes.
           </p>
         </div>
       </div>
@@ -703,7 +717,7 @@ export default function ExplicabilidadePage() {
       <div className="bg-white border-b border-gray-200 px-6 py-2">
         <div className="max-w-4xl mx-auto flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Explainability Score:</span>
+            <span className="text-xs text-gray-500">Completude da explicação:</span>
             <span className={`text-sm font-bold ${result.explainability_score.score_total >= 70 ? 'text-emerald-600' : result.explainability_score.score_total >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
               {result.explainability_score.score_total}/100
             </span>
@@ -715,7 +729,7 @@ export default function ExplicabilidadePage() {
             </span>
           </div>
           {result.why_not.tem_contraindicacao_absoluta && (
-            <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">⛔ CI Absoluta</span>
+            <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Contraindicação absoluta</span>
           )}
         </div>
       </div>

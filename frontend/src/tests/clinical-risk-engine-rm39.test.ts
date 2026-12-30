@@ -98,18 +98,18 @@ describe('avaliarRiscoClinico() — risco cardiovascular: idade/PA/LDL ausentes 
     // hpp/hda sem menção de idade em anos → idade() retorna undefined
     const r = avaliarRiscoClinico(baseAnamnese({ comorbidades: ['diabetes'] }), []);
     // Sem DCV/idade conhecida, não deve cair no ramo "hasDM && idade>=60 → 25%"
-    expect(r.risco_cardiovascular.framingham?.score_10anos_pct).not.toBe(25);
+    expect(r.risco_cardiovascular).not.toHaveProperty('framingham');
   });
 
   it('paciente com PA sistólica AUSENTE: Framingham não assume "PA normal" (não deve marcar HAS estágio 2 nem estimar 20% por PA)', () => {
     const r = avaliarRiscoClinico(baseAnamnese(), []);
-    expect(r.risco_cardiovascular.framingham?.fatores_majorantes.some(f => /HAS estágio 2/i.test(f))).toBe(false);
+    expect(r.risco_cardiovascular.fatores_majorantes?.some(f => /HAS estágio 2/i.test(f))).toBe(false);
   });
 
   it('paciente com PA sistólica MEDIDA e alta (170): HAS estágio 2 é corretamente identificada (regressão)', () => {
     const r = avaliarRiscoClinico(baseAnamnese({ sinais_vitais: { pa_sistolica: 170 } }), []);
     expect(r.risco_cardiovascular.fatores.some(f => /HAS estágio 2/i.test(f))).toBe(true);
-    expect(r.risco_cardiovascular.framingham?.fatores_majorantes.some(f => /HAS estágio 2/i.test(f))).toBe(true);
+    expect(r.risco_cardiovascular.fatores_majorantes?.some(f => /HAS estágio 2/i.test(f))).toBe(true);
   });
 
   it('LDL AUSENTE no laboratório: nenhuma afirmação de dislipidemia (não assume LDL=0)', () => {

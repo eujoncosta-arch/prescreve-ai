@@ -23,6 +23,8 @@ function mkRequest(authHeader?: string): NextRequest {
   });
 }
 
+// RM-108 (G9-49): a rota autorizada respondia 200 "sync_concluido" sem sincronizar
+// nada. Agora responde 501; o que estes testes travam é a AUTORIZAÇÃO (401 ou não).
 describe('POST /api/sync/eurofarma — autorização real (RM-56-02)', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
@@ -45,11 +47,11 @@ describe('POST /api/sync/eurofarma — autorização real (RM-56-02)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('produção + token configurado + valor correto: 200', async () => {
+  it('produção + token configurado + valor correto: passa da autorização (501, não implementado)', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('EUROFARMA_SYNC_TOKEN', 'segredo-real-de-teste');
     const res = await POST(mkRequest('Bearer segredo-real-de-teste'));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(501);
   });
 
   it('produção + token NUNCA configurado: sempre 401, mesmo sem tentar autenticar (fail-safe)', async () => {
@@ -63,7 +65,7 @@ describe('POST /api/sync/eurofarma — autorização real (RM-56-02)', () => {
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('EUROFARMA_SYNC_TOKEN', undefined);
     const res = await POST(mkRequest());
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(501);
   });
 
   it('fora de produção + token configurado + valor incorreto: 401 (a checagem se aplica sempre que o segredo existe, não só em produção)', async () => {

@@ -6,8 +6,9 @@
 // ============================================================
 
 import type { AnexoTecnico } from '@/lib/safety-annex';
+import type { AlertaJustificado } from '@/lib/types';
 
-export function AnexoTecnicoPrescritor({ anexo }: { anexo: AnexoTecnico }) {
+export function AnexoTecnicoPrescritor({ anexo, justificativas = [] }: { anexo: AnexoTecnico; justificativas?: AlertaJustificado[] }) {
   return (
     <section
       id="prescriber-annex"
@@ -36,6 +37,14 @@ export function AnexoTecnicoPrescritor({ anexo }: { anexo: AnexoTecnico }) {
             </ul>
           </div>
         ))}
+        {justificativas.length > 0 && (
+          <div data-testid="annex-justificativas" className="break-inside-avoid">
+            <h3 className="font-bold text-xs border-b border-slate-300 pb-0.5 mb-1">Justificativas do prescritor para alertas graves</h3>
+            <ul className="list-disc ml-4 space-y-0.5">
+              {justificativas.map((j, i) => <li key={i}>{j.mensagem} Justificativa: {j.justificativa}</li>)}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -108,6 +108,29 @@ type ResolucaoEntrada =
   | { tipo: 'id_nao_encontrado' }
   | { tipo: 'nao_reconhecida' };
 
+/**
+ * RM-108: nome comercial sem ®, dose e forma ("Astro® Suspensão Oral" → "astro"). A comparação segue EXATA
+ * sobre o que sobra; "Turno SL" e "Turno XR" preservam o sufixo, que distingue produtos.
+ */
+const TERMOS_DE_FORMA = new Set(['suspensao', 'solucao', 'oral', 'gotas', 'xarope', 'caps', 'capsula', 'capsulas', 'comprimido', 'comprimidos', 'sache', 'saches', 'injetavel', 'pediatrico', 'pediatrica', 'spray', 'nasal']);
+function chaveMarca(nome: string): string {
+  return stripAccents(nome.toLowerCase())
+    .replace(/[®™]/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui|%)(?:\/(?:ml|g|\d+\s*ml))?(?![a-z])/g, ' ')
+    .split(/\s+/)
+    .filter((p) => p !== '' && !TERMOS_DE_FORMA.has(p))
+    .join(' ');
+}
+
+/** Chaves de marca por ficha, calculadas uma vez (o catálogo não muda em execução). */
+const chavesPorFicha = new WeakMap<DrugEntity, Set<string>>();
+function chavesDaFicha(x: DrugEntity): Set<string> {
+  let c = chavesPorFicha.get(x);
+  if (!c) chavesPorFicha.set(x, c = new Set((x.brands ?? []).map((b) => chaveMarca(b.name))));
+  return c;
+}
+
 function ehCombinacao(nome: string): boolean {
   return /\+/.test(nome) || /\s\/\s/.test(nome);
 }
@@ -161,12 +184,18 @@ function resolverEntrada(m: string, entidadeId?: string | null): ResolucaoEntrad
     if (!ehNomeDeMolecula) return { tipo: 'termo_nao_molecular', categoria };
   }
 
-  const casam = todos.filter(
+  let casam = todos.filter(
     (x) =>
       x.activeIngredient.name.toLowerCase() === target ||
       x.activeIngredient.fullName?.toLowerCase() === target ||
       (x.activeIngredient.sinonimos ?? []).some((sn) => sn.toLowerCase() === target),
   );
+  // RM-108: metade das marcas do próprio catálogo não estava repetida em `sinonimos` e, digitada (alergia,
+  // medicamento em uso), saía como não reconhecida. Só entra quando nome e sinônimo não resolveram.
+  if (casam.length === 0) {
+    const chave = chaveMarca(m);
+    if (chave !== '') casam = todos.filter((x) => chavesDaFicha(x).has(chave));
+  }
   if (casam.length === 0) return { tipo: 'nao_reconhecida' };
 
   const primeira = casam[0];
@@ -181,7 +210,8 @@ function resolverEntrada(m: string, entidadeId?: string | null): ResolucaoEntrad
     identificacao = 'sinonimo_validado';
   } else {
     const termo = normalizarTermo(m);
-    const marca = casam.flatMap((x) => x.brands ?? []).find((b) => normalizarTermo(b.name) === termo);
+    const marcas = casam.flatMap((x) => x.brands ?? []);
+    const marca = marcas.find((b) => normalizarTermo(b.name) === termo) ?? marcas.find((b) => chaveMarca(b.name) === chaveMarca(m));
     identificacao = marca ? (marca.verified ? 'nome_comercial_verificado' : 'nome_comercial_nao_verificado') : 'sinonimo_nao_validado';
   }
 
@@ -201,6 +231,65 @@ function resolverEntrada(m: string, entidadeId?: string | null): ResolucaoEntrad
     contexto: primeira.clinicalContext,
     variantes: casam.slice(1).filter((x) => nomeNorm(x) === nomeNorm(primeira)).map((x) => x.id),
   };
+}
+
+// ─── RM-108: leitura do texto de ajuste renal (TFG < 30) ─────────────────────
+//
+// Antes só "contraindicad" (< 15) e "contraindicad"/"evitar" (< 30) geravam alerta, então
+// "Não recomendado", "NÃO usar", "Máx 10 mg/dia" e "Evitar" abaixo de 15 passavam em silêncio, e
+// "Contraindicado" entre 15 e 30 saía como simples "ajustar dose". A gravidade agora segue o texto.
+// Texto que diz não haver ajuste, ou que só orienta titulação, não vira alerta.
+
+const TITULO_RENAL: Record<AlertSeverityFast, string> = {
+  critical: 'Contraindicado na insuficiência renal grave',
+  danger: 'Evitar na insuficiência renal grave',
+  warning: 'Ajuste renal necessário',
+  info: 'Cautela na insuficiência renal',
+};
+const ACAO_RENAL: Record<AlertSeverityFast, string> = {
+  critical: 'Substituir medicamento ou aguardar melhora da função renal.',
+  danger: 'Preferir alternativa. Se for mantido, justificar e ajustar dose/intervalo com monitorização.',
+  warning: 'Ajustar dose ou frequência conforme o texto cadastrado e conferir a bula.',
+  info: 'Usar com cautela e monitorar.',
+};
+const ORDEM_RENAL: Record<AlertSeverityFast, number> = { info: 0, warning: 1, danger: 2, critical: 3 };
+
+function classificarTextoRenal(texto: string, crcl: number): AlertSeverityFast | null {
+  const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (!t) return null;
+  if (t.includes('contraindicad')) {
+    // Só uma via/apresentação é contraindicada, ou o texto admite uso excepcional.
+    if (/\biv contraindicad|contraindicado ou us/.test(t)) return 'danger';
+    const limite = /(?:clcr|tfg)\s*<\s*(\d+)/.exec(t);
+    if (limite && crcl >= Number(limite[1])) return 'danger';
+    return 'critical';
+  }
+  if (/^sem ajuste/.test(t)) return /nao usar|evitar/.test(t) ? 'warning' : null;
+  if (/^(nao se aplica|uso primario|opioide de escolha|prefer|guiar|titular|dose conforme|uso em transplante|doses maiores|efeito prolongado$)/.test(t)) return null;
+  // "Evitar" que restringe só uma dose, via ou apresentação — a molécula continua utilizável.
+  if (/^evitar (doses|liberacao)|^oral\b.*evitar iv/.test(t)) return 'warning';
+  if (/evitar|nao recomenda|nao usar|ineficaz/.test(t)) return 'danger';
+  if (/^(cautela|dados (muito )?limitados|dados insuficientes|usar com cautela|uso com cautela|monitorar|avaliar risco)/.test(t) && !/extrema|significativa|reduzir|intensiv|rigoros|\d\s*(mg|mcg|g)\b/.test(t)) return 'info';
+  return 'warning';
+}
+
+/** Exportada para teste. `null` = o texto cadastrado não pede alerta com esta TFG. */
+export function avaliarTextoRenal(
+  ajuste: { tfg_30_15?: string; tfg_lt_15?: string } | undefined,
+  crcl: number,
+): { severidade: AlertSeverityFast; texto: string } | null {
+  if (!ajuste || !(crcl < 30)) return null;
+  const avaliar = (texto?: string) => {
+    const severidade = texto ? classificarTextoRenal(texto, crcl) : null;
+    return severidade ? { severidade, texto: texto! } : null;
+  };
+  const f30 = avaliar(ajuste.tfg_30_15);
+  if (crcl >= 15) return f30;
+  const f15 = avaliar(ajuste.tfg_lt_15);
+  if (!ajuste.tfg_lt_15) return f30;
+  // Restrição forte entre 15 e 30 não pode sumir abaixo de 15 por texto mais brando na faixa seguinte.
+  if (f30 && ORDEM_RENAL[f30.severidade] >= ORDEM_RENAL.danger && (!f15 || ORDEM_RENAL[f15.severidade] < ORDEM_RENAL[f30.severidade])) return f30;
+  return f15;
 }
 
 export interface QuickSafetyAlert {
@@ -405,30 +494,18 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
   }
 
   // ── 6. Alertas renais ─────────────────────────────────────
-  if (crclValue !== undefined) {
+  if (crclValue !== undefined && crclValue < 30) {
     for (const d of drugs) {
-      if (!d.ajuste_renal) continue;
-      const { tfg_lt_15, tfg_30_15 } = d.ajuste_renal;
-
-      if (crclValue < 15 && tfg_lt_15.toLowerCase().includes('contraindicad')) {
-        alerts.push({
-          id: `renal-${d.id}`,
-          tipo: 'renal',
-          severidade: 'critical',
-          titulo: `Contraindicado na insuficiência renal grave: ${d.molecula}`,
-          descricao: `TFG estimada: ${crclValue} mL/min. ${d.molecula}: ${tfg_lt_15}`,
-          acao: 'Substituir medicamento ou aguardar melhora da função renal.',
-        });
-      } else if (crclValue < 30 && (tfg_30_15.toLowerCase().includes('contraindicad') || tfg_30_15.toLowerCase().includes('evitar'))) {
-        alerts.push({
-          id: `renal-${d.id}`,
-          tipo: 'renal',
-          severidade: 'danger',
-          titulo: `Ajuste renal necessário: ${d.molecula}`,
-          descricao: `TFG estimada: ${crclValue} mL/min. Recomendação: ${tfg_30_15}`,
-          acao: 'Ajustar dose ou frequência conforme função renal.',
-        });
-      }
+      const r = avaliarTextoRenal(d.ajuste_renal, crclValue);
+      if (!r) continue;
+      alerts.push({
+        id: `renal-${d.id}`,
+        tipo: 'renal',
+        severidade: r.severidade,
+        titulo: `${TITULO_RENAL[r.severidade]}: ${d.molecula}`,
+        descricao: `TFG estimada: ${crclValue} mL/min. Texto cadastrado: ${r.texto}`,
+        acao: ACAO_RENAL[r.severidade],
+      });
     }
   }
 
@@ -590,7 +667,7 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
       severidade: 'critical',
       titulo: 'Moxifloxacino + Amiodarona — QT crítico',
       descricao: 'Moxifloxacino já prolonga QT sozinho — combinação com amiodarona é de alto risco.',
-      acao: 'CONTRAINDICADO. Substituir moxifloxacino por levofloxacino ou outro antibiótico.',
+      acao: 'CONTRAINDICADO. Substituir por antibiótico que não prolongue o intervalo QT (levofloxacino também prolonga e deve ser evitado com antiarrítmicos classe IA/III).',
     },
     // Duplo bloqueio SRAA
     {
@@ -619,7 +696,7 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
       mol_a: 'fenelzina', mol_b: 'fluoxetina',
       severidade: 'critical',
       titulo: 'IMAO + Fluoxetina — Síndrome serotoninérgica (washout 5 semanas)',
-      descricao: 'Fluoxetina tem meia-vida de ~5 semanas — washout prolongado obrigatório antes de IMAO.',
+      descricao: 'Fluoxetina e seu metabólito ativo são eliminados lentamente — washout de 5 semanas obrigatório antes de IMAO.',
       acao: 'CONTRAINDICADO. Aguardar 5 semanas após última dose de fluoxetina antes de iniciar IMAO.',
     },
     // Nitrato + inibidor PDE5 — hipotensão grave
@@ -627,8 +704,8 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
       mol_a: 'nitrato', mol_b: 'tadalafila',
       severidade: 'critical',
       titulo: 'Nitrato + Tadalafila — Hipotensão grave potencialmente fatal',
-      descricao: 'Sinergismo vasodilatador aditivo — queda brusca de PA com risco de síncope, IAM e morte. Tadalafila tem meia-vida de ~36h; nitrato de resgate também é contraindicado.',
-      acao: 'CONTRAINDICADO ABSOLUTO. Intervalo mínimo: 48h após tadalafila antes de nitrato. Em emergência coronariana usar nitroprussiato IV com cautela.',
+      descricao: 'Sinergismo vasodilatador aditivo — queda brusca de PA com risco de síncope, IAM e morte. Tadalafila tem meia-vida de ~17,5h (efeito por até 36h); nitrato de resgate também é contraindicado.',
+      acao: 'CONTRAINDICADO ABSOLUTO. Se um nitrato for indispensável, aguardar pelo menos 48h após a última dose de tadalafila e administrar só sob estreita supervisão médica com monitoramento hemodinâmico.',
     },
     {
       mol_a: 'nitrato', mol_b: 'sildenafila',

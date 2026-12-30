@@ -1,122 +1,94 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Dialog } from '@base-ui/react/dialog';
+import { LogIn, LogOut, X } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { contarPendenciasDoProprietario } from '@/lib/pendencias-locais';
-import { ChevronRight, Stethoscope, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { NAV_GROUPS as navGroups } from '@/lib/clinical-nav-registry';
+import { Marca } from './Marca';
+import { NavLista } from './NavLista';
 
+const PERFIS: Record<string, string> = {
+  MEDICO: 'Médico', ADMIN: 'Administrador', AUDITOR: 'Auditor', LABORATORIO: 'Laboratório', HOSPITAL: 'Hospital',
+};
+
+/** Barra fixa: recolhida em tablet (md), completa a partir de lg. No celular o menu é a gaveta. */
 export function Sidebar() {
-  const pathname = usePathname();
-  const { state, auth } = useApp();
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-16 flex-shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex lg:w-60">
+      <Link href="/" aria-label="PRESCREVE-AI — início" className="flex h-14 flex-shrink-0 items-center justify-center border-b border-sidebar-border lg:justify-start lg:px-4">
+        <Marca className="hidden lg:inline-flex" />
+        <Marca compacta className="lg:hidden" />
+      </Link>
+      <NavLista trilho />
+      <RodapeSessao trilho />
+    </aside>
+  );
+}
+
+/** Menu do celular: diálogo com foco preso, Esc e toque fora para fechar. */
+export function GavetaMenu({ aberta, onAbrir }: { aberta: boolean; onAbrir: (v: boolean) => void }) {
+  return (
+    <Dialog.Root open={aberta} onOpenChange={onAbrir}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-slate-950/50 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0 md:hidden" />
+        <Dialog.Popup className="fixed inset-y-0 left-0 z-50 flex w-[min(18rem,85vw)] flex-col bg-sidebar shadow-xl outline-none transition-transform duration-200 data-ending-style:-translate-x-full data-starting-style:-translate-x-full md:hidden">
+          <div className="flex h-14 flex-shrink-0 items-center justify-between border-b border-sidebar-border pl-4 pr-1.5">
+            <Dialog.Title render={<div />}><Marca /></Dialog.Title>
+            <Dialog.Close aria-label="Fechar menu" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
+              <X className="h-5 w-5" aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+          <NavLista onNavegar={() => onAbrir(false)} />
+          <RodapeSessao />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function RodapeSessao({ trilho = false }: { trilho?: boolean }) {
+  const { auth } = useApp();
+  const texto = trilho ? 'hidden lg:block' : '';
+  const botao = cn(
+    'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-sidebar-foreground hover:bg-muted lg:min-h-9',
+    trilho && 'justify-center px-0 lg:justify-start lg:px-3',
+  );
+
+  async function sair() {
+    // RM-107.1.1-E2.8: sair NUNCA descarta prescrições locais pendentes em silêncio — pede confirmação explícita; o descarte é uma ação separada em Prescrições.
+    const n = auth.currentUser ? await contarPendenciasDoProprietario(auth.currentUser.id) : 0;   // -1 = armazenamento indisponível (não há o que contar)
+    if (n > 0 && !window.confirm(`Há ${n} prescrição(ões)/consulta(s) local(is) ainda não confirmada(s) pelo servidor. Ao sair, elas serão MANTIDAS neste navegador e só ficarão disponíveis quando você entrar novamente com ESTA conta (não são visíveis a outra conta pelo aplicativo, mas permanecem legíveis para quem acessar o navegador). Para descartá-las, cancele e use "Descartar minhas pendências locais" em Prescrições. Sair agora?`)) return;
+    void auth.logout();
+  }
 
   return (
-    <aside className="w-56 min-h-screen flex-shrink-0 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 flex flex-col">
-      {/* Logo */}
-      <div className="h-14 flex items-center gap-2.5 px-4 border-b border-slate-100 dark:border-slate-800">
-        <div className="w-7 h-7 bg-gradient-to-br from-blue-600 to-blue-700 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
-          <Stethoscope className="w-3.5 h-3.5 text-white" />
-        </div>
-        <div>
-          <p className="font-black text-slate-900 dark:text-white text-xs leading-none tracking-tight">PRESCREVE-AI</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">Apoio Clínico</p>
-        </div>
-      </div>
-
-      {/* Nav */}
-      <nav className="flex-1 px-2 py-3 space-y-4 overflow-y-auto scrollbar-none">
-        {navGroups.map(group => (
-          <div key={group.label}>
-            <p className="text-[9px] font-bold text-slate-400 dark:text-slate-600 uppercase tracking-widest px-2 mb-1">
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map(({ href, label, icon: Icon, badge }) => {
-                const active = pathname === href || (href !== '/' && pathname.startsWith(href));
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={cn(
-                      'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all group',
-                      active
-                        ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
-                    )}
-                  >
-                    <Icon className={cn(
-                      'w-3.5 h-3.5 flex-shrink-0',
-                      active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-400'
-                    )} />
-                    <span className="flex-1 truncate">{label}</span>
-                    {badge && (
-                      <span className={cn(
-                        'text-[8px] font-bold px-1.5 py-0.5 rounded flex-shrink-0',
-                        badge === 'NOVO' || badge === '2025' ? 'bg-blue-600 text-white' :
-                        badge === 'P12' ? 'bg-violet-600 text-white' :
-                        badge === 'P14' ? 'bg-fuchsia-600 text-white' :
-                        badge === 'P15' ? 'bg-cyan-600 text-white' :
-                        badge === 'P16' ? 'bg-teal-600 text-white' :
-                        badge === 'P17' ? 'bg-sky-600 text-white' :
-                        badge === 'P18' ? 'bg-violet-600 text-white' :
-                        badge === 'P19' ? 'bg-indigo-600 text-white' :
-                        badge === 'P20' ? 'bg-cyan-600 text-white' :
-                        badge === 'DEMO' ? 'bg-indigo-500 text-white' :
-                        badge === 'EURO' ? 'bg-emerald-600 text-white' :
-                        'bg-slate-200 text-slate-600'
-                      )}>
-                        {badge}
-                      </span>
-                    )}
-                    {active && !badge && <ChevronRight className="w-3 h-3 text-blue-400 flex-shrink-0" />}
-                  </Link>
-                );
-              })}
-            </div>
+    <div className="flex-shrink-0 border-t border-sidebar-border p-2">
+      {auth.isAuthenticated ? (
+        <>
+          <div className={cn('px-3 py-1.5', texto)}>
+            <p className="truncate text-sm font-medium text-foreground" title={auth.currentUser?.email}>{auth.currentUser?.email}</p>
+            <p className="text-xs text-muted-foreground">{auth.currentUser ? PERFIS[auth.currentUser.perfil] ?? auth.currentUser.perfil : ''}</p>
           </div>
-        ))}
-      </nav>
-
-      {/* Footer médico + sessão */}
-      <div className="p-3 border-t border-slate-100 dark:border-slate-800">
-        <Link href="/configuracoes" className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
-          <div className="w-7 h-7 bg-gradient-to-br from-slate-700 to-slate-800 rounded-full flex items-center justify-center flex-shrink-0">
-            <Shield className="w-3.5 h-3.5 text-white" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-blue-700 dark:group-hover:text-blue-400">
-              {auth.currentUser?.email ?? state.settings.medico.nome}
-            </p>
-            <p className="text-[10px] text-slate-400">
-              {auth.currentUser ? auth.currentUser.perfil : state.settings.medico.crm}
-            </p>
-          </div>
-        </Link>
-        {auth.isAuthenticated ? (
-          <button
-            onClick={async () => {
-              // RM-107.1.1-E2.8: sair NUNCA descarta prescrições locais pendentes em silêncio — pede confirmação explícita; o descarte é uma ação separada em Prescrições.
-              const n = auth.currentUser ? await contarPendenciasDoProprietario(auth.currentUser.id) : 0;   // -1 = armazenamento indisponível (não há o que contar)
-              if (n > 0 && !window.confirm(`Há ${n} prescrição(ões)/consulta(s) local(is) ainda não confirmada(s) pelo servidor. Ao sair, elas serão MANTIDAS neste navegador e só ficarão disponíveis quando você entrar novamente com ESTA conta (não são visíveis a outra conta pelo aplicativo, mas permanecem legíveis para quem acessar o navegador). Para descartá-las, cancele e use "Descartar minhas pendências locais" em Prescrições. Sair agora?`)) return;
-              void auth.logout();
-            }}
-            className="mt-1 w-full text-center text-[10px] text-slate-400 hover:text-red-500 transition-colors"
-          >
-            Sair da sessão
+          <button type="button" onClick={() => void sair()} title="Sair da sessão" className={botao}>
+            <LogOut aria-hidden="true" className="h-[18px] w-[18px] flex-shrink-0 text-muted-foreground" />
+            <span className={cn(trilho && 'sr-only lg:not-sr-only')}>Sair da sessão</span>
           </button>
-        ) : (
-          <Link href="/login" className="mt-1 block text-center text-[10px] text-blue-500 hover:underline">
-            {auth.backendMode
-              ? 'Entrar / Conectar ao servidor'
-              : auth.demoMode
-                ? 'Entrar (modo demonstração)'
-                : 'Entrar (backend não configurado)'}
+        </>
+      ) : (
+        <>
+          <Link href="/login" title="Entrar" className={botao}>
+            <LogIn aria-hidden="true" className="h-[18px] w-[18px] flex-shrink-0 text-brand" />
+            <span className={cn('font-medium text-brand', trilho && 'sr-only lg:not-sr-only')}>Entrar</span>
           </Link>
-        )}
-        <p className="text-center text-[9px] text-slate-300 dark:text-slate-700 mt-1.5">v6.0 · Enterprise Platform P20</p>
-      </div>
-    </aside>
+          {!auth.backendMode && !auth.demoMode && (
+            <p className={cn('px-3 pb-1 text-xs leading-snug text-muted-foreground', texto)}>
+              Servidor não configurado: nada será salvo fora deste navegador.
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

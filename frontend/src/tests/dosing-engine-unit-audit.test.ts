@@ -47,8 +47,17 @@ describe('calcularDosagem() — excede_dose_maxima_dia/_dose refletem a dose BRU
     expect(resultado?.excede_dose_maxima_dia).toBe(true);
   });
 
-  it('paciente de 3kg: 100 mg/kg/dia × 3kg = 300mg/dia, DENTRO do teto de 1000mg/dia — excede_dose_maxima_dia deve ser false (não regride para sempre-true)', () => {
-    const resultado = calcularDosagem(3, undefined, 30 * 365, MEDICAMENTO_TESTE, 'form-1');
+  // RM-108: este caso usava um adulto de 30 anos com 3 kg. Peso implausível para a idade agora é
+  // bloqueado (erro de digitação/unidade); a mesma verificação passou a usar 60 kg × 5 mg/kg/dia.
+  it('adulto de 3 kg é bloqueado por peso implausível, sem dose', () => {
+    const r = calcularDosagem(3, undefined, 30 * 365, MEDICAMENTO_TESTE, 'form-1');
+    expect(r?.ok).toBe(false);
+    expect(r?.dose_por_dose_mg).toBe(0);
+  });
+
+  it('paciente de 60kg: 5 mg/kg/dia × 60kg = 300mg/dia, DENTRO do teto de 1000mg/dia — excede_dose_maxima_dia deve ser false (não regride para sempre-true)', () => {
+    const baixo = { ...MEDICAMENTO_TESTE, regras: MEDICAMENTO_TESTE.regras.map(r => ({ ...r, dose: 5 })) };
+    const resultado = calcularDosagem(60, undefined, 30 * 365, baixo, 'form-1');
     expect(resultado?.ok).toBe(true);
     expect(resultado?.excede_dose_maxima_dia).toBe(false);
     expect(resultado?.dose_total_dia_mg).toBeCloseTo(300, 1);

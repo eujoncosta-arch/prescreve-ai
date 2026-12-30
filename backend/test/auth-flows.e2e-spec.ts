@@ -13,6 +13,7 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { CacheModule } from '../src/modules/cache/cache.module';
 import { CacheService } from '../src/modules/cache/cache.service';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // Suíte de regressão de segurança — ciclo de vida de autenticação (e2e)
@@ -110,13 +111,15 @@ describe('Ciclo de vida de autenticação (e2e)', () => {
             where,
             data,
           }: {
-            where: { usuario_id: string; revogado: boolean };
+            where: { id?: string; usuario_id?: string; revogado: boolean };
             data: { revogado: boolean };
           }) => {
             let count = 0;
             for (const rt of refreshTokensDb.values()) {
               if (
-                rt.usuario_id === where.usuario_id &&
+                (where.id === undefined || rt.id === where.id) &&
+                (where.usuario_id === undefined ||
+                  rt.usuario_id === where.usuario_id) &&
                 rt.revogado === where.revogado
               ) {
                 rt.revogado = data.revogado;
@@ -168,7 +171,7 @@ describe('Ciclo de vida de autenticação (e2e)', () => {
       providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .overrideProvider(CacheService)
       .useValue({ key: jest.fn(), getOrSet: jest.fn() })
       .compile();

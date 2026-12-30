@@ -6,8 +6,20 @@ import {
   IsOptional,
   IsEnum,
   Matches,
+  IsIn,
+  IsBoolean,
+  IsInt,
+  Min,
+  Max,
 } from 'class-validator';
-import { Perfil } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
+import { Perfil, StatusCadastro } from '@prisma/client';
+import { UFS } from '../../common/validators/documentos-br.util';
+
+/** Número do CRM com ou sem separadores; a UF vai em campo próprio. */
+const CRM_PATTERN = /^(?=(?:\D*\d){1,10}\D*$)[\d.\- ]{1,15}$/;
+const paraMaiusculas = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 /**
  * TOTP (6 dígitos) OU código de recuperação de uso único no formato REAL
@@ -69,23 +81,80 @@ export class RegisterDto {
   @MaxLength(72)
   senha: string;
 
-  // Médico (único perfil elegível via cadastro público)
-  @IsOptional()
+  /** Nome completo, como no registro do CRM — é com ele que o administrador confere a inscrição. */
   @IsString()
-  @MaxLength(20)
-  crm?: string;
+  @MinLength(3)
+  @MaxLength(150)
+  nome: string;
+
+  // Médico (único perfil elegível via cadastro público)
+  @IsString()
+  @Matches(CRM_PATTERN, {
+    message: 'crm deve conter só o número (até 10 dígitos)',
+  })
+  crm: string;
+
+  @Transform(paraMaiusculas)
+  @IsIn(UFS, { message: 'uf deve ser a sigla de um estado brasileiro' })
+  uf: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(100)
   especialidade?: string;
+}
+
+export class TrocarSenhaDto {
+  @IsString()
+  @MaxLength(72)
+  senha_atual: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  nova_senha: string;
+}
+
+export class ListarCadastrosQueryDto {
+  @IsOptional()
+  @IsEnum(StatusCadastro)
+  status?: StatusCadastro;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  pagina?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limite?: number;
+}
+
+export class AvaliarCadastroDto {
+  @IsIn(['aprovado', 'recusado'])
+  decisao: 'aprovado' | 'recusado';
+
+  /** Como o registro foi conferido (ou por que foi recusado) — fica na auditoria. */
   @IsString()
-  @Matches(/^[A-Za-z]{2}$/, {
-    message: 'uf deve ser a sigla de 2 letras do estado',
-  })
-  uf?: string;
+  @MinLength(5)
+  @MaxLength(500)
+  motivo: string;
+}
+
+export class RedefinirSenhaDto {
+  /** Como a identidade do titular foi confirmada — fica na auditoria. */
+  @IsString()
+  @MinLength(5)
+  @MaxLength(500)
+  motivo: string;
+
+  @IsOptional()
+  @IsBoolean()
+  desativar_mfa?: boolean;
 }
 
 /**
@@ -109,10 +178,17 @@ export class CriarUsuarioPrivilegiadoDto {
   })
   perfil: Perfil;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  nome?: string;
+
   // Médico
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @Matches(CRM_PATTERN, {
+    message: 'crm deve conter só o número (até 10 dígitos)',
+  })
   crm?: string;
 
   @IsOptional()
@@ -121,9 +197,7 @@ export class CriarUsuarioPrivilegiadoDto {
   especialidade?: string;
 
   @IsOptional()
-  @IsString()
-  @Matches(/^[A-Za-z]{2}$/, {
-    message: 'uf deve ser a sigla de 2 letras do estado',
-  })
+  @Transform(paraMaiusculas)
+  @IsIn(UFS, { message: 'uf deve ser a sigla de um estado brasileiro' })
   uf?: string;
 }

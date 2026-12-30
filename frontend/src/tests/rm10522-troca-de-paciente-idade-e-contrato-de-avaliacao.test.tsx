@@ -27,6 +27,7 @@ vi.mock('next/link', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }, Toaster: () => null }));
 
 import { AppProvider } from '@/lib/store';
+import { CONFIG_PADRAO, salvarConfig } from '@/lib/receita-config';
 import PrescricaoRapida from '@/app/prescricao-rapida/page';
 
 const QUANDO = '2026-11-07T10:00:00.000Z';
@@ -395,6 +396,8 @@ async function escolher(user: ReturnType<typeof userEvent.setup>, testId: string
 async function adicionarMedicamento(user: ReturnType<typeof userEvent.setup>, nome: string) {
   await user.type(screen.getByPlaceholderText(/Buscar molécula, marca, classe/i), nome);
   await user.click(await screen.findByText(nome));
+  // RM-108: sem idade de adulto a dose não vem preenchida; o prescritor digita.
+  await user.type(await screen.findByPlaceholderText(/dose e unidade/i), '50 mg');
   await user.click(await screen.findByRole('button', { name: /adicionar à prescrição/i }));
 }
 const valor = (placeholder: string) => (screen.getByPlaceholderText(placeholder) as HTMLInputElement).value;
@@ -442,15 +445,21 @@ describe('RM-105.2.2 — tela: idade com unidade explícita', () => {
   }, 20000);
 
   it('receita impressa mostra a idade COM a unidade escolhida', async () => {
+    // RM-108: a receita só é gerada com médico, quantidade e duração reais.
+    salvarConfig('sem-login', { ...CONFIG_PADRAO, medico: { nome: 'Dra. Teste', crm: '12345', uf: 'SP', especialidade: '' } });
     const user = userEvent.setup();
     montarPagina();
     await user.type(screen.getByPlaceholderText('Nome completo'), 'Bebê Teste');
     await user.type(screen.getByTestId('idade-valor'), '10');
     await escolher(user, 'idade-unidade', 'Dias');
     await adicionarMedicamento(user, 'Losartana');
+    for (const [rotulo, texto] of [['Concentração', '50 mg'], ['Forma farmacêutica', 'Comprimido'], ['Quantidade', '30 comprimidos']]) {
+      const campo = screen.getByLabelText(rotulo); await user.clear(campo); await user.type(campo, texto);
+    }
+    await user.click(screen.getByRole('switch'));   // uso contínuo
     await user.click(screen.getAllByRole('button', { name: /gerar receita/i })[0]);
     const receita = await waitFor(() => { const el = document.querySelector('[data-print-part="receita"]'); if (!el) throw new Error('sem receita'); return el as HTMLElement; });
-    expect(receita.textContent).toContain('Idade:10 dias');
+    expect(receita.textContent).toContain('Idade: 10 dias');
     expect(receita.textContent).not.toContain('10 anos');
   }, 30000);
 
@@ -476,7 +485,7 @@ async function preencherPacienteA(user: ReturnType<typeof userEvent.setup>) {
   await escolher(user, 'idade-unidade', 'Anos');
   await user.type(screen.getByPlaceholderText('kg'), '70');
   await user.type(screen.getByPlaceholderText('cm'), '170');
-  await user.type(screen.getByPlaceholderText('0.0'), '1.1');
+  await user.type(screen.getByPlaceholderText('ex.: 1,0'), '1.1');
   await escolher(user, 'gestante-select', /^Não$/);
   await escolher(user, 'lactante-select', /^Não$/);
   await escolher(user, 'alergias-status', /Alergias informadas/);
@@ -532,7 +541,7 @@ describe('RM-105.2.2 — integridade entre pacientes ao carregar protocolo', () 
     expect(nomeAtual()).toBe('Paciente A');
     expect(valor('kg')).toBe('70');
     expect(valor('cm')).toBe('170');
-    expect(valor('0.0')).toBe('1.1');
+    expect(valor('ex.: 1,0')).toBe('1.1');
     expect((screen.getByTestId('idade-valor') as HTMLInputElement).value).toBe('45');
     expect(screen.getByTestId('idade-unidade').textContent).toContain('Anos');
     expect(screen.getByTestId('gestante-select').textContent).toContain('Não');
@@ -562,7 +571,7 @@ describe('RM-105.2.2 — integridade entre pacientes ao carregar protocolo', () 
     expect(screen.getByTestId('idade-unidade').textContent).toContain('unidade');
     expect(valor('kg')).toBe('');
     expect(valor('cm')).toBe('');
-    expect(valor('0.0')).toBe('');
+    expect(valor('ex.: 1,0')).toBe('');
     expect(screen.getByTestId('gestante-select').textContent).toContain('Não informado');
     expect(screen.getByTestId('lactante-select').textContent).toContain('Não informado');
     expect(screen.getByTestId('alergias-status').textContent).toContain('Não informado');

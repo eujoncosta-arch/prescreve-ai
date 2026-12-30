@@ -661,7 +661,7 @@ export const IMPACTO_META: Record<ImpactoClinico, {
 };
 
 export const AREA_META: Record<AreaEspecialidade, { label: string; cls: string }> = {
-  cardiologia:   { label: 'Cardiologia',   cls: 'bg-red-100    text-red-700'    },
+  cardiologia:   { label: 'Cardiologia',   cls: 'bg-slate-100  text-slate-700'    },
   endocrinologia:{ label: 'Endocrinologia',cls: 'bg-purple-100  text-purple-700' },
   nefrologia:    { label: 'Nefrologia',    cls: 'bg-cyan-100   text-cyan-700'   },
   pneumologia:   { label: 'Pneumologia',   cls: 'bg-sky-100    text-sky-700'    },

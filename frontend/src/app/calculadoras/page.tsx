@@ -129,7 +129,7 @@ function ScoreCard({ score }: { score: ScoreDefinition }) {
       {expanded && (
         <CardContent className="space-y-5">
           <Tabs defaultValue="calcular">
-            <TabsList className="grid grid-cols-3 text-xs">
+            <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-3 text-xs">
               <TabsTrigger value="calcular">Calcular</TabsTrigger>
               <TabsTrigger value="formula">Fórmula</TabsTrigger>
               <TabsTrigger value="evidencia">Diretriz</TabsTrigger>
@@ -338,18 +338,15 @@ export default function CalculadorasPage() {
 
   return (
     <AppShell>
-      <div className="p-8 max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
 
         {/* Header */}
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
-              <Calculator className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="text-xl font-bold text-slate-900">Calculadoras Clínicas</h1>
+            <h1 className="text-2xl font-semibold text-foreground">Calculadoras</h1>
           </div>
-          <p className="text-sm text-slate-500 ml-12">
-            {SCORES.length} scores validados · Fórmulas, interpretação, evidência e diretriz
+          <p className="text-sm text-muted-foreground">
+            {SCORES.length} escores com fórmula, interpretação e referência
           </p>
         </div>
 
@@ -357,7 +354,7 @@ export default function CalculadorasPage() {
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200">
           <Shield className="w-4 h-4 text-amber-600 flex-shrink-0" />
           <p className="text-xs text-amber-700">
-            <strong>Ferramenta de apoio à decisão clínica.</strong> Scores são baseados em dados populacionais.
+            <strong>Ferramenta de apoio à decisão clínica.</strong> Os escores são baseados em dados populacionais.
             Nunca substituem a avaliação clínica individualizada do médico assistente.
           </p>
         </div>
@@ -402,12 +399,6 @@ export default function CalculadorasPage() {
           ))}
         </div>
 
-        {/* Footer */}
-        <div className="text-center py-4 border-t border-slate-100">
-          <p className="text-xs text-slate-400">
-            PRESCREVE-AI · Calculadoras Clínicas v1.0 · Scores baseados em diretrizes internacionais e brasileiras
-          </p>
-        </div>
       </div>
     </AppShell>
   );

@@ -99,14 +99,17 @@ describeOuSkip('Idempotência com fingerprint — PostgreSQL real (e2e)', () => 
       { secret: process.env.JWT_SECRET, expiresIn: '15m' },
     );
 
-  async function registrar(email: string, crm: string): Promise<string> {
-    const r = await request(app.getHttpServer()).post('/auth/register').send({
-      email,
-      senha: 'SenhaForte123!',
-      crm,
-      especialidade: 'clinica_medica',
-      uf: 'SP',
-    });
+  async function registrar(email: string): Promise<string> {
+    const r = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({
+        email,
+        senha: 'SenhaForte123!',
+        nome: 'Médico de Teste',
+        crm: String(Math.floor(Math.random() * 9e8) + 1e8),
+        especialidade: 'clinica_medica',
+        uf: 'SP',
+      });
     expect(r.status).toBe(201);
     return (await prisma.usuario.findUnique({ where: { email } }))!.id;
   }
@@ -150,8 +153,8 @@ describeOuSkip('Idempotência com fingerprint — PostgreSQL real (e2e)', () => 
   beforeAll(async () => {
     const { app: a, mod } = await criarApp();
     ligar(a, mod);
-    usuarioA = await registrar(emailA, `IA${Date.now().toString(36)}`);
-    usuarioB = await registrar(emailB, `IB${Date.now().toString(36)}`);
+    usuarioA = await registrar(emailA);
+    usuarioB = await registrar(emailB);
     const tA = await tokenDe(usuarioA, emailA);
     const tB = await tokenDe(usuarioB, emailB);
     consultaA1 = await novaConsulta(tA);

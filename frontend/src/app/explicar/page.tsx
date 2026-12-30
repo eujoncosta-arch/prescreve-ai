@@ -12,7 +12,7 @@ import {
   CheckCircle2, AlertTriangle, XCircle, BookOpen, FlaskConical,
   Stethoscope, Activity, Search, ChevronDown, ChevronUp,
   TrendingUp, TrendingDown, Shield, Info, Award, BarChart3,
-  Eye, Microscope, Heart,
+  Eye, Microscope,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -392,19 +392,16 @@ export default function ExplicarPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-background">
+      <div className="max-w-3xl mx-auto py-0">
 
         {/* header */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-1">
-            <Heart size={20} className="text-indigo-500" />
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Racional Clínico por Condição</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Racional por condição</h1>
           </div>
           <p className="text-slate-500 dark:text-slate-400 text-sm">
-            Biblioteca de referência — racional clínico geral por condição, baseado em evidências. Não usa
-            dados de nenhum paciente específico (para explicabilidade personalizada da consulta em
-            atendimento, veja <strong>Explicabilidade da Consulta</strong>).
+            O raciocínio geral de cada condição, com base em diretrizes. Não usa dados de nenhum paciente.
           </p>
         </div>
 

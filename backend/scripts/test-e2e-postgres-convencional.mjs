@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { exigirSuites } from './exigir-suites.mjs';
 
 const require = createRequire(import.meta.url);
 const exe = process.platform === 'win32' ? '.exe' : '';
@@ -43,6 +44,8 @@ const relatorio = path.join(os.tmpdir(), `pg-conv-jest-${process.pid}.json`);
 async function main() {
   console.log(`[pg-conv] initdb em ${DATA} …`);
   run(INITDB, ['-D', DATA, '-U', 'postgres', '--auth=trust', '--encoding=UTF8', '--locale=C']);
+  // Vale também para os reinícios feitos pelos specs. No runner do CI o diretório padrão do socket não é gravável.
+  if (process.platform !== 'win32') fs.appendFileSync(path.join(DATA, 'postgresql.conf'), `\nunix_socket_directories = '${os.tmpdir()}'\n`);
   console.log(`[pg-conv] iniciando servidor PostgreSQL convencional (porta ${PORT}) …`);
   run(PG_CTL, ['-D', DATA, '-o', `-p ${PORT} -c max_connections=200 -c listen_addresses=127.0.0.1`, '-l', LOG, '-w', 'start']);
   try {
@@ -68,6 +71,7 @@ async function main() {
         APP_ENV: 'test',
       },
     });
+    exigirSuites(relatorio);
     console.log('[pg-conv] ✅ suíte(s) passaram contra PostgreSQL convencional.');
 
   } finally {

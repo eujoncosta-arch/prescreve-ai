@@ -48,13 +48,14 @@ describeOuSkip(
       await app.init();
       prisma = mod.get(PrismaService);
       jwt = mod.get(JwtService);
-      for (const [i, email] of emails.entries()) {
+      for (const email of emails) {
         const r = await request(app.getHttpServer())
           .post('/auth/register')
           .send({
             email,
             senha: 'SenhaForte123!',
-            crm: `ME${i}${Date.now().toString(36)}`,
+            nome: 'Médico de Teste',
+            crm: String(Math.floor(Math.random() * 9e8) + 1e8),
             especialidade: 'clinica_medica',
             uf: 'SP',
           });
@@ -90,12 +91,21 @@ describeOuSkip(
           .get('/auth/me')
           .set('Authorization', `Bearer ${await tok(ids[i], emails[i])}`)
           .expect(200);
-        expect(r.body).toEqual({
+        expect(r.body).toMatchObject({
           id: ids[i],
           email: emails[i],
           perfil: 'MEDICO',
         });
-        expect(Object.keys(r.body).sort()).toEqual(['email', 'id', 'perfil']); // nada além (sem hash de senha, MFA, ativo…)
+        expect(Object.keys(r.body as object).sort()).toEqual([
+          'deve_trocar_senha',
+          'email',
+          'id',
+          'medico',
+          'mfa_ativo',
+          'perfil',
+          'pode_emitir',
+          'status_cadastro',
+        ]); // nada além (sem hash de senha, segredo MFA…)
       }
     });
     it('401 sem token, token expirado, token com assinatura inválida e usuário inexistente', async () => {
@@ -138,7 +148,7 @@ describeOuSkip(
         .get('/auth/me')
         .set('Authorization', `Bearer ${await tok(ids[0], emails[1])}`)
         .expect(200);
-      expect(r.body).toEqual({
+      expect(r.body).toMatchObject({
         id: ids[0],
         email: emails[0],
         perfil: 'MEDICO',

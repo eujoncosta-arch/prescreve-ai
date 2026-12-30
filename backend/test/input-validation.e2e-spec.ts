@@ -10,6 +10,7 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { CacheModule } from '../src/modules/cache/cache.module';
 import { CacheService } from '../src/modules/cache/cache.service';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // Auditoria de validação de entrada (e2e)
@@ -79,7 +80,7 @@ describe('Validação de entrada (e2e)', () => {
       ],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .overrideProvider(CacheService)
       .useValue({ key: jest.fn(), getOrSet: jest.fn() })
       .compile();
@@ -295,9 +296,9 @@ describe('Validação de entrada (e2e)', () => {
         .expect(400);
     });
 
-    it('POST /api/risco com mais de 20 "recomendacoes_prioritarias" é rejeitado (400)', async () => {
+    it('POST /api/risco com mais de 100 "recomendacoes_prioritarias" é rejeitado (400)', async () => {
       const t = await token();
-      const recomendacoes = Array.from({ length: 21 }, (_, i) => `rec-${i}`);
+      const recomendacoes = Array.from({ length: 101 }, (_, i) => `rec-${i}`);
       await request(app.getHttpServer())
         .post('/api/risco')
         .set('Authorization', `Bearer ${t}`)

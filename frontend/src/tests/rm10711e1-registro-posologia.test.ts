@@ -112,8 +112,8 @@ describe('E1 — FullDoseResult (motor C) → registro', () => {
     expect(reg.avaliacao.tipo === 'avaliada_motor_c' && reg.avaliacao.possui_alerta_critico).toBe(true); expect(reg.avaliacao.tipo === 'avaliada_motor_c' && reg.avaliacao.alertas.some(a => a.startsWith('🚨 GESTAÇÃO'))).toBe(true);
   });
   it('frequência indeterminada ⇒ sem DTO; estado dados_insuficientes e limitação preservados', () => {
-    const d = todos.find(x => { const r = calc(x, 4, 15, 1.0); return !x.dose_pediatrica && r.frequencia_indeterminada && !!r.tomadas_faixa; })!;
-    const r = calc(d, 4, 15, 1.0); const reg = registroDeFullDoseResult(r, { via: d.dose_adulto.via });
+    const d = { ...porId('cefalexina'), dose_adulto: { ...porId('cefalexina').dose_adulto, habitual: '500', unidade: 'mg', max: '4000 mg/dia', frequencias: ['3–4x/dia'] } } as (typeof todos)[number];
+    const r = calc(d, 40, 70); const reg = registroDeFullDoseResult(r, { via: d.dose_adulto.via });
     expect(reg.dose).toBeNull(); expect(reg.motivo_sem_dose).toMatch(/frequência indeterminada/);
     expect(reg.avaliacao.tipo === 'avaliada_motor_c' && reg.avaliacao.estado).toBe('dados_insuficientes'); expect(reg.avaliacao.tipo === 'avaliada_motor_c' && reg.avaliacao.limitacoes.map(l => l.codigo)).toContain('frequencia_indeterminada');
   });
@@ -134,14 +134,15 @@ describe('E1 — FullDoseResult (motor C) → registro', () => {
     }
   });
   it('unidade sem equivalente (ex.: rótulo "mg/kg/dose" do ibuprofeno pediátrico) ⇒ sem DTO, com motivo — o valor do motor não é reinterpretado', () => {
-    const r = calc(porId('ibuprofeno'), 4, 15, 1.0); expect(r.dose_unidade).toBe('mg/kg/dose');
+    const real = calc(porId('ibuprofeno'), 4, 15, 1.0); expect(real.dose_unidade).not.toBe('mg/kg/dose');   // RM-108: o valor já é a dose da criança em mg, o rótulo por kg era erro
+    const r = { ...real, dose_unidade: 'mg/kg/dose' };
     const reg = registroDeFullDoseResult(r, { via: 'VO' }); expect(reg.dose).toBeNull(); expect(reg.motivo_sem_dose).toMatch(/sem equivalente em UnidadeDose/);
   });
   it('resultado sem estado reconhecível NÃO é tratado como avaliado', () => {
     const reg = registroDeFullDoseResult({ dose_por_tomada: 10, dose_unidade: 'mg', tomadas_dia: 3 } as unknown as FullDoseResult, { via: 'VO' });
     expect(reg.avaliacao.tipo).toBe('nao_avaliada'); expect(reg.dose).toBeNull(); expect(reg.origem).toBe('dose_calculator');
   });
-  it('DTO numérico idêntico ao valor do motor em TODO o catálogo (382 medicamentos, adulto 40 a/70 kg); a origem nunca é alterada', () => {
+  it('DTO numérico idêntico ao valor do motor em TODO o catálogo ( adulto 40 a/70 kg); a origem nunca é alterada', () => {
     let comDose = 0;
     for (const d of todos) {
       const r = calc(d, 40, 70); const antes = JSON.stringify(r);

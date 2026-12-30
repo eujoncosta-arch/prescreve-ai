@@ -108,7 +108,7 @@ export const EMETOGENIC_RISK: Record<string, EmetogenicRisk> = {
 // ─── PROTOCOLO DE ANTIEMESE (MASCC / ASCO 2020) ──────────────
 
 export interface AntiemeticProtocol {
-  risco: EmetogenicRisk;
+  risco: EmetogenicRisk | 'não classificado';
   agudaRegime: { drug: string; dose: string; via: string; timing: string }[];
   tardiaRegime?: { drug: string; dose: string; via: string; timing: string }[];
   observacoes: string[];
@@ -175,11 +175,33 @@ export const ANTIEMETIC_PROTOCOLS: Record<EmetogenicRisk, AntiemeticProtocol> = 
   },
 };
 
+const normalizarFarmaco = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const RISCO_POR_FARMACO = new Map(Object.entries(EMETOGENIC_RISK).map(([k, v]) => [normalizarFarmaco(k), v]));
+
+/**
+ * RM-108: antraciclina + ciclofosfamida é ALTO risco (era "moderado"), e fármaco não cadastrado
+ * deixava o esquema como "mínimo" (sem profilaxia). Sem classificação completa o resultado é
+ * 'não classificado', salvo quando algum componente já define risco alto.
+ */
 export function getAntiemeticProtocol(esquema: string[]): AntiemeticProtocol {
-  const riscos = esquema.map(d => EMETOGENIC_RISK[d.toLowerCase()] ?? 'mínimo');
-  const prioridade: EmetogenicRisk[] = ['alto', 'moderado', 'baixo', 'mínimo'];
-  const piorRisco = prioridade.find(r => riscos.includes(r)) ?? 'mínimo';
-  return ANTIEMETIC_PROTOCOLS[piorRisco];
+  const farmacos = esquema.map(normalizarFarmaco).filter(Boolean);
+  const ac = farmacos.some(f => /rubicina/.test(f)) && farmacos.some(f => f.startsWith('ciclofosfamida'));
+  const desconhecidos = farmacos.filter(f => !RISCO_POR_FARMACO.has(f));
+  const riscos = farmacos.map(f => RISCO_POR_FARMACO.get(f));
+  if (ac || riscos.includes('alto')) return ANTIEMETIC_PROTOCOLS.alto;
+  if (farmacos.length === 0 || desconhecidos.length > 0) {
+    return {
+      risco: 'não classificado',
+      agudaRegime: [],
+      observacoes: [
+        farmacos.length === 0 ? 'Esquema não informado: risco emetogênico NÃO avaliado.' : `Risco emetogênico NÃO avaliado: sem classificação para ${desconhecidos.join(', ')}.`,
+        ...(desconhecidos.includes('ciclofosfamida') ? ['Ciclofosfamida exige a dose: ≥ 1500 mg/m² é alto risco; < 1500 mg/m², moderado.'] : []),
+        'Não interpretar como "sem necessidade de profilaxia": definir manualmente.',
+      ],
+    };
+  }
+  const prioridade: EmetogenicRisk[] = ['moderado', 'baixo', 'mínimo'];
+  return ANTIEMETIC_PROTOCOLS[prioridade.find(r => riscos.includes(r))!];
 }
 
 // ─── NEUTROPENIA FEBRIL — MASCC SCORE ────────────────────────
@@ -707,7 +729,7 @@ export function assessOncologyPatient(patient: OncologyPatient): {
     if (patient.neutrofilosAbsolutos < 500) neutropeniaCTCAE = CTCAE_NEUTROPENIA[3];
     else if (patient.neutrofilosAbsolutos < 1000) neutropeniaCTCAE = CTCAE_NEUTROPENIA[2];
     else if (patient.neutrofilosAbsolutos < 1500) neutropeniaCTCAE = CTCAE_NEUTROPENIA[1];
-    else neutropeniaCTCAE = CTCAE_NEUTROPENIA[0];
+    // ≥ 1500/mm³: o grau 1 depende do LIN do laboratório, que não é informado — nenhum grau é atribuído.
 
     if (patient.neutrofilosAbsolutos < 500 && patient.temperatura && patient.temperatura >= 38.3) {
       alerta.push('⚠ NEUTROPENIA FEBRIL: ANC < 500/mm³ + febre ≥ 38.3°C — EMERGÊNCIA ONCOLÓGICA. Iniciar ATB IV imediatamente.');

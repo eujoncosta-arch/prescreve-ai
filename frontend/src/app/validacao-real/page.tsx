@@ -372,7 +372,7 @@ function AbaCasos({ r }: { r: MedicalValidationReport }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {[
           { k: 'validados', label: 'Validados', n: stats.validados, cor: 'emerald' },
           { k: 'controversos', label: 'Controversos', n: stats.controversos, cor: 'amber' },

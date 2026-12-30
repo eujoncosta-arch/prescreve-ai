@@ -193,10 +193,9 @@ export default function KnowledgeGraphPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Network size={18} className="text-cyan-600" />
-              <h1 className="text-lg font-bold text-gray-900">Medical Knowledge Graph</h1>
-              <span className="px-2 py-0.5 text-xs font-bold bg-cyan-100 text-cyan-700 rounded">Phase 20</span>
+              <h1 className="text-lg font-bold text-gray-900">Mapa de relações</h1>
             </div>
-            <p className="text-xs text-gray-500">{grafo.total_nos} entidades · {grafo.total_arestas} relações · {dadosViz.stats.densidade}% densidade</p>
+            <p className="text-xs text-gray-500">{grafo.total_nos} entidades · {grafo.total_arestas} relações</p>
           </div>
           <div className="flex items-center gap-2 text-xs bg-gray-50 rounded-lg px-3 py-2">
             <Cpu size={12} className="text-cyan-600" />
@@ -398,7 +397,7 @@ export default function KnowledgeGraphPage() {
         {/* STATS */}
         {aba === 'stats' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 { label: 'Entidades', val: grafo.total_nos, cor: 'cyan' },
                 { label: 'Relações', val: grafo.total_arestas, cor: 'blue' },

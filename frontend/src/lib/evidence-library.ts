@@ -544,11 +544,7 @@ export const ESTUDOS_CHAVE: Record<string, EstudoChave[]> = {
 // ─── FALLBACKS (garantia para moléculas sem mapeamento) ──────
 
 export function getBeneficios(medId: string): string[] {
-  return BENEFICIOS[medId] ?? [
-    'Controle da condição de base conforme diretriz vigente',
-    'Redução de desfechos clínicos relevantes demonstrada em ECRs',
-    'Perfil de segurança estabelecido em estudos de longo prazo',
-  ];
+  return BENEFICIOS[medId] ?? [];   // RM-108: sem dado cadastrado, nada é afirmado (antes havia um texto genérico de "benefício demonstrado em ECRs")
 }
 
 export function getPerfilIdeal(medId: string): string[] {

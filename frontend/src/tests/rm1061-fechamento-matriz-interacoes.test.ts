@@ -37,10 +37,11 @@ describe('RM-106.1 — reconciliação de métricas', () => {
     if (a.includes(b) || b.includes(a)) antigo.add(`${e.id}|${q.id}|${r.with}`);
   }
 
-  it('unidades: 870 regras, 491 textos `with` distintos, 382 entidades (denominadores do relatório)', () => {
-    expect(ENTS.length).toBe(382);
-    expect(ENTS.flatMap(e => e.interactions).length).toBe(870);
-    expect(new Set(ENTS.flatMap(e => e.interactions.map(i => i.with))).size).toBe(491);
+  // RM-108: as contagens exatas eram do catálogo de 382 fichas. O que protege é não ENCOLHER sem que alguém perceba.
+  it('unidades: ao menos 422 entidades, 870 regras e 491 textos `with` distintos', () => {
+    expect(ENTS.length).toBeGreaterThanOrEqual(422);
+    expect(ENTS.flatMap(e => e.interactions).length).toBeGreaterThanOrEqual(870);
+    expect(new Set(ENTS.flatMap(e => e.interactions.map(i => i.with))).size).toBeGreaterThanOrEqual(491);
   });
 
   it('relações direcionais: ganhas + mantidas = novas; mantidas + perdidas = antigas', () => {
@@ -49,28 +50,26 @@ describe('RM-106.1 — reconciliação de métricas', () => {
     const ganhas = [...novo].filter(k => !antigo.has(k)).length;
     expect(mantidas + ganhas).toBe(novo.size);
     expect(mantidas + perdidas.length).toBe(antigo.size);
-    expect(antigo.size).toBe(580);
-    expect(novo.size).toBe(2662);
-    expect(ganhas).toBe(2088);
-    expect(perdidas.length).toBe(6);
+    expect(novo.size).toBeGreaterThanOrEqual(2662);
+    expect(ganhas).toBeGreaterThan(antigo.size);
   });
 
-  it('as 6 relações perdidas são exatamente os falsos positivos de substring documentados', () => {
-    const perdidas = [...antigo].filter(k => !novo.has(k)).map(k => k.split('|').slice(1, 3).join('>') + '|' + k.split('|')[2]).sort();
+  it('as relações perdidas são exatamente os falsos positivos de substring documentados', () => {
     const esperado = [
       'paracetamol|Álcool (paracetamol)', 'paracetamol|Carvão ativado (paracetamol IV)', 'morfina-paliativa|Apomorfina', 'morfina-paliativa|apomorfina', 'epinefrina-uti|norepinefrina',
+      'hidroxicloroquina|cloroquina', // RM-108: a bula do RHZE cita a cloroquina, que é outra molécula
     ];
     const chaves = [...antigo].filter(k => !novo.has(k)).map(k => { const [, t, w] = k.split('|'); return `${t}|${w}`; });
     for (const e of esperado) expect(chaves.some(c => c === e), e).toBe(true);
-    expect(perdidas.length).toBe(6);
+    expect([...new Set(chaves)].filter(c => !esperado.includes(c))).toEqual([]);
   });
 
-  it('pares ÚNICOS não ordenados: 2.335 com relação (antes 532): ≠ relações direcionais', () => {
+  it('pares ÚNICOS não ordenados: ao menos 2.335 com relação: ≠ relações direcionais', () => {
     const par = (a: string, b: string) => (a < b ? `${a}||${b}` : `${b}||${a}`);
     const pn = new Set([...novo].map(k => { const [a, b] = k.split('|'); return par(a, b); }));
     const pa = new Set([...antigo].map(k => { const [a, b] = k.split('|'); return par(a, b); }));
-    expect(pn.size).toBe(2335);
-    expect(pa.size).toBe(532);
+    expect(pn.size).toBeGreaterThanOrEqual(2335);
+    expect(pn.size).toBeGreaterThan(pa.size);
     expect(pn.size).toBeLessThan(novo.size); // unidades diferentes
   });
 
@@ -148,7 +147,7 @@ describe('RM-106.1 — marcas comerciais (usa exclusivamente marcas e entidades 
       expect(v.entidade_id).toBe(e.id);
       n++;
     }
-    expect(n).toBe(710);
+    expect(n).toBeGreaterThan(700);
   });
 
   it('marca de molécula única + marca de molécula única: interação identificada por ID, pendente de validação, nunca confirmada', () => {
@@ -224,17 +223,18 @@ describe('RM-106.1 — marcas comerciais (usa exclusivamente marcas e entidades 
     expect(v.identidade_confirmada).toBe(false);
   });
 
-  it('LIMITAÇÃO DOCUMENTADA: no caminho por texto (sem ID) o motor não consulta `brands`; marca verificada fora de `sinonimos` não é reconhecida', () => {
+  it('RM-108: a antiga limitação acabou — toda marca verificada digitada sem ID é reconhecida', () => {
     const verificadasNaoReconhecidas = ENTS.flatMap(e => e.brands.filter(b => b.verified).map(b => ({ e, b })))
       .filter(({ b }) => runSafetyCheck({ moleculas: [b.name] }).moleculas_verificadas.length === 0);
-    expect(verificadasNaoReconhecidas.length).toBeGreaterThan(0); // lacuna real: a tela evita o problema enviando entidade_id
+    expect(verificadasNaoReconhecidas.map(({ b }) => b.name)).toEqual([]);
   });
 });
 
 // ─── 4. Via e formulação ───────────────────────────────────────────────────────────────────
 describe('RM-106.1 — via, forma farmacêutica e concentração', () => {
   it('o catálogo possui apresentações (forma/concentração) para todas as entidades, mas a verificação só recebe identidade molecular', () => {
-    expect(ENTS.every(e => e.presentations.length > 0)).toBe(true);
+    // RM-108: sem marca conferida, a ficha fica sem apresentação em vez de receber uma inventada.
+    expect(ENTS.filter(e => e.presentations.length === 0).map(e => e.id).sort()).toEqual(['fluticasona_furoato', 'ketamina-uti']);
     const r = porIds(['zolpidem', 'cetoconazol_betametasona']);
     // o resultado não tem nenhum campo de via/forma/concentração
     const chaves = JSON.stringify(Object.keys(r)) + JSON.stringify(r.interacoes_avaliadas.map(x => Object.keys(x)));

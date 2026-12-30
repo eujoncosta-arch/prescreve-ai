@@ -200,7 +200,7 @@ function RadarSVG({ scores, nomeA, nomeB }: { scores: ComparativoScore[]; nomeA:
         const vb = scores.filter(s => s.vantagem === 'B').length;
         const eq = scores.filter(s => s.vantagem === 'igual').length;
         return (
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10">
             <div className="text-center bg-blue-600/20 rounded-xl p-2">
               <p className="text-2xl font-black text-blue-300">{va}</p>
               <p className="text-[9px] text-blue-200 truncate">{nomeA}</p>
@@ -297,7 +297,7 @@ function MolCard({
           </div>
 
           {/* Safety scores */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {Object.values(scoreMap).map(s => {
               const score = s[scoreKey];
               const winning = s.vantagem === side;
@@ -951,11 +951,10 @@ export default function ComparadorPage() {
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <div className="flex items-center gap-2">
-              <Scale className="w-5 h-5 text-blue-600" />
-              <h1 className="text-xl font-black text-slate-900 dark:text-white">Therapeutic Comparison Engine</h1>
+              <h1 className="text-2xl font-semibold text-foreground">Comparar medicamentos</h1>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Comparação baseada em evidências · Molécula · Marca · Classe terapêutica
+              Duas moléculas ou classes lado a lado.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -963,7 +962,7 @@ export default function ComparadorPage() {
               <>
                 {/* View mode */}
                 <div className="flex gap-1 p-1 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                  {([['cards', LayoutGrid, 'Cards'], ['tabela', Table2, 'Tabela'], ['radar', BarChart3, 'Radar']] as [ViewMode, React.ElementType, string][]).map(([mode, Icon, label]) => (
+                  {([['cards', LayoutGrid, 'Cartões'], ['tabela', Table2, 'Tabela'], ['radar', BarChart3, 'Radar']] as [ViewMode, React.ElementType, string][]).map(([mode, Icon, label]) => (
                     <button key={mode} onClick={() => setViewMode(mode)}
                       className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all',
                         viewMode === mode ? 'bg-blue-600 text-white shadow' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -1002,7 +1001,7 @@ export default function ComparadorPage() {
           <p className="text-xs text-blue-800 dark:text-blue-300">
             <strong>Suporte à decisão clínica.</strong> Dados baseados em diretrizes SBC, ADA, ESC, KDIGO, GINA (2023–2025).
             Scores são estimativas comparativas — a decisão terapêutica final é sempre do médico.
-            A hierarquia clínica obrigatória: <strong>Diretriz → Classe → Molécula → Marca</strong>.
+            Escolha primeiro a classe e a molécula; a marca vem por último.
           </p>
         </div>
 

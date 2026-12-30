@@ -68,9 +68,13 @@ describe('RM-103 — adultos: dose por tomada = o valor da posologia, total = to
     expect(calc('salbutamol', 'salb-susp-neb', 70, ADULTO_DIAS).dose_por_dose_mg).not.toBeCloseTo(0.6, 1);
   });
 
-  it('formas farmacêuticas: 750 mg em comprimido de 750 = 1 comprimido; ibuprofeno 400 mg em comprimido de 300 = 1,33; salbutamol 2,5 mg a 5 mg/mL = 0,5 mL', () => {
+  it('formas farmacêuticas: 750 mg em comprimido de 750 = 1 comprimido; ibuprofeno 400 mg em comprimido de 300 não tem quantidade; salbutamol 2,5 mg a 5 mg/mL = 0,5 mL', () => {
     expect(calc('paracetamol', 'parac-comp-750', 70, ADULTO_DIAS).comprimidos_por_dose).toBeCloseTo(1, 6);
-    expect(calc('ibuprofeno', 'ibu-comp-300', 70, ADULTO_DIAS).comprimidos_por_dose).toBeCloseTo(400 / 300, 6);
+    // RM-108: fixava "1,33 comprimido", quantidade que não se administra. A dose em mg continua, a quantidade não.
+    const ibu = calc('ibuprofeno', 'ibu-comp-300', 70, ADULTO_DIAS);
+    expect(ibu.dose_por_dose_mg).toBeCloseTo(400, 6);
+    expect(ibu.comprimidos_por_dose).toBeUndefined();
+    expect(ibu.apresentacao_incompativel).toBeTruthy();
     expect(calc('salbutamol', 'salb-susp-neb', 70, ADULTO_DIAS).volume_por_dose_mL).toBeCloseTo(0.5, 6);
   });
 

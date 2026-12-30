@@ -175,7 +175,7 @@ export interface PhysicianProfile {
 function defaultProfile(): PhysicianProfile {
   const now = new Date().toISOString();
   return {
-    nome: 'Dr. João Silva',
+    nome: '',
     crm: '123456',
     uf_crm: 'SP',
     titulo_academico: undefined,

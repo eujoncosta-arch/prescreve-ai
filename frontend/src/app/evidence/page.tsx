@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import {
@@ -100,11 +101,11 @@ function EstudoPanel({ estudo, onClose }: { estudo: Estudo; onClose: () => void 
             <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{estudo.populacao}</p>
             {estudo.populacao_excluida && estudo.populacao_excluida.length > 0 && (
               <div className="mt-2">
-                <p className="text-[10px] font-semibold text-red-600 dark:text-red-400 mb-1">Populações excluídas:</p>
+                <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 mb-1">Populações excluídas:</p>
                 <ul className="space-y-0.5">
                   {estudo.populacao_excluida.map((p, i) => (
                     <li key={i} className="text-[11px] text-slate-600 dark:text-slate-400 flex items-start gap-1">
-                      <span className="text-red-400 flex-shrink-0">✕</span> {p}
+                      <span className="text-amber-700 flex-shrink-0">✕</span> {p}
                     </li>
                   ))}
                 </ul>
@@ -144,8 +145,8 @@ function EstudoPanel({ estudo, onClose }: { estudo: Estudo; onClose: () => void 
                 )}
                 {estudo.nnh && (
                   <div>
-                    <p className="text-[9px] text-red-500 font-semibold uppercase">NNH</p>
-                    <p className="text-sm font-black text-red-600 dark:text-red-400">{estudo.nnh}</p>
+                    <p className="text-[9px] text-amber-700 font-semibold uppercase">NNH</p>
+                    <p className="text-sm font-black text-amber-700 dark:text-amber-300">{estudo.nnh}</p>
                   </div>
                 )}
               </div>
@@ -169,7 +170,7 @@ function EstudoPanel({ estudo, onClose }: { estudo: Estudo; onClose: () => void 
             <ul className="space-y-1.5">
               {estudo.riscos.map((r, i) => (
                 <li key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <AlertTriangle className="w-3.5 h-3.5 text-red-500 flex-shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700 flex-shrink-0 mt-0.5" />
                   {r}
                 </li>
               ))}
@@ -181,7 +182,7 @@ function EstudoPanel({ estudo, onClose }: { estudo: Estudo; onClose: () => void 
             <ul className="space-y-1.5">
               {estudo.limitacoes.map((l, i) => (
                 <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
-                  <span className="text-amber-500 font-bold flex-shrink-0">!</span>
+                  <span className="text-amber-700 font-bold flex-shrink-0">!</span>
                   {l}
                 </li>
               ))}
@@ -294,18 +295,18 @@ function TerapiaCard({ terapia, onVerEstudo }: {
                 </p>
                 <p className="text-[11px] text-green-800 dark:text-green-200 leading-relaxed">{terapia.beneficio_resumo}</p>
               </div>
-              <div className="rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3">
-                <p className="text-[9px] font-black text-red-600 dark:text-red-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3">
+                <p className="text-[9px] font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider mb-1 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" /> Riscos
                 </p>
-                <p className="text-[11px] text-red-800 dark:text-red-200 leading-relaxed">{terapia.risco_resumo}</p>
+                <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">{terapia.risco_resumo}</p>
               </div>
             </div>
 
             {/* Contraindicações */}
             {terapia.contraindicacoes.length > 0 && (
               <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3">
-                <p className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">Contraindicações</p>
+                <p className="text-[9px] font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider mb-1.5">Contraindicações</p>
                 <div className="flex flex-wrap gap-1">
                   {terapia.contraindicacoes.map((c, i) => (
                     <span key={i} className="text-[10px] bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
@@ -395,7 +396,7 @@ function DiagnosticoSection({ diag, onVerEstudo }: {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', am.cls)}>{am.label}</span>
+            <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', 'bg-muted text-muted-foreground')}>{am.label}</span>
             {diag.prevalencia_br && (
               <span className="text-[10px] text-slate-400 dark:text-slate-500">{diag.prevalencia_br}</span>
             )}
@@ -421,9 +422,9 @@ function DiagnosticoSection({ diag, onVerEstudo }: {
         <div className="border-t border-slate-100 dark:border-slate-800">
           {/* Mortalidade */}
           {diag.mortalidade && (
-            <div className="mx-4 mt-4 flex items-start gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl">
-              <AlertTriangle className="w-3.5 h-3.5 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-red-700 dark:text-red-300">{diag.mortalidade}</p>
+            <div className="mx-4 mt-4 flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-700 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-700 dark:text-amber-300">{diag.mortalidade}</p>
             </div>
           )}
 
@@ -470,14 +471,14 @@ function Block({ title, icon: Icon, color, children }: {
   const colors: Record<string, string> = {
     blue:   'bg-blue-50   dark:bg-blue-900/20   border-blue-200   dark:border-blue-800',
     green:  'bg-green-50  dark:bg-green-900/20  border-green-200  dark:border-green-800',
-    red:    'bg-red-50    dark:bg-red-900/20    border-red-200    dark:border-red-800',
+    red:    'bg-amber-50    dark:bg-amber-900/20    border-amber-200    dark:border-amber-800',
     amber:  'bg-amber-50  dark:bg-amber-900/20  border-amber-200  dark:border-amber-800',
     indigo: 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800',
     purple: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800',
   };
   const iconColors: Record<string, string> = {
-    blue: 'text-blue-500', green: 'text-green-500', red: 'text-red-500',
-    amber: 'text-amber-500', indigo: 'text-indigo-500', purple: 'text-purple-500',
+    blue: 'text-blue-500', green: 'text-green-500', red: 'text-amber-700 dark:text-amber-300',
+    amber: 'text-amber-700 dark:text-amber-300', indigo: 'text-indigo-500', purple: 'text-purple-500',
   };
   return (
     <div className={cn('rounded-xl border p-3', colors[color] ?? '')}>
@@ -546,7 +547,6 @@ export default function EvidencePage() {
 
   // Estatísticas globais
   const totalEstudos   = EVIDENCE_DB.flatMap(d => d.diretrizes.flatMap(dir => dir.terapias.flatMap(t => t.estudos))).length;
-  const totalPacientes = EVIDENCE_DB.flatMap(d => d.diretrizes.flatMap(dir => dir.terapias.flatMap(t => t.estudos))).reduce((s, e) => s + e.n_pacientes, 0);
   const totalRCT       = EVIDENCE_DB.flatMap(d => d.diretrizes.flatMap(dir => dir.terapias.flatMap(t => t.estudos))).filter(e => e.tipo === 'rct').length;
   const totalMeta      = EVIDENCE_DB.flatMap(d => d.diretrizes.flatMap(dir => dir.terapias.flatMap(t => t.estudos))).filter(e => e.tipo === 'meta_analise').length;
 
@@ -578,32 +578,29 @@ export default function EvidencePage() {
 
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Microscope className="w-6 h-6 text-blue-600" />
-            Evidence Engine
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+            Evidências
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Diagnóstico → Diretriz → Terapia → Estudos · Análise em profundidade das 12 condições mais
-            prevalentes, incluindo conflitos entre diretrizes. Para outras condições, veja{' '}
-            <strong>Repositório</strong>.
+            Do diagnóstico à diretriz e aos estudos, em {EVIDENCE_DB.length} condições. Para outras, veja{' '}
+            <Link href="/repositorio" className="text-brand underline underline-offset-2">Diretrizes por condição</Link>.
           </p>
         </div>
 
         {/* KPIs globais */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {[
             { label: 'Estudos',      value: totalEstudos,                              icon: Microscope,  color: 'blue'   },
-            { label: 'ECR',          value: totalRCT,                                   icon: FlaskConical,color: 'indigo' },
+            { label: 'Ensaios',        value: totalRCT,                                   icon: FlaskConical,color: 'indigo' },
             { label: 'Meta-análises',value: totalMeta,                                  icon: Layers,      color: 'purple' },
-            { label: 'Pacientes',    value: `${(totalPacientes / 1000).toFixed(0)}k`,  icon: Users,       color: 'green'  },
           ].map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center gap-3 shadow-sm">
-              <div className={`w-10 h-10 rounded-xl bg-${color}-100 dark:bg-${color}-900/30 flex items-center justify-center flex-shrink-0`}>
+            <div key={label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 flex items-center gap-3 shadow-sm">
+              <div className={`w-10 h-10 rounded-xl bg-${color}-100 dark:bg-${color}-900/30 hidden sm:flex items-center justify-center flex-shrink-0`}>
                 <Icon className={`w-5 h-5 text-${color}-600 dark:text-${color}-400`} />
               </div>
               <div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white">{value}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{label}</p>
+                <p className="text-2xl font-semibold text-slate-900 dark:text-white">{value}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
               </div>
             </div>
           ))}
@@ -640,7 +637,7 @@ export default function EvidencePage() {
               return (
                 <button key={n} onClick={() => setNivelFil(n)}
                   className={cn('text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all',
-                    active && cl ? cl.cls : active ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 border-transparent' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-blue-300'
+                    active && cl ? 'bg-brand text-brand-foreground border-transparent' : active ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 border-transparent' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-blue-300'
                   )}>
                   {n === 'todos' ? 'Todos' : `Nível ${n}`}
                 </button>
@@ -651,7 +648,7 @@ export default function EvidencePage() {
 
         {/* Disclaimer */}
         <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" />
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-700 mt-0.5 flex-shrink-0" />
           <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
             <span className="font-bold">Apoio à decisão clínica.</span> Evidências apresentadas para informar o raciocínio clínico. Diagnóstico e conduta são responsabilidade exclusiva do médico.
           </p>

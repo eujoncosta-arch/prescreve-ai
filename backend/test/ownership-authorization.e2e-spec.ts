@@ -10,6 +10,7 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { CacheModule } from '../src/modules/cache/cache.module';
 import { CacheService } from '../src/modules/cache/cache.service';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // Auditoria de ownership por recurso clínico (e2e)
@@ -126,7 +127,7 @@ describe('Ownership de recursos clínicos (e2e)', () => {
       ],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .overrideProvider(CacheService)
       .useValue({ key: jest.fn(), getOrSet: jest.fn() })
       .compile();

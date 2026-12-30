@@ -193,6 +193,10 @@ export const SOFA_TABLE: SofaOrgan[] = [
 ];
 
 export function calcSofa(scores: number[]): { total: number; mortalidade: string; interpretacao: string } {
+  // RM-108: SOFA exige os 6 órgãos pontuados de 0 a 4. Lista vazia saía como "Disfunção mínima" e NaN como "> 80%".
+  if (scores.length !== 6 || scores.some(s => !Number.isInteger(s) || s < 0 || s > 4)) {
+    return { total: NaN, mortalidade: 'Não calculada', interpretacao: 'BLOQUEADO: informe os 6 componentes, cada um de 0 a 4' };
+  }
   const total = scores.reduce((a, b) => a + b, 0);
   let mortalidade: string;
   let interpretacao: string;
@@ -409,16 +413,36 @@ export const VASOPRESSOR_TABLE: VasopressorDose[] = [
   },
 ];
 
-// Calculadora de infusão de vasoativos
+const SINONIMO_VASOATIVO: Record<string, string> = { noradrenalina: 'norepinefrina', adrenalina: 'epinefrina' };
+
+/**
+ * Calculadora de infusão de vasoativos.
+ * RM-108: a dose é lida na UNIDADE da tabela do fármaco. Vasopressina (UI/min) era multiplicada
+ * pelo peso (630 mL/h em vez de 9). A concentração usa a mesma massa (mcg/mL ou UI/mL).
+ */
 export function calcVasopressorInfusion(
   farmaco: string,
-  dose_mcg_kg_min: number,
+  dose: number,
   peso_kg: number,
-  concentracao_mcg_mL: number,
-): { ml_h: number; ml_min: number } {
-  const mcg_h = dose_mcg_kg_min * peso_kg * 60;
-  const ml_h = mcg_h / concentracao_mcg_mL;
-  return { ml_h: Math.round(ml_h * 10) / 10, ml_min: Math.round((ml_h / 60) * 100) / 100 };
+  concentracao_por_mL: number,
+): { ml_h: number; ml_min: number; unidade_dose?: string; bloqueado: boolean; motivo?: string; aviso?: string } {
+  const bloquear = (motivo: string) => ({ ml_h: NaN, ml_min: NaN, bloqueado: true, motivo });
+  const nome = farmaco.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const linha = VASOPRESSOR_TABLE.find(v => v.farmaco.toLowerCase() === (SINONIMO_VASOATIVO[nome] ?? nome));
+  if (!linha) return bloquear(`"${farmaco}" sem unidade de dose cadastrada`);
+  if (!Number.isFinite(dose) || dose < 0) return bloquear('Dose inválida');
+  if (!Number.isFinite(concentracao_por_mL) || concentracao_por_mL <= 0) return bloquear('Concentração inválida: deve ser maior que zero');
+  const porKg = linha.unidade.includes('/kg');
+  if (porKg && (!Number.isFinite(peso_kg) || peso_kg <= 0)) return bloquear('Peso inválido: deve ser maior que zero');
+  const porHora = dose * (porKg ? peso_kg : 1) * (linha.unidade.endsWith('/min') ? 60 : 1);
+  const ml_h = porHora / concentracao_por_mL;
+  return {
+    ml_h: Math.round(ml_h * 10) / 10,
+    ml_min: Math.round((ml_h / 60) * 100) / 100,
+    unidade_dose: linha.unidade,
+    bloqueado: false,
+    aviso: dose > linha.dose_maxima ? `Dose ${dose} ${linha.unidade} acima do máximo cadastrado (${linha.dose_maxima} ${linha.unidade}): conferir unidade e valor` : undefined,
+  };
 }
 
 // ────────────────────────────────────────────────────────────
@@ -681,8 +705,11 @@ export const ACLS_PROTOCOLS: AclsProtocol[] = [
 // Cálculo de dose de epinefrina em PCR
 export function calcEpinephrinePCR(pesoKg: number, tipo: 'bolus' | 'infusao' = 'bolus'): string {
   if (tipo === 'bolus') return `Epinefrina 1 mg IV (dose fixa em adultos)`;
-  const dose = 0.01 * pesoKg;
-  return `Epinefrina ${dose.toFixed(2)} mg IV (${(dose * 1000).toFixed(0)} mcg) — 0,01 mg/kg`;
+  // RM-108: "infusão" devolvia um BOLUS de 0,01 mg/kg. Faixa de infusão da VASOPRESSOR_TABLE.
+  if (!Number.isFinite(pesoKg) || pesoKg <= 0) return 'BLOQUEADO: peso inválido — infusão não calculada';
+  const { dose_minima: min, dose_maxima: max } = VASOPRESSOR_TABLE.find(v => v.farmaco === 'Epinefrina')!;
+  const pt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+  return `Epinefrina em infusão contínua: ${pt(min)}–${pt(max)} mcg/kg/min (${pt(min * pesoKg)}–${pt(max * pesoKg)} mcg/min para ${pt(pesoKg)} kg), titular pela PAM`;
 }
 
 // ────────────────────────────────────────────────────────────
@@ -696,19 +723,19 @@ export const ARDS_BERLIN: Record<ArdsBerlin, {
   estrategia: string[];
 }> = {
   leve: {
-    pao2_fio2: '200–300 mmHg com PEEP/CPAP ≥ 5 cmH₂O',
+    pao2_fio2: '> 200 e ≤ 300 mmHg com PEEP/CPAP ≥ 5 cmH₂O',
     peep_minimo: '5 cmH₂O',
     mortalidade: '~27%',
     estrategia: ['VC 6 mL/kg PPI', 'Platô ≤ 30 cmH₂O', 'PEEP pela tabela ARDSNet baixa', 'SPO₂ 88–95%'],
   },
   moderada: {
-    pao2_fio2: '100–199 mmHg com PEEP ≥ 5 cmH₂O',
+    pao2_fio2: '> 100 e ≤ 200 mmHg com PEEP ≥ 5 cmH₂O',
     peep_minimo: '5 cmH₂O',
     mortalidade: '~32%',
     estrategia: ['VC 4–6 mL/kg PPI', 'Platô ≤ 30 cmH₂O', 'PEEP alta + driving pressure < 15', 'Prona se PaO₂/FiO₂ < 150 e FiO₂ > 0,6', 'BNM × 48h (cisatracúrio) se refratário'],
   },
   grave: {
-    pao2_fio2: '< 100 mmHg com PEEP ≥ 5 cmH₂O',
+    pao2_fio2: '≤ 100 mmHg com PEEP ≥ 5 cmH₂O',
     peep_minimo: '5 cmH₂O',
     mortalidade: '~45%',
     estrategia: ['VC 4 mL/kg PPI (até 6 mL/kg)', 'Platô ≤ 30 cmH₂O', 'Driving pressure alvo < 13–15 cmH₂O', 'PEEP alta (PEEP/FiO₂ tabela ARDSNet alta)', 'Prona 16h/dia (PROSEVA)', 'BNM precoce × 48h', 'ECMO-V veno-venosa se refratário (centro especializado)'],
@@ -803,6 +830,8 @@ export const VENTILATION_STRATEGIES: VentilationStrategy[] = [
 
 // Calculadora de PPI (Peso Predito Ideal) para ventilação
 export function calcPPI(alturaCm: number, sexo: 'M' | 'F'): number {
+  // RM-108: a fórmula parte de 60 polegadas (152,4 cm); abaixo disso gerava peso subestimado e até negativo.
+  if (!Number.isFinite(alturaCm) || alturaCm < 152 || alturaCm > 250) return NaN;
   const alturaInches = alturaCm / 2.54;
   if (sexo === 'M') return Math.round((50 + 2.3 * (alturaInches - 60)) * 10) / 10;
   return Math.round((45.5 + 2.3 * (alturaInches - 60)) * 10) / 10;
@@ -814,6 +843,7 @@ export function calcVCAlvo(alturaCm: number, sexo: 'M' | 'F', ml_kg: number = 6)
   intervalo: string;
 } {
   const ppi = calcPPI(alturaCm, sexo);
+  if (Number.isNaN(ppi)) return { ppi, vc_ml: NaN, intervalo: 'BLOQUEADO: peso predito não definido para altura < 152 cm ou inválida — individualizar' };
   return {
     ppi,
     vc_ml: Math.round(ppi * ml_kg),
@@ -1072,15 +1102,18 @@ export function assessICUPatient(patient: ICUPatient): {
     : undefined;
 
   if (pao2fio2 !== undefined) {
-    if (pao2fio2 < 100) alertas.push(`🚨 PaO₂/FiO₂ ${pao2fio2} — ARDS grave: protocolo ventilação protetora + prona`);
-    else if (pao2fio2 < 200) alertas.push(`⚠ PaO₂/FiO₂ ${pao2fio2} — ARDS moderado: ventilação protetora + PEEP alta`);
-    else if (pao2fio2 < 300) alertas.push(`PaO₂/FiO₂ ${pao2fio2} — ARDS leve`);
+    if (pao2fio2 <= 100) alertas.push(`🚨 PaO₂/FiO₂ ${pao2fio2} — ARDS grave: protocolo ventilação protetora + prona`);
+    else if (pao2fio2 <= 200) alertas.push(`⚠ PaO₂/FiO₂ ${pao2fio2} — ARDS moderado: ventilação protetora + PEEP alta`);
+    else if (pao2fio2 <= 300) alertas.push(`PaO₂/FiO₂ ${pao2fio2} — ARDS leve`);
   }
+
+  const vcAlvo = calcVCAlvo(patient.alturaCm, patient.sexo, 6);
+  if (Number.isNaN(vcAlvo.ppi)) alertas.push(`⚠ Volume corrente: ${vcAlvo.intervalo}`);
 
   return {
     qsofaAssessment,
     pao2fio2,
-    vcAlvo: calcVCAlvo(patient.alturaCm, patient.sexo, 6),
+    vcAlvo,
     alertas,
     dadosAusentes,
     dadosInvalidos,

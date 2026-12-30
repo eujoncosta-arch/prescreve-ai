@@ -5,15 +5,16 @@ import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/lib/store';
 import { LABORATORIOS } from '@/lib/utils';
 import {
-  searchDrugs, getBrandsForLab, getPreferredBrandForPatient, getPreferredConcentration,
+  searchDrugs, getBrandsForLab, getPreferredBrandForPatient, getPreferredConcentration, formaParaConcentracao, getAllDrugs,
   GESTANTE_LABELS,
-  type QuickDrug, type QuickBrand,
+  type QuickDrug, type QuickBrand, type EsquemaPosologico,
 } from '@/lib/pharma-database';
 import {
-  calcCrCl, calcBSA, calcIMC, calcWeightDose, convertDose,
+  calcCrCl, calcBSA, calcIMC, convertDose, mapFrequenciaParaContrato, mapUnidadeParaContrato,
   getAdjustmentForCrCl, checkBeersCriteria,
   type CrClResult, type FullDoseResult,
 } from '@/lib/dose-calculator';
+import { interpretarDoseAdulto } from '@/lib/dose-adulto';
 import { DoseCalcCard } from '@/components/modules/DoseCalcCard';
 import { runSafetyCheck, SEVERITY_CONFIG, type QuickSafetyAlert, type SafetyCheckResult } from '@/lib/safety-rules';
 import { coberturaIncompleta, rotuloAlertaNaoConfirmado, descreverClassificacaoAlerta } from '@/lib/safety-coverage';
@@ -22,7 +23,12 @@ import { AlergiasNotice } from '@/components/modules/AlergiasNotice';
 import { normalizarIdade, formatarIdade, type UnidadeIdade } from '@/lib/age-contract';
 import { dadosClinicosPreenchidos } from '@/lib/patient-session';
 import { type PosologiaRegistrada, type OrigemDetalhe } from '@/lib/dose-contract';
-import { registroDeResultadoMotorC, registroDeInclusaoComDosePreenchida, registroDeInclusaoComFonteDaDose, registrarEdicaoPosologica, semRegistroParaPersistir } from '@/lib/prescricao-proveniencia';
+import { registroDeResultadoMotorC, registroDeInclusaoComDosePreenchida, registroDeInclusaoComFonteDaDose, registrarEdicaoPosologica, semRegistroParaPersistir, prepararItemParaStore } from '@/lib/prescricao-proveniencia';
+import { calcularQuantidade, classificarItem, doseEstruturadaDoTexto, tipoLegado, validarReceita } from '@/lib/receita';
+import { REGRAS_TIPO, TIPOS_CONFIRMAVEIS, type TipoReceita } from '@/lib/receita-controle';
+import { especialidadesComMedicamentos, filtrarPorEspecialidade, type EspecialidadeCFM } from '@/lib/especialidades';
+import { newIdempotencyKey } from '@/lib/sync-engine';
+import type { AlertaJustificado, Prescription, PrescriptionItem } from '@/lib/types';
 import { ROTULO_CAMPO } from '@/lib/safety-context';
 import { PrescriptionPrintPreview } from '@/components/modules/PrescriptionPrintPreview';
 import type { StatusAlergiasInformado, TipoAlergia, GravidadeAlergia, AlergiasInput } from '@/lib/safety-allergy';
@@ -58,6 +64,8 @@ interface PatientInfo {
   child_pugh: '' | 'A' | 'B' | 'C';
   diagnostico: string;
   observacoes: string;
+  cpf: string;
+  endereco: string;
   /** RM-105.2: tri-state — '' = NÃO informado (nunca interpretado como "não"). */
   gestante: '' | 'sim' | 'nao';
   lactante: '' | 'sim' | 'nao';
@@ -112,7 +120,9 @@ interface RxItem {
   duracao: string;
   instrucoes: string;
   uso_continuo: boolean;
-  tipo_receita: 'simples' | 'especial_branca' | 'especial_azul';
+  /** Vazia até haver conta exata ou até o médico digitar. Ausente em protocolos antigos. */
+  quantidade?: string;
+  tipo_receita_confirmado?: TipoReceita;
   produto_id?: string;
   bula_profissional?: string;
   bula_paciente?: string;
@@ -133,37 +143,59 @@ interface FavoriteProtocol {
 
 const BLANK_PATIENT: PatientInfo = {
   nome: '', idade: '', idade_unidade: '', sexo: '', peso: '', altura: '',
-  creatinina: '', child_pugh: '', diagnostico: '', observacoes: '',
+  creatinina: '', child_pugh: '', diagnostico: '', observacoes: '', cpf: '', endereco: '',
   gestante: '', lactante: '', alergias_status: 'nao_informado', alergias: [],
 };
 
 const BLANK_ITEM: Omit<RxItem, 'id'> = {
   molecula: '', nome_comercial: '', laboratorio: '', concentracao: '',
   forma_farmaceutica: '', dose: '', via: 'VO', frequencia: '1x/dia',
-  duracao: '30 dias', instrucoes: '', uso_continuo: false,
-  tipo_receita: 'simples',
+  duracao: '', instrucoes: '', uso_continuo: false, quantidade: '',
 };
 
-// Extrai só a porção numérica/fração inicial de uma concentração (ex.:
-// "40/12,5 mg" → "40/12,5"; "40 mg" → "40"; "2 mg/mL" → "2"), descartando
-// a unidade — usado para sincronizar o campo Dose com a concentração
-// selecionada quando o valor de dose exibido ainda é o "auto" (número puro
-// que reflete a concentração), nunca sobrescrevendo uma dose editada
-// manualmente pelo médico.
-function stripUnit(s: string): string {
-  const m = s.match(/^[\d.,/]+/);
-  return m ? m[0].trim() : s;
+const quantidadeExata = (i: RxItem) => calcularQuantidade({ dose: i.dose, concentracao: i.concentracao, forma: i.forma_farmaceutica, frequencia: i.frequencia, duracao: i.duracao }) ?? '';
+
+/** Refaz a quantidade só quando ela está vazia ou era a calculada; a digitada pelo médico fica. */
+function comQuantidade(antes: RxItem, depois: RxItem): RxItem {
+  const q = antes.quantidade ?? '';
+  if ((depois.quantidade ?? '') !== q || (q !== '' && q !== quantidadeExata(antes))) return depois;
+  return { ...depois, quantidade: quantidadeExata(depois) };
 }
 
-const FREQUENCIAS = ['1x/dia', '2x/dia (12/12h)', '3x/dia (8/8h)', '4x/dia (6/6h)', 'A cada 8h', 'A cada 12h', 'Dose única', 'Se necessário', 'À noite', 'Pela manhã', 'Com as refeições'];
+/**
+ * Item no formato da consulta. A dose estruturada sai do texto atual, e só quando ele é inequívoco;
+ * sem ela, a prescrição fica no dispositivo e o servidor não recebe dose adivinhada.
+ */
+function itemParaConsulta(i: RxItem): PrescriptionItem {
+  const dose = doseEstruturadaDoTexto(i.dose, i.frequencia, i.via, { unidade: mapUnidadeParaContrato, frequencia: mapFrequenciaParaContrato }) ?? undefined;
+  const registro = i.posologia_registrada && { ...i.posologia_registrada, dose: dose ?? null, dose_divergente: undefined };
+  const temMarca = i.nome_comercial.trim() !== '' && i.nome_comercial.trim().toLowerCase() !== i.molecula.trim().toLowerCase();
+  return prepararItemParaStore({
+    id: i.id, medicamento: i.molecula, concentracao: i.concentracao, forma_farmaceutica: i.forma_farmaceutica, quantidade: i.quantidade ?? '',
+    posologia: `${i.dose}, ${i.frequencia}`, via: i.via, duracao: i.duracao || 'Uso contínuo', uso_continuo: i.uso_continuo,
+    ...(temMarca ? { marca: i.nome_comercial, laboratorio: i.laboratorio } : {}),
+    ...(i.instrucoes ? { instrucoes_especiais: i.instrucoes } : {}),
+    ...(i.tipo_receita_confirmado ? { tipo_receita_confirmado: i.tipo_receita_confirmado } : {}),
+    dose_estruturada: dose, posologia_registrada: registro,
+  }) as PrescriptionItem;
+}
+
+const TODOS_MEDICAMENTOS = getAllDrugs();
+const ESPECIALIDADES_NAV = especialidadesComMedicamentos(TODOS_MEDICAMENTOS.map(d => d.id));
+
+const FREQUENCIAS = ['1x/semana', '1x/mês', '1x/dia', '2x/dia (12/12h)', '3x/dia (8/8h)', '4x/dia (6/6h)', 'A cada 8h', 'A cada 12h', 'Dose única', 'Se necessário', 'À noite', 'Pela manhã', 'Com as refeições'];
 const DURACOES = ['3 dias', '5 dias', '7 dias', '10 dias', '14 dias', '30 dias', '60 dias', '90 dias', 'Uso contínuo', 'Até retorno'];
 const VIAS = ['VO', 'Sublingual', 'Inalatório', 'Tópico', 'IV', 'IM', 'SC', 'Retal', 'Ocular'];
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────
 
 export default function PrescricaoRapida() {
-  const { state } = useApp();
+  const { state, dispatch, auth } = useApp();
   const labPref = state.settings.preferencia_laboratorio;
+  const medico = state.settings.medico;
+  /** Última receita emitida nesta tela: reabrir sem mudar nada reimprime, não emite de novo. */
+  const [emissao, setEmissao] = useState<{ assinatura: string; em: string; justificativas: AlertaJustificado[] } | null>(null);
+  const [especialidade, setEspecialidade] = useState<EspecialidadeCFM | null>(null);
 
   // ── State ──────────────────────────────────────────────────
   const [patient, setPatient] = useState<PatientInfo>(BLANK_PATIENT);
@@ -181,6 +213,13 @@ export default function PrescricaoRapida() {
   const [selectedBrand, setSelectedBrand] = useState<QuickBrand | null>(null);
   const [selectedConcentration, setSelectedConcentration] = useState('');
   const [customDose, setCustomDose] = useState('');
+  // RM-108: esquema posológico escolhido pelo médico (indicação + via + dose + periodicidade). Nunca pré-selecionado.
+  const [esquemaIdx, setEsquemaIdx] = useState<number | null>(null);
+  const esquema: EsquemaPosologico | undefined = esquemaIdx === null ? undefined : selectedDrug?.esquemas?.[esquemaIdx];
+  const doseAdulto = useMemo(() => selectedDrug && (esquema
+    ? { habitual: esquema.habitual, max: esquema.max, unidade: esquema.unidade, via: esquema.via, frequencias: esquema.frequencias, instrucoes: esquema.instrucoes, clcr: esquema.clcr }
+    : selectedDrug.dose_adulto), [selectedDrug, esquema]);
+  const drugParaCalculo = useMemo(() => selectedDrug && doseAdulto ? { ...selectedDrug, dose_adulto: doseAdulto, formas_apresentacao: selectedBrand?.formas } : null, [selectedDrug, doseAdulto, selectedBrand]);
   // RM-107.1.1-E2.3: fonte TECNICAMENTE comprovada do valor atual do campo de dose (preenchido pelo sistema × alterado no campo pelo prescritor).
   const [customDoseFonte, setCustomDoseFonte] = useState<OrigemDetalhe | 'digitada' | null>(null);
   const [rxItems, setRxItems] = useState<RxItem[]>([]);
@@ -256,12 +295,13 @@ export default function PrescricaoRapida() {
           idade: idadeAnos,
           sexo: patient.sexo as 'M' | 'F',
           peso: Number(patient.peso),
+          altura: patient.altura ? Number(patient.altura) : undefined,   // sem altura, o ajuste por obesidade não era aplicado
           creatinina: Number(patient.creatinina),
         })
       : null;
     queueMicrotask(() => { if (!cancelado) setCrclResult(result); });
     return () => { cancelado = true; };
-  }, [idadeAnos, patient.peso, patient.creatinina, patient.sexo]);
+  }, [idadeAnos, patient.peso, patient.altura, patient.creatinina, patient.sexo]);
 
   // ── Safety check ─────────────────────────────────────────
   useEffect(() => {
@@ -290,6 +330,7 @@ export default function PrescricaoRapida() {
   // ── Select drug ───────────────────────────────────────────
   const selectDrug = useCallback((drug: QuickDrug) => {
     setSelectedDrug(drug);
+    setEsquemaIdx(null);
     setSearchQuery(drug.molecula);
     setSearchResults([]);
     setDrugInfoExpanded(false);
@@ -297,25 +338,15 @@ export default function PrescricaoRapida() {
     setSelectedBrand(preferred);
     const defaultConc = preferred
       ? getPreferredConcentration(preferred, drug, idadeAnos)
-      : drug.dose_adulto.habitual + ' ' + drug.dose_adulto.unidade;
+      : '';   // RM-108: sem apresentação cadastrada, o médico informa; a dose não vira concentração
     setSelectedConcentration(defaultConc);
-    setCustomDose(drug.dose_adulto.habitual);
-    setCustomDoseFonte('catalogo_dose_habitual');
-
-    // Auto-calc se peso disponível e tem dose pediátrica
-    if (patient.peso && drug.dose_pediatrica && drug.dose_pediatrica.dose_por_kg > 0) {
-      const result = calcWeightDose(
-        drug.dose_pediatrica.dose_por_kg,
-        Number(patient.peso),
-        drug.dose_pediatrica.frequencia_divisoes,
-        drug.dose_pediatrica.max_dose_dia,
-        drug.dose_pediatrica.unidade,
-      );
-      setCalcResult(result.passo_a_passo);
-      setCustomDose(String(result.dose_por_tomada));
-      setCustomDoseFonte('calculo_peso_simples');
-    }
-  }, [labPref, patient.peso, idadeAnos]);
+    // RM-108: a dose só é pré-preenchida para ADULTO com idade informada e cadastro de valor único. Antes: criança recebia a dose de adulto, e "só o peso"
+    // calculava a regra pediátrica errada (mg/kg/dose tratado como mg/kg/dia; máximo por kg tratado como absoluto).
+    const interp = interpretarDoseAdulto(drug.dose_adulto.habitual, drug.dose_adulto.unidade);
+    const dosePronta = idadeAnos !== undefined && idadeAnos >= 18 && interp.calculavel && interp.base === 'absoluta' && !interp.total_do_dia && interp.valor !== undefined;
+    setCustomDose(dosePronta ? `${interp.valor} ${interp.unidade}` : '');
+    setCustomDoseFonte(dosePronta ? 'catalogo_dose_habitual' : null);
+  }, [labPref, idadeAnos]);
 
   // ── Add to prescription ───────────────────────────────────
   const addToRx = useCallback(() => {
@@ -329,29 +360,28 @@ export default function PrescricaoRapida() {
       nome_comercial: brand?.nome ?? selectedDrug.molecula,
       laboratorio: brand?.laboratorio ?? '',
       concentracao: selectedConcentration,
-      forma_farmaceutica: brand?.formas?.[0] ?? 'Comprimido',
+      forma_farmaceutica: formaParaConcentracao(brand, selectedConcentration),
       produto_id: brand?.produto_id,
       bula_profissional: brand?.bula_profissional,
       bula_paciente: brand?.bula_paciente,
-      dose: customDose + ' ' + selectedDrug.dose_adulto.unidade,
-      via: selectedDrug.dose_adulto.via,
-      frequencia: selectedDrug.dose_adulto.frequencias[0] ?? '1x/dia',
-      duracao: '30 dias',
-      tipo_receita: selectedDrug.alertas_especiais.some(a => a.includes('RECEITA ESPECIAL')) ? 'especial_branca' : 'simples',
+      dose: customDose.trim(),
+      via: doseAdulto?.via ?? selectedDrug.dose_adulto.via,
+      frequencia: doseAdulto?.frequencias[0] ?? '',
+      duracao: '',
     };
     // RM-107.1.1-E2.1 (F3b): a dose vem pré-preenchida pelo sistema (catálogo/calcWeightDose) e pode ter sido editada no campo —
     // a origem não é determinável ⇒ `desconhecida`; SEMPRE não avaliada; nenhuma dose estruturada fabricada; valores do item inalterados.
     item.posologia_registrada = customDoseFonte
-      ? registroDeInclusaoComFonteDaDose({ fonte: customDoseFonte, texto: item.dose, campos_padrao: ['via', 'frequencia', 'duracao'] })
-      : registroDeInclusaoComDosePreenchida({ texto: item.dose, campos_padrao: ['via', 'frequencia', 'duracao'] });
-    setRxItems(prev => [...prev, item]);
+      ? registroDeInclusaoComFonteDaDose({ fonte: customDoseFonte, texto: item.dose, campos_padrao: ['via', 'frequencia'] })
+      : registroDeInclusaoComDosePreenchida({ texto: item.dose, campos_padrao: ['via', 'frequencia'] });
+    setRxItems(prev => [...prev, comQuantidade(item, item)]);
     toast.success(`${selectedDrug.molecula} adicionado à prescrição`);
     setSelectedDrug(null);
     setSearchQuery('');
     setCustomDose('');
     setCustomDoseFonte(null);
     setCalcResult([]);
-  }, [selectedDrug, selectedBrand, selectedConcentration, customDose, customDoseFonte]);
+  }, [selectedDrug, selectedBrand, selectedConcentration, customDose, customDoseFonte, doseAdulto]);
 
   // ── Apply dose calc result → add to Rx ───────────────────
   const applyDoseCalc = useCallback((result: FullDoseResult, duracao?: string) => {
@@ -371,36 +401,82 @@ export default function PrescricaoRapida() {
       nome_comercial: brand?.nome ?? selectedDrug.molecula,
       laboratorio: brand?.laboratorio ?? '',
       concentracao: selectedConcentration,
-      forma_farmaceutica: brand?.formas?.[0] ?? 'Comprimido',
+      forma_farmaceutica: formaParaConcentracao(brand, selectedConcentration),
       produto_id: brand?.produto_id,
       bula_profissional: brand?.bula_profissional,
       bula_paciente: brand?.bula_paciente,
       dose: doseTexto,
-      via: selectedDrug.dose_adulto.via,
-      frequencia: freqMap[result.tomadas_dia] ?? `${result.tomadas_dia}x/dia`,
-      duracao: duracao || (result.population.usar_dose_pediatrica ? '7 dias' : '30 dias'),
+      via: doseAdulto?.via ?? selectedDrug.dose_adulto.via,
+      // RM-108: semanal, mensal e dose única levam o texto real da periodicidade — antes viravam "1x/dia".
+      frequencia: result.tomadas_dia > 0 ? (freqMap[result.tomadas_dia] ?? `${result.tomadas_dia}x/dia`) : result.frequencia,
+      duracao: duracao ?? '',
       instrucoes: result.ajuste_renal_texto
         ? `Ajuste renal: ${result.ajuste_renal_texto}`
         : '',
       uso_continuo: false,
-      tipo_receita: selectedDrug.alertas_especiais.some(a => a.includes('RECEITA ESPECIAL')) ? 'especial_branca' : 'simples',
     };
     // RM-107.1.1-E2 (F3): proveniência do motor C. Os campos legados acima permanecem exatamente como antes.
-    item.posologia_registrada = registroDeResultadoMotorC(result, { via: selectedDrug.dose_adulto.via }, {
+    item.posologia_registrada = registroDeResultadoMotorC(result, { via: doseAdulto?.via ?? selectedDrug.dose_adulto.via }, {
       campos_padrao: [
         'via',
-        ...(brand?.formas?.[0] ? [] : ['forma_farmaceutica']),
-        ...(duracao ? [] : ['duracao']),
       ],
     });
-    setRxItems(prev => [...prev, item]);
+    setRxItems(prev => [...prev, comQuantidade(item, item)]);
     toast.success(`${selectedDrug.molecula} adicionado — dose calculada automaticamente`);
     setSelectedDrug(null);
     setSearchQuery('');
     setCustomDose('');
     setCustomDoseFonte(null);
     setCalcResult([]);
-  }, [selectedDrug, selectedBrand, selectedConcentration]);
+  }, [selectedDrug, selectedBrand, selectedConcentration, doseAdulto]);
+
+  /** RM-108: o motor bloqueou e o médico digitou a própria posologia (dose com unidade + frequência), confirmando que leu os alertas. */
+  const aplicarManual = useCallback((p: { dose: string; frequencia: string; duracao: string }) => {
+    if (!selectedDrug) return;
+    const brand = selectedBrand ?? selectedDrug.marcas[0];
+    const item: RxItem = {
+      ...BLANK_ITEM, id: Date.now().toString(), molecula: selectedDrug.molecula, entidade_id: selectedDrug.id,
+      nome_comercial: brand?.nome ?? selectedDrug.molecula, laboratorio: brand?.laboratorio ?? '', concentracao: selectedConcentration,
+      forma_farmaceutica: formaParaConcentracao(brand, selectedConcentration), produto_id: brand?.produto_id,
+      bula_profissional: brand?.bula_profissional, bula_paciente: brand?.bula_paciente,
+      dose: p.dose, via: doseAdulto?.via ?? selectedDrug.dose_adulto.via, frequencia: p.frequencia, duracao: p.duracao,
+    };
+    item.posologia_registrada = registroDeInclusaoComFonteDaDose({ fonte: 'digitada', texto: `${p.dose} ${p.frequencia}`, campos_padrao: ['via'] });
+    setRxItems(prev => [...prev, comQuantidade(item, item)]);
+    toast.success(`${selectedDrug.molecula} adicionado com posologia digitada pelo prescritor`);
+    setSelectedDrug(null); setSearchQuery(''); setCustomDose(''); setCustomDoseFonte(null); setCalcResult([]);
+  }, [selectedDrug, selectedBrand, selectedConcentration, doseAdulto]);
+
+  const pacienteReceita = useMemo(() => ({
+    nome: patient.nome, idade: idadeTexto, diagnostico: patient.diagnostico, cpf: patient.cpf, endereco: patient.endereco,
+    sexo: patient.sexo === 'F' ? 'Feminino' : patient.sexo === 'M' ? 'Masculino' : undefined,
+  }), [patient.nome, patient.diagnostico, patient.cpf, patient.endereco, patient.sexo, idadeTexto]);
+  const pendencias = validarReceita({ medico, paciente: pacienteReceita, itens: rxItems });
+  const [mostrarPendencias, setMostrarPendencias] = useState(false);
+  const assinatura = JSON.stringify([pacienteReceita, rxItems, medico]);
+  const jaEmitida = emissao?.assinatura === assinatura ? emissao : null;
+
+  /** RM-108: sem médico, paciente ou item completo a receita não é gerada, e a tela lista o que falta. */
+  const gerarReceita = () => {
+    setMostrarPendencias(true);
+    if (pendencias.length > 0) { toast.error(`Complete antes de gerar a receita. ${pendencias[0].mensagem}`, { duration: 9000 }); return; }
+    setShowPrint(true);
+  };
+
+  /** Registra a receita pelo mesmo caminho da consulta: histórico, pendências locais e envio ao servidor. */
+  const registrarEmissao = (justificativas: AlertaJustificado[]) => {
+    const em = new Date().toISOString();
+    const prescricao: Prescription = {
+      id: newIdempotencyKey(), tipo: tipoLegado(rxItems), data_emissao: em, emitida: true, medico,
+      paciente: { nome: patient.nome.trim(), idade: idadeTexto || undefined, sexo: pacienteReceita.sexo, cpf: patient.cpf || undefined, endereco: patient.endereco || undefined },
+      itens: rxItems.map(itemParaConsulta), diagnostico: patient.diagnostico || undefined,
+      ...(justificativas.length ? { alertas_justificados: justificativas } : {}),
+    };
+    dispatch({ type: 'NEW_CONSULTATION', payload: { id: newIdempotencyKey(), status: 'concluida', data: em, paciente_nome: patient.nome.trim(), prescricao } });
+    setEmissao({ assinatura, em, justificativas });
+    if (!auth?.currentUser) toast.warning('Você não entrou na sua conta: esta receita some do histórico ao recarregar a página.', { duration: 9000 });
+    else if (prescricao.itens.some(i => !i.dose_estruturada)) toast.warning('Receita guardada só neste dispositivo: uma das doses não pôde ser convertida para o formato do servidor. Veja em Prescrições.', { duration: 9000 });
+  };
 
   // ── Remove item ───────────────────────────────────────────
   const removeItem = (id: string) => {
@@ -410,7 +486,7 @@ export default function PrescricaoRapida() {
   const updateItem = (id: string, field: keyof RxItem, value: string | boolean) => {
     // RM-107.1.1-E2 (F3c): o valor gravado é o mesmo de antes; só a proveniência é atualizada (invalida avaliação se a posologia mudou).
     setRxItems(prev => prev.map(i => i.id === id
-      ? { ...i, [field]: value, posologia_registrada: registrarEdicaoPosologica(i.posologia_registrada, field, i[field], value) }
+      ? comQuantidade(i, { ...i, [field]: value, posologia_registrada: registrarEdicaoPosologica(i.posologia_registrada, field, i[field], value) })
       : i));
   };
 
@@ -454,7 +530,7 @@ export default function PrescricaoRapida() {
 
   const loadFavorite = (fav: FavoriteProtocol) => {
     // Há dados clínicos de um paciente na sessão? Pede confirmação ANTES de qualquer descarte.
-    if (dadosClinicosPreenchidos(patient).length > 0) {
+    if (dadosClinicosPreenchidos(patient).length > 0 || patient.cpf.trim() || patient.endereco.trim()) {
       setTrocaPendente(fav);
       setActiveTab('favoritos');
       return;
@@ -497,12 +573,14 @@ export default function PrescricaoRapida() {
     return convertDose(Number(convMg), 'mg_to_mL', Number(convConc));
   }, [convMg, convConc]);
 
+  const recentes = (state.consultations ?? []).filter(c => c.prescricao).slice(0, 5);
+
   // ── Critical alerts count ─────────────────────────────────
   const criticalCount = safetyAlerts.filter(a => a.severidade === 'critical' || a.severidade === 'danger').length;
 
   return (
     <AppShell>
-      <div className="p-6 max-w-7xl mx-auto">
+      <div className="p-4 md:p-6 max-w-7xl mx-auto">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -522,7 +600,7 @@ export default function PrescricaoRapida() {
                   <Star className="w-3.5 h-3.5 text-yellow-500" />
                   Salvar protocolo
                 </Button>
-                <Button size="sm" className="bg-violet-600 hover:bg-violet-700 gap-1" onClick={() => setShowPrint(true)}>
+                <Button size="sm" className="bg-violet-600 hover:bg-violet-700 gap-1" onClick={gerarReceita}>
                   <Printer className="w-3.5 h-3.5" />
                   Gerar receita
                 </Button>
@@ -549,7 +627,7 @@ export default function PrescricaoRapida() {
 
           {patientExpanded && (
             <CardContent className="pt-0">
-              <div className="grid grid-cols-6 gap-3 mb-3">
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-3">
                 <div className="col-span-2">
                   <Label className="text-xs text-slate-600">Nome do paciente</Label>
                   <Input className="mt-1 h-8 text-sm" placeholder="Nome completo" value={patient.nome} onChange={e => setPatient(p => ({ ...p, nome: e.target.value }))} />
@@ -596,10 +674,10 @@ export default function PrescricaoRapida() {
                   <Input className="mt-1 h-8 text-sm" placeholder="cm" type="number" value={patient.altura} onChange={e => setPatient(p => ({ ...p, altura: e.target.value }))} />
                 </div>
               </div>
-              <div className="grid grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                 <div>
                   <Label className="text-xs text-slate-600">Creatinina (mg/dL)</Label>
-                  <Input className="mt-1 h-8 text-sm" placeholder="0.0" type="number" value={patient.creatinina} onChange={e => setPatient(p => ({ ...p, creatinina: e.target.value }))} />
+                  <Input className="mt-1 h-8 text-sm" placeholder="ex.: 1,0" type="number" value={patient.creatinina} onChange={e => setPatient(p => ({ ...p, creatinina: e.target.value }))} />
                 </div>
                 <div>
                   <Label className="text-xs text-slate-600">Child-Pugh</Label>
@@ -653,6 +731,17 @@ export default function PrescricaoRapida() {
                 </div>
               </div>
 
+              <div className="mt-3 grid grid-cols-2 md:grid-cols-6 gap-3">
+                <div className="col-span-2">
+                  <Label htmlFor="pr-cpf" className="text-xs text-slate-600">CPF ou passaporte</Label>
+                  <Input id="pr-cpf" className="mt-1 h-8 text-sm" placeholder="Obrigatório para controlados" value={patient.cpf} onChange={e => setPatient(p => ({ ...p, cpf: e.target.value }))} />
+                </div>
+                <div className="col-span-2 md:col-span-4">
+                  <Label htmlFor="pr-endereco" className="text-xs text-slate-600">Endereço do paciente</Label>
+                  <Input id="pr-endereco" className="mt-1 h-8 text-sm" value={patient.endereco} onChange={e => setPatient(p => ({ ...p, endereco: e.target.value }))} />
+                </div>
+              </div>
+
               {/* RM-105.2 — Alergias com estado explícito (ausência de informação ≠ ausência de alergia) */}
               <div className="mt-3 border-t border-slate-100 pt-3" data-testid="alergias-bloco">
                 <div className="flex items-center gap-3">
@@ -678,11 +767,11 @@ export default function PrescricaoRapida() {
                   <div className="mt-2 space-y-2">
                     {patient.alergias.length === 0 && <p className="text-xs text-amber-700">Nenhuma alergia listada: adicione ao menos um registro ou altere o estado.</p>}
                     {patient.alergias.map(a => (
-                      <div key={a.id} className="grid grid-cols-12 gap-2 items-center" data-testid="alergia-linha">
-                        <Input className="col-span-4 h-8 text-xs" placeholder="Substância / medicamento" value={a.substancia}
+                      <div key={a.id} className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center" data-testid="alergia-linha">
+                        <Input className="col-span-2 md:col-span-4 h-8 text-xs" placeholder="Substância / medicamento" value={a.substancia}
                           onChange={e => setPatient(p => ({ ...p, alergias: p.alergias.map(x => x.id === a.id ? { ...x, substancia: e.target.value } : x) }))} />
                         <Select value={a.tipo} onValueChange={v => setPatient(p => ({ ...p, alergias: p.alergias.map(x => x.id === a.id ? { ...x, tipo: v as TipoAlergia } : x) }))}>
-                          <SelectTrigger className="col-span-2 h-8 text-xs"><SelectValue>{ROTULO_TIPO[a.tipo]}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-full md:col-span-2 h-8 text-xs"><SelectValue>{ROTULO_TIPO[a.tipo]}</SelectValue></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="medicamento">Medicamento</SelectItem>
                             <SelectItem value="alimento">Alimento</SelectItem>
@@ -691,7 +780,7 @@ export default function PrescricaoRapida() {
                           </SelectContent>
                         </Select>
                         <Select value={a.gravidade || 'nao_informada'} onValueChange={v => setPatient(p => ({ ...p, alergias: p.alergias.map(x => x.id === a.id ? { ...x, gravidade: v === 'nao_informada' ? '' : (v as GravidadeAlergia) } : x) }))}>
-                          <SelectTrigger className="col-span-2 h-8 text-xs"><SelectValue>{ROTULO_GRAVIDADE[a.gravidade || 'nao_informada']}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="w-full md:col-span-2 h-8 text-xs"><SelectValue>{ROTULO_GRAVIDADE[a.gravidade || 'nao_informada']}</SelectValue></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="nao_informada">Gravidade n/i</SelectItem>
                             <SelectItem value="leve">Leve</SelectItem>
@@ -699,9 +788,9 @@ export default function PrescricaoRapida() {
                             <SelectItem value="grave">Grave</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Input className="col-span-3 h-8 text-xs" placeholder="Reação (opcional)" value={a.reacao}
+                        <Input className="md:col-span-3 h-8 text-xs" placeholder="Reação (opcional)" value={a.reacao}
                           onChange={e => setPatient(p => ({ ...p, alergias: p.alergias.map(x => x.id === a.id ? { ...x, reacao: e.target.value } : x) }))} />
-                        <Button size="sm" variant="ghost" className="col-span-1 h-8 text-red-400 hover:text-red-600" aria-label="Remover alergia"
+                        <Button size="sm" variant="ghost" className="md:col-span-1 h-8 text-red-400 hover:text-red-600" aria-label="Remover alergia"
                           onClick={() => setPatient(p => ({ ...p, alergias: p.alergias.filter(x => x.id !== a.id) }))}>
                           <Trash2 className="w-3 h-3" />
                         </Button>
@@ -714,11 +803,19 @@ export default function PrescricaoRapida() {
           )}
         </Card>
 
+        {mostrarPendencias && pendencias.length > 0 && (
+          <div role="alert" data-testid="pendencias-rapida" className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">
+            <p className="font-semibold">Falta para gerar a receita:</p>
+            <ul className="list-disc ml-4">{pendencias.map((p, i) => <li key={i}>{p.mensagem}</li>)}</ul>
+            {pendencias.some(p => p.alvo === 'medico') && <Link href="/configuracoes" className="underline font-medium">Abrir Configurações</Link>}
+          </div>
+        )}
+
         {/* Main content */}
-        <div className="grid grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
           {/* ── Left: Search + Drug info ─────────────────────── */}
-          <div className="col-span-5 space-y-3">
+          <div className="min-w-0 lg:col-span-5 space-y-3">
 
             {/* Busca */}
             <Card className="border-violet-100">
@@ -767,6 +864,28 @@ export default function PrescricaoRapida() {
                       );
                     })}
                   </div>
+                )}
+
+                {/* Navegação por especialidade: não filtra a busca por nome. */}
+                <div className="mt-2">
+                  <Label htmlFor="pr-especialidade" className="text-xs text-slate-600">Ver por especialidade</Label>
+                  <select id="pr-especialidade" className="mt-1 h-8 w-full rounded-md border border-input bg-white px-2 text-xs" value={especialidade ?? ''}
+                    onChange={e => setEspecialidade((e.target.value || null) as EspecialidadeCFM | null)}>
+                    <option value="">Todas</option>
+                    {ESPECIALIDADES_NAV.map(e => <option key={e.nome} value={e.nome}>{e.nome} ({e.total})</option>)}
+                  </select>
+                </div>
+                {especialidade && !selectedDrug && searchQuery.length < 2 && (
+                  <ul data-testid="lista-especialidade" className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
+                    {filtrarPorEspecialidade(TODOS_MEDICAMENTOS, especialidade).map(d => (
+                      <li key={d.id} className="border-b border-slate-100 last:border-0">
+                        <button type="button" onClick={() => selectDrug(d)} className="w-full px-3 py-2 text-left hover:bg-violet-50">
+                          <span className="block text-sm font-semibold text-slate-900">{d.molecula}</span>
+                          <span className="block text-xs text-slate-500">{d.classe}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
 
                 {searchQuery.length >= 2 && searchResults.length === 0 && !selectedDrug && (
@@ -873,11 +992,7 @@ export default function PrescricaoRapida() {
                       <p className="text-xs font-semibold text-slate-700 mb-1.5">Concentração</p>
                       <div className="flex flex-wrap gap-1.5">
                         {selectedBrand.concentracoes.map(c => (
-                          <button key={c} onClick={() => {
-                            const doseAindaAuto = customDose === stripUnit(selectedConcentration);
-                            setSelectedConcentration(c);
-                            if (doseAindaAuto) { setCustomDose(stripUnit(c)); setCustomDoseFonte('sincronizada_com_concentracao'); }
-                          }}
+                          <button key={c} onClick={() => setSelectedConcentration(c)}
                             className={`text-xs px-2.5 py-1 rounded border transition-all ${
                               selectedConcentration === c
                                 ? 'bg-slate-800 text-white border-slate-800'
@@ -889,17 +1004,34 @@ export default function PrescricaoRapida() {
                     </div>
                   )}
 
+                  {/* RM-108: esquema posológico */}
+                  {selectedDrug.esquemas && selectedDrug.esquemas.length > 0 && (
+                    <div data-testid="esquemas">
+                      <p className="text-xs font-semibold text-slate-700 mb-1.5">Indicação e esquema {esquemaIdx === null && <span className="text-amber-700">— escolha para calcular</span>}</p>
+                      <div className="grid gap-1.5">
+                        {selectedDrug.esquemas.map((e, i) => (
+                          <button key={i} type="button" aria-pressed={esquemaIdx === i} onClick={() => setEsquemaIdx(i)}
+                            className={`text-left text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${esquemaIdx === i ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}`}>
+                            <span className="font-semibold">{e.rotulo}</span>
+                            <span className="opacity-75"> · {e.habitual} {e.via} · {e.frequencias[0]}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {esquema?.instrucoes && <p className="text-[11px] text-slate-600 mt-1">{esquema.instrucoes}</p>}
+                      {esquema?.fonte && <p className="text-[10px] text-slate-400 mt-0.5">Fonte lida: {esquema.fonte}</p>}
+                    </div>
+                  )}
+
                   {/* Dose */}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <p className="text-xs font-semibold text-slate-700 mb-1">Dose</p>
                       <div className="flex items-center gap-1">
                         <Input className="h-8 text-sm" value={customDose}
-                          onChange={e => { setCustomDose(e.target.value); setCustomDoseFonte('digitada'); }} placeholder="dose" />
-                        <span className="text-xs text-slate-500 flex-shrink-0">{selectedDrug.dose_adulto.unidade}</span>
+                          onChange={e => { setCustomDose(e.target.value); setCustomDoseFonte('digitada'); }} placeholder="dose e unidade (ex.: 500 mg)" />
                       </div>
                       <p className="text-[10px] text-slate-400 mt-0.5">
-                        Habitual: {selectedDrug.dose_adulto.habitual} | Máx: {selectedDrug.dose_adulto.max} {selectedDrug.dose_adulto.unidade}
+                        Habitual: {doseAdulto?.habitual} | Máx: {doseAdulto?.max}
                       </p>
                     </div>
                     <div>
@@ -962,7 +1094,8 @@ export default function PrescricaoRapida() {
                   {/* Card de cálculo automático (sempre que idade + peso disponíveis) */}
                   {patient.peso && idadeAnos !== undefined ? (
                     <DoseCalcCard
-                      drug={selectedDrug}
+                      key={`${selectedDrug.id}|${esquemaIdx}`}
+                      drug={drugParaCalculo ?? selectedDrug}
                       concentracaoSelecionada={selectedConcentration || (selectedDrug.dose_adulto.habitual + ' ' + selectedDrug.dose_adulto.unidade)}
                       idadeAnos={idadeAnos}
                       pesoKg={Number(patient.peso)}
@@ -972,10 +1105,11 @@ export default function PrescricaoRapida() {
                       gestante={patient.gestante === 'sim'}
                       lactante={patient.lactante === 'sim'}
                       onApply={applyDoseCalc}
+                      onManual={aplicarManual}
                     />
                   ) : (
                     <>
-                      <Button onClick={addToRx} className="w-full bg-violet-600 hover:bg-violet-700 gap-2 h-9">
+                      <Button onClick={addToRx} disabled={!/\d/.test(customDose) || !/[a-zA-Zµ]/.test(customDose)} className="w-full bg-violet-600 hover:bg-violet-700 gap-2 h-9">
                         <Plus className="w-4 h-4" />
                         Adicionar à prescrição
                       </Button>
@@ -1044,18 +1178,18 @@ export default function PrescricaoRapida() {
           </div>
 
           {/* ── Right: Prescrição + Segurança ─────────────────── */}
-          <div className="col-span-7 space-y-3">
+          <div className="min-w-0 lg:col-span-7 space-y-3">
 
             <Tabs value={activeTab} onValueChange={v => setActiveTab(v as typeof activeTab)}>
-              <TabsList className="grid grid-cols-4">
-                <TabsTrigger value="prescricao" className="text-xs gap-1">
+              <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-4">
+                <TabsTrigger value="prescricao" className="text-xs gap-1 text-slate-700 dark:text-slate-200">
                   <FileText className="w-3 h-3" />
                   Prescrição
                   {rxItems.length > 0 && (
                     <span className="bg-violet-600 text-white text-[9px] px-1.5 rounded-full ml-0.5">{rxItems.length}</span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="calculadora" className="text-xs gap-1">
+                <TabsTrigger value="calculadora" className="text-xs gap-1 text-slate-700 dark:text-slate-200">
                   <Shield className="w-3 h-3" />
                   Segurança
                   {criticalCount > 0 && (
@@ -1065,14 +1199,14 @@ export default function PrescricaoRapida() {
                     <span title="Verificação de segurança incompleta" className="bg-amber-500 text-white text-[9px] px-1.5 rounded-full ml-0.5">!</span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="favoritos" className="text-xs gap-1">
+                <TabsTrigger value="favoritos" className="text-xs gap-1 text-slate-700 dark:text-slate-200">
                   <Star className="w-3 h-3" />
                   Favoritos
                   {favorites.length > 0 && (
                     <span className="bg-yellow-500 text-white text-[9px] px-1.5 rounded-full ml-0.5">{favorites.length}</span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="historico" className="text-xs gap-1">
+                <TabsTrigger value="historico" className="text-xs gap-1 text-slate-700 dark:text-slate-200">
                   <History className="w-3 h-3" />
                   Histórico
                 </TabsTrigger>
@@ -1098,7 +1232,7 @@ export default function PrescricaoRapida() {
                   <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-xl">
                     <Pill className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm text-slate-400">Nenhum medicamento adicionado</p>
-                    <p className="text-xs text-slate-300 mt-1">Use a busca ao lado para adicionar medicamentos</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Use a busca para adicionar medicamentos</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1126,7 +1260,7 @@ export default function PrescricaoRapida() {
                       <Button
                         size="sm"
                         className="flex-1 bg-violet-600 hover:bg-violet-700 gap-1 text-xs"
-                        onClick={() => setShowPrint(true)}
+                        onClick={gerarReceita}
                       >
                         <Printer className="w-3 h-3" />
                         Gerar receita
@@ -1190,7 +1324,7 @@ export default function PrescricaoRapida() {
                   <div className="text-center py-8 border-2 border-dashed border-slate-200 rounded-xl">
                     <Star className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm text-slate-400">Nenhum protocolo salvo</p>
-                    <p className="text-xs text-slate-300 mt-1">Monte uma prescrição e clique em &quot;Salvar protocolo&quot;</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Monte uma prescrição e clique em &quot;Salvar protocolo&quot;</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1224,12 +1358,15 @@ export default function PrescricaoRapida() {
                 )}
               </TabsContent>
 
-              {/* Histórico (stub) */}
+              {/* Histórico: as mesmas prescrições da tela Prescrições */}
               <TabsContent value="historico" className="mt-3">
-                <div className="text-center py-8 border-2 border-dashed border-slate-200 rounded-xl">
-                  <History className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm text-slate-400">Histórico de prescrições</p>
-                  <p className="text-xs text-slate-300 mt-1">Disponível na próxima versão</p>
+                <div className="p-4 border border-slate-200 rounded-xl text-sm text-slate-700 space-y-2">
+                  <p className="flex items-center gap-2 font-medium"><History className="w-4 h-4" />Últimas receitas</p>
+                  {recentes.length === 0 && <p className="text-xs text-slate-500">Nenhuma receita emitida ainda.</p>}
+                  <ul className="text-xs space-y-1">
+                    {recentes.map(c => <li key={c.id}>{new Date(c.data).toLocaleDateString('pt-BR')} · {c.paciente_nome} · {c.prescricao!.itens.map(i => i.medicamento).join(', ')}</li>)}
+                  </ul>
+                  <Link href="/prescricoes" className="text-xs underline">Ver todas em Prescrições</Link>
                 </div>
               </TabsContent>
             </Tabs>
@@ -1242,9 +1379,13 @@ export default function PrescricaoRapida() {
         <PrescriptionPrintPreview
           safetyResult={safetyResult}
           avaliadoEm={avaliadoEm}
-          patient={{ nome: patient.nome, idade: idadeTexto, diagnostico: patient.diagnostico }}
+          patient={pacienteReceita}
           items={rxItems}
-          medico={state.settings.medico}
+          medico={medico}
+          dataEmissao={jaEmitida?.em}
+          justificativas={jaEmitida?.justificativas}
+          onEmitir={registrarEmissao}
+          bloqueioEmissao={auth?.cadastro?.pode_emitir === false ? 'Seu cadastro ainda não foi aprovado. A emissão fica liberada depois da conferência do CRM.' : null}
           avisoSeguranca={coberturaIncompleta(safetyResult) ? safetyResult?.mensagem ?? 'Verificação de segurança incompleta.' : null}
           onClose={() => setShowPrint(false)}
         />
@@ -1263,6 +1404,7 @@ function RxItemCard({
   onUpdate: (id: string, field: keyof RxItem, value: string | boolean) => void;
   onRemove: (id: string) => void;
 }) {
+  const cls = classificarItem(item);
   return (
     <Card className="border-slate-200">
       <CardContent className="pt-3 pb-3">
@@ -1297,16 +1439,16 @@ function RxItemCard({
             )}
           </div>
           <div className="flex items-center gap-1">
-            {item.tipo_receita !== 'simples' && (
-              <span className="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-semibold">ESPECIAL</span>
+            {cls.tipo !== 'simples' && (
+              <span data-testid="tipo-receita" className="text-[10px] bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-semibold">{REGRAS_TIPO[cls.tipo].rotulo}</span>
             )}
-            <button onClick={() => onRemove(item.id)} className="text-slate-300 hover:text-red-500 p-1">
+            <button onClick={() => onRemove(item.id)} aria-label="Remover medicamento" className="text-slate-500 hover:text-red-600 p-1">
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 text-xs">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
           <div>
             <Label className="text-[10px] text-slate-400">Dose</Label>
             <Input className="h-7 text-xs mt-0.5" value={item.dose}
@@ -1316,24 +1458,50 @@ function RxItemCard({
             <Label className="text-[10px] text-slate-400">Via</Label>
             <Select value={item.via} onValueChange={v => v && onUpdate(item.id, 'via', v)}>
               <SelectTrigger className="h-7 text-xs mt-0.5"><SelectValue /></SelectTrigger>
-              <SelectContent>{VIAS.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+              <SelectContent>{[...new Set([item.via, ...VIAS])].filter(Boolean).map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div>
             <Label className="text-[10px] text-slate-400">Frequência</Label>
             <Select value={item.frequencia} onValueChange={v => v && onUpdate(item.id, 'frequencia', v)}>
               <SelectTrigger className="h-7 text-xs mt-0.5"><SelectValue /></SelectTrigger>
-              <SelectContent>{FREQUENCIAS.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+              <SelectContent>{[...new Set([item.frequencia, ...FREQUENCIAS])].filter(Boolean).map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div>
             <Label className="text-[10px] text-slate-400">Duração</Label>
             <Select value={item.duracao} onValueChange={v => v && onUpdate(item.id, 'duracao', v)}>
-              <SelectTrigger className="h-7 text-xs mt-0.5"><SelectValue /></SelectTrigger>
-              <SelectContent>{DURACOES.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+              <SelectTrigger className={`h-7 text-xs mt-0.5 ${item.duracao || item.uso_continuo ? '' : 'border-red-400'}`}><SelectValue placeholder="definir" /></SelectTrigger>
+              <SelectContent>{[...new Set([item.duracao, ...DURACOES])].filter(Boolean).map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
             </Select>
           </div>
         </div>
+
+        <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+          <div>
+            <Label htmlFor={`c-${item.id}`} className="text-[10px] text-slate-500">Concentração</Label>
+            <Input id={`c-${item.id}`} className="h-7 text-xs mt-0.5" value={item.concentracao} onChange={e => onUpdate(item.id, 'concentracao', e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor={`f-${item.id}`} className="text-[10px] text-slate-500">Forma farmacêutica</Label>
+            <Input id={`f-${item.id}`} className={`h-7 text-xs mt-0.5 ${item.forma_farmaceutica ? '' : 'border-red-400'}`} value={item.forma_farmaceutica} onChange={e => onUpdate(item.id, 'forma_farmaceutica', e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor={`q-${item.id}`} className="text-[10px] text-slate-500">Quantidade</Label>
+            <Input id={`q-${item.id}`} className={`h-7 text-xs mt-0.5 ${item.quantidade ? '' : 'border-red-400'}`} placeholder="Ex.: 30 comprimidos" value={item.quantidade ?? ''} onChange={e => onUpdate(item.id, 'quantidade', e.target.value)} />
+          </div>
+        </div>
+
+        {cls.classificacao.tipo === 'verificar' && (
+          <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+            <label htmlFor={`t-${item.id}`} className="font-medium">Confirme o tipo de receita: </label>
+            <select id={`t-${item.id}`} className="rounded border border-amber-400 bg-white p-1" value={item.tipo_receita_confirmado ?? ''} onChange={e => onUpdate(item.id, 'tipo_receita_confirmado', e.target.value)}>
+              <option value="">Escolha</option>
+              {TIPOS_CONFIRMAVEIS.map(t => <option key={t} value={t}>{REGRAS_TIPO[t].rotulo}</option>)}
+            </select>
+            <p className="mt-1">{cls.classificacao.motivo}</p>
+          </div>
+        )}
 
         <div className="mt-2">
           <Input

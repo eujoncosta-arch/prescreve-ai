@@ -6,6 +6,8 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { MfaService } from './mfa.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../modules/audit/audit.service';
+import { completarPrismaMock } from '../../test/support/completar-prisma-mock';
 import { RegisterDto, CriarUsuarioPrivilegiadoDto } from './dto/login.dto';
 
 interface CreateUsuarioCallArg {
@@ -55,14 +57,16 @@ describe('AuthService — autorização e escalada de privilégio', () => {
         create: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn(),
         update: jest.fn().mockResolvedValue({}),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       auditoria: { create: jest.fn().mockResolvedValue({}) },
     };
+    completarPrismaMock(prisma);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        AuditService,
         { provide: PrismaService, useValue: prisma },
         {
           provide: JwtService,
@@ -78,6 +82,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
                 return 'test-secret-abcdefghijklmnopqrstuvwxyz-0123456789';
               if (key === 'JWT_REFRESH_SECRET')
                 return 'test-refresh-secret-zyxwvutsrqponmlkjih-9876543210';
+              if (key === 'MFA_ENCRYPTION_KEY') return 'dd'.repeat(32);
               if (key === 'IDENTIFIER_HMAC_KEY') return 'aa'.repeat(32); // 32 bytes hex válidos para teste
               return undefined;
             }),
@@ -100,6 +105,9 @@ describe('AuthService — autorização e escalada de privilégio', () => {
       const dto = {
         email: 'medico@x.com',
         senha: 'senhaforte123',
+        nome: 'Ana Souza',
+        crm: '1234',
+        uf: 'SP',
       } as RegisterDto;
       // Simula um atacante que, contornando o TypeScript, injeta `perfil` no
       // objeto antes de chamar o service (o que o DTO real do NestJS jamais
@@ -124,7 +132,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
       expect(prisma.usuario.create).not.toHaveBeenCalled();
     });
 
-    it('cria o sub-registro de Médico apenas quando crm é informado, sem exigir nem aceitar perfil do payload', async () => {
+    it('cria o médico com CRM+UF e a conta fica pendente de conferência (G9-17)', async () => {
       const dto = {
         email: 'medico2@x.com',
         senha: 'senhaforte123',
@@ -137,6 +145,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
         .calls[0][0] as CreateUsuarioCallArg;
       expect(created.data.perfil).toBe('MEDICO');
       expect(created.data.medico?.create.especialidade).toBe('cardiologia');
+      expect(created.data).toMatchObject({ status_cadastro: 'pendente' });
     });
   });
 
@@ -204,6 +213,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
       id: 'user-1',
       email: 'medico@x.com',
       perfil: 'MEDICO' as const,
+      ativo: true,
     };
 
     it('refresh token REVOGADO → falha (401) e revoga TODAS as sessões ativas do usuário (detecção de reuso)', async () => {
@@ -221,7 +231,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
         where: { usuario_id: usuarioBase.id, revogado: false },
-        data: { revogado: true },
+        data: expect.objectContaining({ revogado: true }) as unknown,
       });
       const auditCalls = prisma.auditoria.create.mock.calls as unknown[][];
       const auditCall = auditCalls.find(
@@ -241,9 +251,12 @@ describe('AuthService — autorização e escalada de privilégio', () => {
         usuario: usuarioBase,
       });
       await service.refresh('token-original');
-      expect(prisma.refreshToken.update).toHaveBeenCalledWith({
-        where: { id: 'rt-1' },
-        data: { revogado: true },
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt-1', revogado: false },
+        data: expect.objectContaining({
+          revogado: true,
+          revogado_motivo: 'rotacao',
+        }) as unknown,
       });
 
       // Segunda apresentação do MESMO token: agora já está revogado no "banco".
@@ -270,7 +283,7 @@ describe('AuthService — autorização e escalada de privilégio', () => {
       await expect(service.refresh('token-expirado')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
     it('refresh token INEXISTENTE/desconhecido → falha (401)', async () => {
@@ -290,12 +303,50 @@ describe('AuthService — autorização e escalada de privilégio', () => {
       });
       const resultado = await service.refresh('token-valido');
       expect(resultado.access_token).toBeTruthy();
-      expect(prisma.refreshToken.update).toHaveBeenCalledWith({
-        where: { id: 'rt-1' },
-        data: { revogado: true },
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt-1', revogado: false },
+        data: expect.objectContaining({
+          revogado: true,
+          revogado_motivo: 'rotacao',
+        }) as unknown,
       });
       // Novo refresh token é persistido (rotação real, não reaproveita o mesmo registro).
       expect(prisma.refreshToken.create).toHaveBeenCalled();
+    });
+
+    it('G9-38: quem perde a corrida pelo mesmo token não recebe par novo nem derruba as sessões', async () => {
+      const rt = {
+        id: 'rt-1',
+        usuario_id: usuarioBase.id,
+        revogado: false,
+        expira_em: new Date(Date.now() + 60_000),
+        usuario: usuarioBase,
+      };
+      prisma.refreshToken.findUnique.mockResolvedValueOnce(rt);
+      prisma.refreshToken.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(service.refresh('t')).rejects.toMatchObject({
+        response: { codigo: 'REFRESH_JA_RENOVADO' },
+      });
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+
+      // Reapresentado dentro da tolerância: idem. Depois dela: reuso, tudo revogado.
+      const rotacionado = (ms: number) => ({
+        ...rt,
+        revogado: true,
+        revogado_motivo: 'rotacao',
+        revogado_em: new Date(Date.now() - ms),
+      });
+      prisma.refreshToken.updateMany.mockClear();
+      prisma.refreshToken.findUnique.mockResolvedValueOnce(rotacionado(1_000));
+      await expect(service.refresh('t')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+      prisma.refreshToken.findUnique.mockResolvedValueOnce(rotacionado(60_000));
+      await expect(service.refresh('t')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 });

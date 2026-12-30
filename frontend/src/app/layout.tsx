@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
@@ -9,14 +9,24 @@ import { DemoModeBanner } from "@/components/layout/DemoModeBanner";
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "PRESCREVE-AI — Apoio Clínico Baseado em Evidências",
-  description: "Plataforma de apoio à decisão clínica e prescrição assistida por IA",
+  title: { default: "PRESCREVE-AI | Apoio à prescrição médica", template: "%s | PRESCREVE-AI" },
+  description: "Cálculo de dose com passo a passo, checagem de segurança e receita para o consultório. Apoio à decisão: a responsabilidade é do médico.",
+  applicationName: "PRESCREVE-AI",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#142025" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${geist.variable} h-full antialiased`}>
-      <body className="min-h-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100" suppressHydrationWarning>
+    <html lang="pt-BR" className={`${geist.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="min-h-full bg-background text-foreground" suppressHydrationWarning>
         <ThemeProvider>
           <AppProvider>
             <DemoModeBanner />

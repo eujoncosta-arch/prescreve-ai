@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState, useEffect, useCallback } from 'react';
 import {
   avaliarCompliance,
@@ -129,7 +130,7 @@ export default function RegulatorioPage() {
   // mismatch. Só o `await testarCriptografia()` permanece num efeito, que é
   // o uso legítimo de useEffect (busca assíncrona), não o antipadrão que a
   // regra aponta.
-  const [report, setReport]           = useState<ComplianceReport | null>(() => { seedLogsDemo(); return avaliarCompliance(); });
+  const [report, setReport]           = useState<ComplianceReport | null>(() => { if (IS_DEMO_MODE) seedLogsDemo(); return avaliarCompliance(); });
   const [logs, setLogs]               = useState<RegulatoryLog[]>(() => listarLogs({ limit: 100 }));
   const [consentimentos, setConsentimentos] = useState<ConsentRecord[]>(() => listarConsentimentos());
   const [integridade, setIntegridade] = useState<{ total: number; corrompidos: number } | null>(() => verificarIntegridadeLogs());
@@ -139,7 +140,7 @@ export default function RegulatorioPage() {
   // Rebusca manual (clique no botão de refresh) — evento, não efeito.
   const refresh = useCallback(async () => {
     setLoading(true);
-    seedLogsDemo();
+    if (IS_DEMO_MODE) seedLogsDemo();
     setReport(avaliarCompliance());
     setLogs(listarLogs({ limit: 100 }));
     setConsentimentos(listarConsentimentos());
@@ -205,7 +206,7 @@ export default function RegulatorioPage() {
           </div>
 
           {/* KPIs rápidos */}
-          <div className="grid grid-cols-5 gap-3 mt-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4">
             {[
               { label: 'Versão', value: `v${VERSAO_SISTEMA}`, icon: GitBranch, color: 'text-blue-600' },
               { label: 'Classe IEC 62304', value: `Classe ${IEC62304_CLASSE}`, icon: Microscope, color: 'text-violet-600' },
@@ -593,7 +594,7 @@ export default function RegulatorioPage() {
                   );
                 })}
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3">
                   <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">Versão</p>
                   <p className="text-sm font-bold text-slate-800 dark:text-slate-200">v{manifest.versao}</p>
@@ -776,7 +777,7 @@ export default function RegulatorioPage() {
         {tab === 'rastreabilidade' && (
           <div className="space-y-5">
             {/* Sumário */}
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 { tipo: 'requisito',       label: 'Requisitos',       cor: 'text-blue-600' },
                 { tipo: 'funcionalidade',  label: 'Funcionalidades',  cor: 'text-emerald-600' },
@@ -865,7 +866,7 @@ export default function RegulatorioPage() {
             </div>
 
             {/* KPIs dos logs */}
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 { label: 'Total',     valor: logs.length,                                              cor: 'text-slate-700 dark:text-slate-300' },
                 { label: 'Sucesso',   valor: logs.filter(l => l.resultado === 'sucesso').length,       cor: 'text-emerald-600' },

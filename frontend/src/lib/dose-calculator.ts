@@ -5,6 +5,7 @@
 
 import { calcularBSA as _calcularBSACore } from './dosing-engine';
 import type { FrequenciaDose, UnidadeDose } from './types';
+import { arredondarDose, interpretarDoseAdulto, limitesDeIdade, maximoDiarioMg, numeroBR, paraMg } from './dose-adulto';
 import { derivarAvaliacaoDose, type EstadoAvaliacaoDose, type LimitacaoDose } from './dose-estados';
 
 // ─── INTERFACES ───────────────────────────────────────────────
@@ -58,7 +59,8 @@ export function calcCrCl(params: PatientParams): CrClResult | null {
   // convenção de "não fabricar valor ausente/impossível" já usada em outros
   // motores clínicos do projeto.
   if (
-    params.idade <= 0 || params.idade > 120 ||
+    params.idade < 18 || params.idade > 120 ||   // Cockcroft-Gault foi derivada em adultos; em crianças usa-se Schwartz
+
     params.peso <= 0 || params.peso > 500 ||
     params.creatinina <= 0 || params.creatinina > 30 ||
     !Number.isFinite(params.idade) || !Number.isFinite(params.peso) || !Number.isFinite(params.creatinina)
@@ -420,15 +422,17 @@ export interface ParsedConcentration {
 
 export function parseConcentration(texto: string): ParsedConcentration {
   const t = texto.toLowerCase().trim();
+  // RM-108: "0,5 mg + 0,25 mg/mL": cada componente tem concentração própria; dividir pela de um só erraria o volume.
+  if (/\+/.test(t) && /\/\s*(?:\d+(?:[.,]\d+)*\s*)?ml/.test(t)) return { tipo: 'desconhecido', mg_por_unidade: 0, unidade_texto: '', texto_original: texto };
 
   // Fator gotas EXPLÍCITO na própria apresentação — único caso em que a
   // conversão para gotas é permitida (ver mg_por_gota acima).
-  const gotaDireta = t.match(/(\d+[\.,]?\d*)\s*mg\s*\/\s*gota/i);
-  const gotaIgual = t.match(/1\s*gota\s*=\s*(\d+[\.,]?\d*)\s*mg/i);
+  const gotaDireta = t.match(/(\d+(?:[.,]\d+)*)\s*mg\s*\/\s*gota/i);
+  const gotaIgual = t.match(/1\s*gota\s*=\s*(\d+(?:[.,]\d+)*)\s*mg/i);
   const mgPorGota = gotaDireta
-    ? parseFloat(gotaDireta[1].replace(',', '.'))
+    ? numeroBR(gotaDireta[1])
     : gotaIgual
-    ? parseFloat(gotaIgual[1].replace(',', '.'))
+    ? numeroBR(gotaIgual[1])
     : undefined;
   if (mgPorGota !== undefined) {
     return {
@@ -441,49 +445,56 @@ export function parseConcentration(texto: string): ParsedConcentration {
   }
 
   // Combinação "400/57 mg/5 mL" — usa o PRIMEIRO número (componente principal)
-  const liquidoCombinacao = t.match(/^(\d+[\.,]?\d*)\/(\d+[\.,]?\d*)\s*mg\s*\/\s*(\d+[\.,]?\d*)\s*mL/i);
+  const liquidoCombinacao = t.match(/^(\d+(?:[.,]\d+)*)\/(\d+(?:[.,]\d+)*)\s*mg\s*\/\s*(\d+(?:[.,]\d+)*)\s*mL/i);
   if (liquidoCombinacao) {
-    const mgPrincipal = parseFloat(liquidoCombinacao[1].replace(',', '.'));
-    const mlTotal = parseFloat(liquidoCombinacao[3].replace(',', '.'));
+    const mgPrincipal = numeroBR(liquidoCombinacao[1]);
+    const mlTotal = numeroBR(liquidoCombinacao[3]);
     const mgPorMl = mgPrincipal / mlTotal;
     return { tipo: 'liquido', mg_por_unidade: mgPorMl, mg_por_mL: mgPorMl, unidade_texto: 'mL', texto_original: texto };
   }
 
+  // RM-108: "50 mcg/mL", "100 mcg/2 mL" são líquidos — antes caíam em "comprimido".
+  const liquidoMcg = t.match(/(\d+(?:[.,]\d+)*)\s*mcg\s*\/\s*(\d+(?:[.,]\d+)*)?\s*ml/i);
+  if (liquidoMcg) {
+    const mgPorMl = numeroBR(liquidoMcg[1]) / 1000 / (liquidoMcg[2] ? numeroBR(liquidoMcg[2]) : 1);
+    return { tipo: 'liquido', mg_por_unidade: mgPorMl, mg_por_mL: mgPorMl, unidade_texto: 'mL', texto_original: texto };
+  }
+
   // Suspensão/solução simples: "250 mg/5 mL"
-  const liquidoSlash = t.match(/(\d+[\.,]?\d*)\s*mg\s*\/\s*(\d+[\.,]?\d*)\s*mL/i);
+  const liquidoSlash = t.match(/(\d+(?:[.,]\d+)*)\s*mg\s*\/\s*(\d+(?:[.,]\d+)*)\s*mL/i);
   if (liquidoSlash) {
-    const mgTotal = parseFloat(liquidoSlash[1].replace(',', '.'));
-    const mlTotal = parseFloat(liquidoSlash[2].replace(',', '.'));
+    const mgTotal = numeroBR(liquidoSlash[1]);
+    const mlTotal = numeroBR(liquidoSlash[2]);
     const mgPorMl = mgTotal / mlTotal;
     return { tipo: 'liquido', mg_por_unidade: mgPorMl, mg_por_mL: mgPorMl, unidade_texto: 'mL', texto_original: texto };
   }
 
   // Solução direta: "20 mg/mL"
-  const liquidoDireto = t.match(/(\d+[\.,]?\d*)\s*mg\s*\/\s*mL/i);
+  const liquidoDireto = t.match(/(\d+(?:[.,]\d+)*)\s*mg\s*\/\s*mL/i);
   if (liquidoDireto) {
-    const mgPorMl = parseFloat(liquidoDireto[1].replace(',', '.'));
+    const mgPorMl = numeroBR(liquidoDireto[1]);
     return { tipo: 'liquido', mg_por_unidade: mgPorMl, mg_por_mL: mgPorMl, unidade_texto: 'mL', texto_original: texto };
   }
 
   // mcg/jato (inalatório nasal/pulmonar) — exige 'jato' ou 'spray'; mcg sozinho é insuficiente
   // BUG CORRIGIDO: t.includes('mcg') era sempre true após o match, classificando tablets mcg como inalatório
-  const inalatorio = t.match(/(\d+[\.,]?\d*)\s*mcg/i);
+  const inalatorio = t.match(/(\d+(?:[.,]\d+)*)\s*mcg/i);
   if (inalatorio && (t.includes('jato') || t.includes('spray') || t.includes('/dose') || t.includes('inalacao'))) {
-    const mcg = parseFloat(inalatorio[1].replace(',', '.'));
+    const mcg = numeroBR(inalatorio[1]);
     return { tipo: 'inalatorio', mg_por_unidade: mcg / 1000, unidade_texto: 'jato', texto_original: texto };
   }
 
   // mcg sólido (ex: levotiroxina 50 mcg, vitamina D 1000 UI etc.) — não é inalatório
-  const solidoMcg = t.match(/(\d+[\.,]?\d*)\s*mcg/i);
+  const solidoMcg = t.match(/(\d+(?:[.,]\d+)*)\s*mcg/i);
   if (solidoMcg && !t.includes('mg')) {
-    const mcg = parseFloat(solidoMcg[1].replace(',', '.'));
+    const mcg = numeroBR(solidoMcg[1]);
     return { tipo: 'solido', mg_por_unidade: mcg / 1000, unidade_texto: 'comprimido', texto_original: texto };
   }
 
   // Sólido simples: "50 mg", "500 mg"
-  const solido = t.match(/(\d+[\.,]?\d*)\s*mg/i);
+  const solido = t.match(/(\d+(?:[.,]\d+)*)\s*mg/i);
   if (solido) {
-    const mg = parseFloat(solido[1].replace(',', '.'));
+    const mg = numeroBR(solido[1]);
     return { tipo: 'solido', mg_por_unidade: mg, unidade_texto: 'comprimido', texto_original: texto };
   }
 
@@ -580,20 +591,20 @@ export function parseFrequencia(texto: string): FrequenciaParseada {
     };
   }
 
-  // Dose única / administração isolada
-  if (/dose unica|bolus unico|administra[cç]?[aã]o unica/.test(t)) {
-    return { tipo: 'unica', tomadasDia: 1, calculavel: true, requerConfirmacao: false, texto_original: original };
-  }
-
   // Múltiplos regimes/vias combinados no mesmo campo ("|" ou " ou " como
   // separador) — ambíguo por construção; nunca escolher um lado
   // silenciosamente.
-  if (t.includes('|') || / ou /.test(t)) {
+  if (/[|→;]/.test(t) || / ou /.test(t)) {
     return {
       tipo: 'variavel', tomadasDia: null, calculavel: false, requerConfirmacao: true,
       motivo: 'Campo combina múltiplos regimes/vias possíveis — requer confirmação explícita de qual se aplica; nunca escolhido automaticamente.',
       texto_original: original,
     };
+  }
+
+  // Dose única / administração isolada
+  if (/dose unica|bolus unico|administra[cç]?[aã]o unica/.test(t)) {
+    return { tipo: 'unica', tomadasDia: 1, calculavel: true, requerConfirmacao: false, texto_original: original };
   }
 
   // Periodicidade NÃO diária: semanal, mensal, "a cada N dias/semanas/meses"
@@ -755,8 +766,14 @@ export function mapUnidadeParaContrato(unidadeTexto: string): UnidadeDose | null
 export interface FullDoseInput {
   molecula: string;
   alturaM?: number;  // metros — necessário para cálculo BSA (mg/m²)
-  dose_adulto: { habitual: string; min?: string; max: string; unidade: string; via: string; frequencias: string[]; instrucoes?: string };
+  dose_adulto: { habitual: string; min?: string; max: string; unidade: string; via: string; frequencias: string[]; instrucoes?: string; /** RM-108: faixa de ClCr (mL/min) em que este esquema é adequado: [mínimo inclusivo, máximo exclusivo ou null]. */ clcr?: [number, number | null] };
+  /** RM-108: formas farmacêuticas da marca escolhida; com a concentração, revelam apresentação de via diferente da do esquema. */
+  formas_apresentacao?: string[];
   dose_pediatrica?: { calculo: string; dose_por_kg: number; unidade: string; frequencia_divisoes: number; max_dose_dia: number; max_dose_dia_unidade: string; faixa_etaria: string; observacao?: string };
+  /** RM-108: marcador do cadastro; quando presente, o motor NÃO calcula para menores de 18 anos. */
+  uso_pediatrico?: 'nao_aplicavel';
+  /** RM-108: posologia que depende da apresentação escolhida (ex.: amoxicilina-clavulanato 500/125 = 8/8h). Tem precedência sobre `dose_adulto`. */
+  posologia_por_concentracao?: PosologiaPorConcentracao[];
   ajuste_renal?: { normal: string; tfg_60_30: string; tfg_30_15: string; tfg_lt_15: string; dialisavel: boolean };
   ajuste_hepatico?: { child_a: string; child_b: string; child_c: string };
   alertas_especiais: string[];
@@ -764,17 +781,28 @@ export interface FullDoseInput {
   uso_lactante: string;
 }
 
+export interface PosologiaPorConcentracao { concentracoes: string[]; habitual: string; frequencias: string[]; instrucoes?: string }
+
 export interface FullDoseResult {
   population: PopulationProfile;
+  /** 0 quando a dose não pôde ser calculada com segurança (ver `dose_nao_calculavel` e `alertas`). */
   dose_por_tomada: number;
   dose_unidade: string;
   volume_por_tomada?: number;      // mL, se líquido
   gotas_por_tomada?: number;       // só calculado quando a apresentação declara um fator mg/gota explícito (ver ParsedConcentration.mg_por_gota) — nunca um padrão assumido de 20 gotas/mL
   bsa_m2?: number;                 // superfície corporal, se calculada
   frequencia: string;
+  /** Tomadas por DIA. 0 quando indeterminada OU quando a periodicidade não é diária (ver `periodicidade`). */
   tomadas_dia: number;
   /** RM-84: faixa candidata (ex.: [3,4] para "3–4x/dia") quando a frequência cadastrada é uma faixa reconhecida — usada pela UI para oferecer confirmação manual, nunca para adivinhar automaticamente. */
   tomadas_faixa?: [number, number];
+  /** RM-108: periodicidade real. `nao_diaria` (semanal, mensal…) e `unica` NUNCA são exibidas como "1x/dia"; `frequencia` traz o texto cadastrado. */
+  periodicidade: 'diaria' | 'nao_diaria' | 'unica' | 'indeterminada';
+  /** RM-108: faixa de dose por administração (ou por kg/m²) cadastrada, à espera da escolha do médico. O motor nunca assume o mínimo. */
+  dose_faixa?: { min: number; max: number; rotulo: string };
+  /** RM-108: motivo pelo qual a dose não foi calculada (texto do cadastro com vários esquemas, unidade incoerente, sem regra pediátrica etc.). */
+  dose_nao_calculavel?: string;
+  /** Total diário; 0 quando não calculado ou quando não se aplica (periodicidade não diária / dose única). */
   dose_total_dia: number;
   posologia_sugerida: string;
   passo_a_passo: string[];
@@ -784,10 +812,7 @@ export interface FullDoseResult {
   limitado_por_dose_max: boolean;
   // RM-78: distingue "dose_total_dia é 0 porque a frequência não pôde ser
   // determinada com segurança" (PRN/contínuo/variável/texto não reconhecido)
-  // de "dose_total_dia foi limitada por exceder o máximo diário" — as duas
-  // situações setavam a MESMA flag (`limitado_por_dose_max`), fazendo a UI
-  // rotular "0 mL/dia" incorretamente como "(limitado ao máximo)" quando na
-  // verdade o cálculo nunca ocorreu por falta de frequência confiável.
+  // de "dose_total_dia foi limitada por exceder o máximo diário".
   frequencia_indeterminada: boolean;
   fonte: 'pediatrica_mg_kg' | 'pediatrica_mg_m2' | 'pediatrica_mcg_kg' | 'pediatrica_UI_kg' | 'pediatrica_fixa' | 'adulto_fixo' | 'adulto_mg_kg' | 'bsa';
   // ── RM-107.1.1-A (ADITIVO, informativo): descreve a situação da avaliação sem alterar nenhum valor acima. ──
@@ -800,6 +825,46 @@ export interface FullDoseResult {
   limitacoes: LimitacaoDose[];
 }
 
+type FonteDoseC = FullDoseResult['fonte'];
+/** Tipos de cálculo pediátrico que o motor sabe executar. Qualquer outro texto (ataque, dose por faixa, jatos…) ⇒ não calcula. */
+const CALCULO_PED: Record<string, { base: 'kg' | 'm2' | 'fixa'; por: 'dia' | 'dose'; fonte: FonteDoseC }> = {
+  'mg/m²': { base: 'm2', por: 'dia', fonte: 'pediatrica_mg_m2' }, 'mcg/m²': { base: 'm2', por: 'dia', fonte: 'pediatrica_mg_m2' },
+  'mcg/kg': { base: 'kg', por: 'dia', fonte: 'pediatrica_mcg_kg' }, 'mcg/kg/dia': { base: 'kg', por: 'dia', fonte: 'pediatrica_mcg_kg' },
+  'UI/kg': { base: 'kg', por: 'dia', fonte: 'pediatrica_UI_kg' }, 'UI/kg/dia': { base: 'kg', por: 'dia', fonte: 'pediatrica_UI_kg' },
+  'mg/kg/dose': { base: 'kg', por: 'dose', fonte: 'pediatrica_mg_kg' }, 'mg/kg/dia': { base: 'kg', por: 'dia', fonte: 'pediatrica_mg_kg' },
+  dose_fixa: { base: 'fixa', por: 'dia', fonte: 'pediatrica_fixa' },
+};
+const PESO_MINIMO_DOSE_ADULTA_ADOLESCENTE_KG = 40;
+const rotuloFrequencia = (n: number): string => n === 1 ? '1x/dia' : n === 2 ? 'a cada 12 horas' : n === 3 ? 'a cada 8 horas' : n === 4 ? 'a cada 6 horas' : `${n}x/dia`;
+/** Texto de ajuste renal/hepático que PROÍBE o uso (não só reduz a dose). */
+const ajusteProibe = (t: string): boolean => /contra-?indicad|n[aã]o (?:usar|utilizar|administrar)|\bevitar\b(?! doses| uso prolongado)/i.test(t) && !/n[aã]o (?:é |e )?contra-?indicad|sem contra-?indica/i.test(t);
+
+/**
+ * RM-108 (fiscalização): com TFG < 30, texto que muda a dose BLOQUEIA o número. Antes só avisava, e a enoxaparina saía com o dobro da dose diária da bula.
+ * Só é neutro o texto que começa sem pedir mudança e não traz redução, máximo, intervalo ou dose.
+ */
+const ajusteNeutro = (t: string): boolean =>
+  /^\s*(?:sem (?:ajuste|necessidade)|(?:pode necessitar )?doses maiores)/i.test(t)
+  || (/^\s*(?:n[aã]o se aplica|n[aã]o (?:requer|necessita)|dose (?:padr[aã]o|plena|usual|habitual|conforme)|cautela|usar com cautela|monitorar|titular|vigiar|observar|guiar|dados limitados)/i.test(t)
+    && !/reduz|metade|m[aá]x|interval|menor dose|dose menor|\d\s*%|\d\s*(?:mg|mcg|g|ui)\b/i.test(t));
+
+const RE_INJETAVEL = /inje[tc]|ampola|\bIV\b|\bIM\b|liofilizad|lipossomal|desoxicolato|carboximaltose|sacarato|seringa/i;
+const RE_ORAL = /comprimido|c[aá]psula|dr[aá]gea|xarope|gotas|\boral\b|sach[eê]|\bVO\b/i;
+/** Via incompatível entre a apresentação escolhida e o esquema. `null` = compatível ou indeterminável (forma mista ou não declarada). */
+function viaIncompativel(via: string, concentracao: string, formas: string[] | undefined): string | null {
+  const daConcentracao = RE_INJETAVEL.test(concentracao) !== RE_ORAL.test(concentracao);
+  const textos = daConcentracao ? [concentracao] : (formas ?? []);
+  if (textos.length === 0) return null;
+  if (via === 'VO' && textos.every(t => RE_INJETAVEL.test(t) && !RE_ORAL.test(t))) return 'a apresentação escolhida é injetável e a posologia cadastrada é oral';
+  if ((via === 'IV' || via === 'IM' || via === 'SC') && textos.every(t => RE_ORAL.test(t) && !RE_INJETAVEL.test(t))) return `a apresentação escolhida é oral e a posologia cadastrada é ${via}`;
+  return null;
+}
+
+/**
+ * RM-108 — motor da tela de prescrição. Princípio: FALHA FECHADA. Só há dose quando valor, unidade, base (kg/m²/dia), população e apresentação são
+ * inequívocos; caso contrário o resultado vem com 🚨 (que desabilita "Aplicar"), sem número, com o texto do cadastro e o motivo.
+ * Criança (< 12 anos) sem regra pediátrica utilizável NUNCA recebe a dose de adulto.
+ */
 export function calcFullDose(
   drug: FullDoseInput,
   idadeAnos: number,
@@ -810,11 +875,10 @@ export function calcFullDose(
   gestante?: boolean,
   lactante?: boolean,
   alturaM?: number,  // opcional: habilita cálculo BSA para mg/m²
-  // RM-84: quando a frequência cadastrada é uma faixa/variável (ex.: "3–4x/dia")
-  // e não pode ser determinada automaticamente (ver `frequencia_indeterminada`
-  // abaixo), o médico pode CONFIRMAR explicitamente qual valor usar — isso
-  // nunca é adivinhado pelo motor, só aceito quando informado aqui.
+  // RM-84: frequência confirmada explicitamente pelo médico quando o cadastro traz faixa/variável — nunca adivinhada.
   frequenciaConfirmadaTomadasDia?: number,
+  // RM-108: dose escolhida pelo médico DENTRO da faixa cadastrada (mesma unidade da faixa: por tomada, por dia, por kg ou por m²).
+  doseEscolhidaNaFaixa?: number,
 ): FullDoseResult {
   const profile = classifyPopulation(idadeAnos);
   const conc = parseConcentration(concentracaoSelecionada);
@@ -836,237 +900,226 @@ export function calcFullDose(
   // Alertas especiais relevantes
   drug.alertas_especiais.filter(a => a.startsWith('⚠') || a.startsWith('🚨')).forEach(a => alertas.push(a));
 
-  // Ajuste renal
+  // Ajuste renal — a dose calculada abaixo NÃO é ajustada automaticamente; o texto precisa ser aplicado pelo médico.
   let ajusteRenalTexto: string | undefined;
+  let bloqueioRenal: string | undefined;
+  const faixaClcr = drug.dose_adulto.clcr;
+  const esquemaRenalAdequado = faixaClcr !== undefined && crcl !== undefined && crcl >= faixaClcr[0] && (faixaClcr[1] === null || crcl < faixaClcr[1]);
+  const rotuloFaixa = faixaClcr ? (faixaClcr[1] === null ? `ClCr de ${faixaClcr[0]} mL/min ou mais` : `ClCr de ${faixaClcr[0]} a ${Math.floor(faixaClcr[1])} mL/min`) : '';
+  if (faixaClcr && crcl === undefined) alertas.push(`⚠ FUNÇÃO RENAL não informada: este esquema vale para ${rotuloFaixa}.`);
+  else if (faixaClcr && !esquemaRenalAdequado) bloqueioRenal = `este esquema vale para ${rotuloFaixa}; o paciente tem ${arredondarDose(crcl!)} mL/min. Escolha outro esquema ou defina a dose pela bula.`;
   if (crcl !== undefined && drug.ajuste_renal) {
-    if (crcl < 15) ajusteRenalTexto = `TFG < 15: ${drug.ajuste_renal.tfg_lt_15}`;
-    else if (crcl < 30) ajusteRenalTexto = `TFG 15–30: ${drug.ajuste_renal.tfg_30_15}`;
-    else if (crcl < 60) ajusteRenalTexto = `TFG 30–60: ${drug.ajuste_renal.tfg_60_30}`;
-    else ajusteRenalTexto = `TFG ≥ 60: ${drug.ajuste_renal.normal}`;
-    if (crcl < 60) alertas.push(`⚠ Ajuste renal necessário: ${ajusteRenalTexto}`);
+    const [rot, txt] = crcl < 15 ? ['TFG < 15', drug.ajuste_renal.tfg_lt_15] : crcl < 30 ? ['TFG 15–30', drug.ajuste_renal.tfg_30_15]
+      : crcl < 60 ? ['TFG 30–60', drug.ajuste_renal.tfg_60_30] : ['TFG ≥ 60', drug.ajuste_renal.normal];
+    ajusteRenalTexto = `${rot}: ${txt}`;
+    if (esquemaRenalAdequado) { if (crcl < 60) alertas.push(`⚠ FUNÇÃO RENAL: esquema próprio para ${rotuloFaixa}. Cadastro: ${ajusteRenalTexto}`); }
+    else if (crcl < 30 && !ajusteProibe(txt) && !ajusteNeutro(txt)) {
+      bloqueioRenal ??= `a função renal exige mudar a dose (${ajusteRenalTexto}). O sistema não faz esse ajuste sozinho: escolha um esquema renal, se houver, ou defina a dose pela bula.`;
+    } else if (crcl < 60) alertas.push(ajusteProibe(txt) ? `🚨 FUNÇÃO RENAL: ${ajusteRenalTexto}` : `⚠ Ajuste renal necessário (a dose calculada abaixo NÃO está ajustada): ${ajusteRenalTexto}`);
   }
+
+  // RM-108: ausência de dado nunca passa em silêncio (ausência de dado ≠ ausência de ajuste).
+  if (crcl !== undefined && crcl < 60 && !drug.ajuste_renal) alertas.push(`⚠ FUNÇÃO RENAL: ClCr ${arredondarDose(crcl)} mL/min e não há dado de ajuste renal cadastrado para ${drug.molecula}. Confira a bula.`);
 
   // Ajuste hepático
   let ajusteHepaticoTexto: string | undefined;
   if (childPugh && drug.ajuste_hepatico) {
-    const textos: Record<string, string> = { A: drug.ajuste_hepatico.child_a, B: drug.ajuste_hepatico.child_b, C: drug.ajuste_hepatico.child_c };
-    ajusteHepaticoTexto = `Child-Pugh ${childPugh}: ${textos[childPugh]}`;
-    if (childPugh !== 'A') alertas.push(`⚠ Ajuste hepático: ${ajusteHepaticoTexto}`);
+    const txt = { A: drug.ajuste_hepatico.child_a, B: drug.ajuste_hepatico.child_b, C: drug.ajuste_hepatico.child_c }[childPugh];
+    ajusteHepaticoTexto = `Child-Pugh ${childPugh}: ${txt}`;
+    if (ajusteProibe(txt)) alertas.push(`🚨 FUNÇÃO HEPÁTICA: ${ajusteHepaticoTexto}`);
+    else if (childPugh !== 'A') alertas.push(`⚠ Ajuste hepático (a dose calculada abaixo NÃO está ajustada): ${ajusteHepaticoTexto}`);
+  } else if (childPugh && childPugh !== 'A') {
+    alertas.push(`⚠ FUNÇÃO HEPÁTICA: Child-Pugh ${childPugh} e não há dado de ajuste hepático cadastrado para ${drug.molecula}. Confira a bula.`);
   }
 
-  // Cálculo de dose
-  let dosePorTomada: number;
-  let doseUnidade: string;
-  let tomadas: number;
-  let doseTotalDia: number;
+  let dosePorTomada = 0;
+  let doseUnidade = drug.dose_adulto.unidade;
+  let tomadas = 0;
+  let doseTotalDia = 0;
   let limitado = false;
   let frequenciaIndeterminada = false;
   let tomadasFaixa: [number, number] | undefined;
-  let fonte: FullDoseResult['fonte'];
-
-  // Helper: converte max_dose_dia para mg absoluto conforme a unidade declarada
-  function maxAbsoluto(ped: { max_dose_dia: number; max_dose_dia_unidade: string }): number {
-    return ped.max_dose_dia_unidade.includes('/kg') ? ped.max_dose_dia * pesoKg : ped.max_dose_dia;
-  }
-
-  const usarPediatrica = profile.usar_dose_pediatrica && drug.dose_pediatrica && drug.dose_pediatrica.dose_por_kg > 0;
+  let periodicidade: FullDoseResult['periodicidade'] = 'diaria';
+  let freqTextoCadastro = '';
+  let doseFaixa: FullDoseResult['dose_faixa'];
+  let doseNaoCalculavel: string | undefined;
+  let fonte: FonteDoseC = 'adulto_fixo';
   let bsaM2: number | undefined;
   let bloqueadoPorAlturaAusente = false;
 
-  if (usarPediatrica && drug.dose_pediatrica) {
-    const ped = drug.dose_pediatrica;
-    const maxDiaAbs = maxAbsoluto(ped);
-    doseUnidade = ped.unidade;
-    tomadas = ped.frequencia_divisoes;
+  const bloquear = (motivo: string) => {
+    doseNaoCalculavel = motivo; dosePorTomada = 0; doseTotalDia = 0;
+    passos.push(`🚨 Dose NÃO calculada: ${motivo}`);
+    alertas.push(`🚨 BLOQUEADO: ${motivo}`);
+  };
+  const superficie = (tipo: string): number | undefined => {
+    if (!alturaFinal || alturaFinal <= 0) {
+      // UNIT-AUDIT-01: sem altura nunca há dose substituta.
+      bloqueadoPorAlturaAusente = true; limitado = true;
+      passos.push(`🚨 Cálculo ${tipo}: altura é OBRIGATÓRIA para calcular a superfície corporal — dose não pode ser calculada sem ela.`);
+      alertas.push(`🚨 BLOQUEADO: informe a altura do paciente para calcular a dose por superfície corporal (${tipo}). Nunca aplicar a dose adulta em substituição.`);
+      return undefined;
+    }
+    const r = calcBSA(pesoKg, alturaFinal > 10 ? alturaFinal : alturaFinal * 100); // aceita m ou cm
+    bsaM2 = r.bsa; r.passo_a_passo.forEach(p => passos.push(p));
+    return r.bsa;
+  };
 
-    if (ped.calculo === 'mg/m²' || ped.calculo === 'mcg/m²') {
-      // Dose por superfície corporal — requer altura
-      if (!alturaFinal || alturaFinal <= 0) {
-        // Correção UNIT-AUDIT-01 (auditoria RM-36 — crítico): sem altura, o
-        // código antes substituía SILENCIOSAMENTE a dose pediátrica por
-        // superfície corporal (mg/m² — usada em quimioterápicos) pela DOSE
-        // ADULTA INTEIRA, com um alerta prefixado "⚠" (aviso, não crítico).
-        // `DoseCalcCard.tsx` só desabilita o botão "Aplicar" quando existe
-        // um alerta prefixado "🚨" (`hasCritical`) — um alerta "⚠" mantinha
-        // o botão HABILITADO, permitindo ao médico aplicar uma dose adulta
-        // de quimioterápico em uma criança com um clique. Corrigido para
-        // NUNCA calcular uma dose substituta: bloqueia o cálculo e emite um
-        // alerta 🚨 (crítico), desabilitando o botão de aplicar.
-        passos.push(`🚨 Cálculo ${ped.calculo}: altura é OBRIGATÓRIA para calcular a superfície corporal — dose não pode ser calculada sem ela.`);
-        alertas.push(`🚨 BLOQUEADO: informe a altura do paciente para calcular a dose por superfície corporal (${ped.calculo}). Nunca aplicar a dose adulta em substituição.`);
-        dosePorTomada = 0;
-        doseUnidade = ped.unidade;
+  const ped = drug.dose_pediatrica;
+  const regraPed = ped && ped.dose_por_kg > 0 ? CALCULO_PED[ped.calculo] : undefined;
+  const usarPediatrica = profile.usar_dose_pediatrica && !!regraPed;
+
+  if (!Number.isFinite(pesoKg) || pesoKg <= 0 || pesoKg > 500 || !Number.isFinite(idadeAnos) || idadeAnos < 0 || idadeAnos > 130) {
+    bloquear('idade ou peso inválidos.');
+  } else if (profile.usar_dose_pediatrica && !usarPediatrica) {
+    // D1 (RM-107.1): antes caía na dose de ADULTO. Agora nunca.
+    fonte = 'pediatrica_fixa';
+    bloquear(drug.uso_pediatrico === 'nao_aplicavel'
+      ? `${drug.molecula} não tem uso pediátrico estabelecido nesta base. A dose de adulto não é aplicada a crianças.`
+      : `não há regra pediátrica calculável cadastrada para ${drug.molecula}. A dose de adulto não é aplicada a crianças: defina a dose pela bula/referência pediátrica.`);
+    if (ped?.faixa_etaria) passos.push(`ℹ Texto pediátrico cadastrado: ${ped.faixa_etaria}${ped.observacao ? ` — ${ped.observacao}` : ''}`);
+  } else if (usarPediatrica && ped && regraPed) {
+    fonte = regraPed.fonte;
+    const limites = limitesDeIdade(ped.faixa_etaria);
+    const un = ped.unidade.trim().split('/')[0];
+    doseUnidade = un;
+    if (/\s/.test(ped.unidade.trim())) {
+      bloquear(`a regra pediátrica cadastrada ("${ped.unidade}") exige esquema próprio (ataque/manutenção/via) e não é calculada automaticamente.`);
+    } else if (!limites) {
+      bloquear('a regra pediátrica cadastrada não declara idade mínima de forma interpretável.');
+    } else if (idadeAnos < limites.minAnos || (limites.maxAnos !== undefined && idadeAnos > limites.maxAnos + 1)) {
+      bloquear(`idade fora da faixa da regra pediátrica cadastrada (${ped.faixa_etaria.split(/[:.;|]/)[0].trim()}).`);
+    } else {
+      const sc = regraPed.base === 'm2' ? superficie(ped.calculo) : undefined;
+      if (regraPed.base !== 'm2' || sc !== undefined) {
+        const fator = regraPed.base === 'kg' ? pesoKg : regraPed.base === 'm2' ? sc! : 1;
+        const maxDia = ped.max_dose_dia_unidade.includes('/kg') ? ped.max_dose_dia * pesoKg : ped.max_dose_dia;
+        const bruta = ped.dose_por_kg * fator;
+        const totalBruto = regraPed.por === 'dose' ? bruta * ped.frequencia_divisoes : bruta;
         tomadas = ped.frequencia_divisoes;
-        doseTotalDia = 0;
-        fonte = 'pediatrica_mg_m2';
-        limitado = true;
-        bloqueadoPorAlturaAusente = true;
-      } else {
-        const alturaCm = alturaFinal > 10 ? alturaFinal : alturaFinal * 100; // aceita m ou cm
-        const bsaResult = calcBSA(pesoKg, alturaCm);
-        bsaM2 = bsaResult.bsa;
-        fonte = 'pediatrica_mg_m2';
-
-        bsaResult.passo_a_passo.forEach(p => passos.push(p));
-        const doseCalc = Math.round(ped.dose_por_kg * bsaM2 * 10) / 10;
-        limitado = doseCalc > maxDiaAbs;
-        doseTotalDia = Math.round(Math.min(doseCalc, maxDiaAbs) * 10) / 10;
-        dosePorTomada = Math.round((doseTotalDia / tomadas) * 10) / 10;
-        passos.push(`Dose: ${ped.dose_por_kg} ${ped.unidade}/m² × ${bsaM2} m² = ${doseCalc.toFixed(1)} ${ped.unidade}/dia`);
+        limitado = totalBruto > maxDia;
+        doseTotalDia = arredondarDose(Math.min(totalBruto, maxDia));
+        dosePorTomada = arredondarDose(Math.min(totalBruto, maxDia) / tomadas);
+        const sufixo = regraPed.base === 'kg' ? '/kg' : regraPed.base === 'm2' ? '/m²' : '';
+        passos.push(`Dose pediátrica: ${ped.dose_por_kg} ${un}${sufixo}/${regraPed.por}`);
+        if (regraPed.base !== 'fixa') passos.push(`Dose calculada: ${ped.dose_por_kg} × ${regraPed.base === 'kg' ? `${pesoKg} kg` : `${sc} m²`} = ${arredondarDose(bruta)} ${un}/${regraPed.por}`);
+        if (limitado) {
+          passos.push(`⚠ Excede dose máxima (${ped.max_dose_dia} ${ped.max_dose_dia_unidade}) → usando ${doseTotalDia} ${un}/dia`);
+          alertas.push(`⚠ Dose máxima aplicada: ${ped.max_dose_dia} ${ped.max_dose_dia_unidade}`);
+        } else {
+          passos.push(`Abaixo da dose máxima cadastrada (${ped.max_dose_dia} ${ped.max_dose_dia_unidade})`);
+        }
+        passos.push(`Divisão: ${doseTotalDia} ÷ ${tomadas} tomadas = ${dosePorTomada} ${un}/dose (${rotuloFrequencia(tomadas)})`);
+        // Um adulto nunca deve receber menos que uma criança: dose por kg acima da habitual de adulto é sinalizada.
+        const adulto = interpretarDoseAdulto(drug.dose_adulto.habitual, drug.dose_adulto.unidade);
+        const tetoAdulto = adulto.calculavel && adulto.base === 'absoluta' && !adulto.total_do_dia ? paraMg(adulto.faixa?.[1] ?? adulto.valor!, adulto.unidade) : undefined;
+        const mg = paraMg(dosePorTomada, un);
+        if (tetoAdulto !== undefined && mg !== undefined && mg > tetoAdulto) alertas.push(`⚠ A dose por tomada calculada (${dosePorTomada} ${un}) é maior que a dose habitual de adulto cadastrada (${drug.dose_adulto.habitual}). Confira antes de aplicar.`);
       }
-    } else if (ped.calculo === 'mcg/kg' || ped.calculo === 'mcg/kg/dia') {
-      fonte = 'pediatrica_mcg_kg';
-      const calculada = Math.round(ped.dose_por_kg * pesoKg * 10) / 10;
-      limitado = calculada > maxDiaAbs;
-      doseTotalDia = Math.round(Math.min(calculada, maxDiaAbs) * 10) / 10;
-      dosePorTomada = Math.round((doseTotalDia / tomadas) * 10) / 10;
-      passos.push(`Dose pediátrica: ${ped.dose_por_kg} ${ped.unidade}/kg/dia`);
-      passos.push(`Dose calculada: ${ped.dose_por_kg} × ${pesoKg} kg = ${calculada.toFixed(1)} ${ped.unidade}/dia`);
-    } else if (ped.calculo === 'UI/kg' || ped.calculo === 'UI/kg/dia') {
-      fonte = 'pediatrica_UI_kg';
-      const calculada = Math.round(ped.dose_por_kg * pesoKg * 10) / 10;
-      limitado = calculada > maxDiaAbs;
-      doseTotalDia = Math.round(Math.min(calculada, maxDiaAbs) * 10) / 10;
-      dosePorTomada = Math.round((doseTotalDia / tomadas) * 10) / 10;
-      passos.push(`Dose pediátrica: ${ped.dose_por_kg} UI/kg/dia`);
-      passos.push(`Dose calculada: ${ped.dose_por_kg} × ${pesoKg} kg = ${calculada.toFixed(1)} UI/dia`);
-    } else if (ped.calculo === 'dose_fixa') {
-      // Dose fixa absoluta (não por kg) — dose_por_kg é o valor absoluto da dose
-      fonte = 'pediatrica_fixa';
-      doseTotalDia = Math.round(Math.min(ped.dose_por_kg, maxDiaAbs) * 10) / 10;
-      limitado = ped.dose_por_kg > maxDiaAbs;
-      dosePorTomada = Math.round((doseTotalDia / tomadas) * 10) / 10;
-      passos.push(`Dose fixa pediátrica: ${ped.dose_por_kg} ${ped.unidade}/dia`);
-    } else if (ped.calculo === 'mg/kg/dose') {
-      fonte = 'pediatrica_mg_kg';
-      // dose_por_kg é POR DOSE, não por dia
-      const dosePorDoseCalc = Math.round(ped.dose_por_kg * pesoKg * 10) / 10;
-      const totalDiaCalc = dosePorDoseCalc * tomadas;
-      limitado = totalDiaCalc > maxDiaAbs;
-      dosePorTomada = limitado ? Math.round((maxDiaAbs / tomadas) * 10) / 10 : dosePorDoseCalc;
-      doseTotalDia = Math.round(Math.min(totalDiaCalc, maxDiaAbs) * 10) / 10;
-      passos.push(`Dose pediátrica: ${ped.dose_por_kg} ${ped.unidade}/kg/dose`);
-      passos.push(`Dose calculada: ${ped.dose_por_kg} × ${pesoKg} kg = ${dosePorDoseCalc.toFixed(1)} ${ped.unidade}/dose`);
-    } else {
-      // mg/kg/dia (padrão)
-      fonte = 'pediatrica_mg_kg';
-      const calculada = Math.round(ped.dose_por_kg * pesoKg * 10) / 10;
-      limitado = calculada > maxDiaAbs;
-      doseTotalDia = Math.round(Math.min(calculada, maxDiaAbs) * 10) / 10;
-      dosePorTomada = Math.round((doseTotalDia / tomadas) * 10) / 10;
-      passos.push(`Dose pediátrica: ${ped.dose_por_kg} ${ped.unidade}/kg/dia`);
-      passos.push(`Dose calculada: ${ped.dose_por_kg} × ${pesoKg} kg = ${calculada.toFixed(1)} ${ped.unidade}/dia`);
     }
-
-    if (!bloqueadoPorAlturaAusente) {
-      if (limitado) {
-        passos.push(`⚠ Excede dose máxima (${ped.max_dose_dia} ${ped.max_dose_dia_unidade}) → usando ${doseTotalDia} ${ped.unidade}/dia`);
-        alertas.push(`⚠ Dose máxima aplicada: ${ped.max_dose_dia} ${ped.max_dose_dia_unidade}`);
-      } else {
-        passos.push(`✓ Dentro da dose máxima (${ped.max_dose_dia} ${ped.max_dose_dia_unidade})`);
-      }
-      const freqLabel = tomadas === 1 ? '1x/dia' : tomadas === 2 ? '12/12h' : tomadas === 3 ? '8/8h' : tomadas === 4 ? '6/6h' : `${tomadas}x/dia`;
-      passos.push(`Divisão: ${doseTotalDia.toFixed(1)} ÷ ${tomadas} tomadas = ${dosePorTomada} ${doseUnidade}/dose (${freqLabel})`);
-    }
-
-    // Nota pediátrica extra (faixa etária / observações)
-    if (drug.dose_pediatrica?.faixa_etaria) {
-      passos.push(`ℹ ${drug.dose_pediatrica.faixa_etaria}`);
-    }
+    passos.push(`ℹ ${ped.faixa_etaria}`);
   } else {
-    // Dose adulto (inclui pediátrico sem dose_por_kg, ex: dose fixa por faixa / jatos)
-    dosePorTomada = parseFloat(drug.dose_adulto.habitual) || 0;
-    doseUnidade = drug.dose_adulto.unidade;
-    fonte = 'adulto_fixo';
-
-    const freqStr = drug.dose_adulto.frequencias[0] ?? '';
-    const freqParsed = parseFrequencia(freqStr);
-    tomadasFaixa = freqParsed.tomadasFaixa;
-
-    if (freqParsed.calculavel && freqParsed.tomadasDia !== null) {
-      tomadas = freqParsed.tomadasDia;
-      doseTotalDia = dosePorTomada * tomadas;
-      passos.push(`Dose habitual: ${dosePorTomada} ${doseUnidade} — ${freqStr || '1x/dia'}`);
-      passos.push(`Máximo: ${drug.dose_adulto.max} ${doseUnidade}`);
-    } else if (frequenciaConfirmadaTomadasDia && frequenciaConfirmadaTomadasDia > 0) {
-      // RM-84: o médico confirmou explicitamente qual valor usar dentro da
-      // faixa/variável cadastrada — a dose por administração continua a
-      // mesma (já calculada acima), só a MULTIPLICAÇÃO pela frequência deixa
-      // de estar bloqueada. Nunca aceito silenciosamente: só chega aqui
-      // quando o chamador (UI) passou um valor que o médico escolheu.
-      tomadas = frequenciaConfirmadaTomadasDia;
-      doseTotalDia = dosePorTomada * tomadas;
-      passos.push(`Dose habitual: ${dosePorTomada} ${doseUnidade} — ${freqStr || '1x/dia'}`);
-      passos.push(`✓ Frequência confirmada manualmente: ${tomadas}x/dia (cadastro original: "${freqStr}")`);
-      passos.push(`Máximo: ${drug.dose_adulto.max} ${doseUnidade}`);
-    } else {
-      // Resolução do risco de fallback silencioso de frequência (auditoria
-      // RM-36): NUNCA assumir tomadas=1 quando a frequência não pode ser
-      // determinada com segurança (PRN, uso contínuo, esquema variável/
-      // ambíguo ou texto não reconhecido) — bloquear o cálculo da dose
-      // TOTAL diária e exigir confirmação humana explícita, em vez de
-      // arriscar subestimar (ou superestimar) a dose real do paciente.
-      tomadas = 0;
-      doseTotalDia = 0;
-      limitado = true;
-      frequenciaIndeterminada = true;
-      passos.push(`🚨 Frequência "${freqStr || '(não informada)'}" não pôde ser determinada automaticamente (tipo: ${freqParsed.tipo}) — dose TOTAL DIÁRIA NÃO calculada.`);
-      if (freqParsed.motivo) passos.push(freqParsed.motivo);
-      passos.push(`Dose por administração: ${dosePorTomada} ${doseUnidade} (frequência a confirmar antes de aplicar)`);
-      passos.push(`Máximo: ${drug.dose_adulto.max} ${doseUnidade}`);
-      alertas.push(`🚨 BLOQUEADO: confirme manualmente a frequência de "${drug.molecula}" (frequência cadastrada: "${freqStr || 'não informada'}") antes de calcular/aplicar a dose total diária. Nunca assumir 1x/dia por padrão.`);
+    // ── Adolescente (12–17), adulto e idoso ──
+    if (idadeAnos < 18) {
+      if (drug.uso_pediatrico === 'nao_aplicavel') alertas.push(`🚨 USO EM MENOR DE 18 ANOS: ${drug.molecula} não tem uso pediátrico estabelecido nesta base.`);
+      else if (pesoKg < PESO_MINIMO_DOSE_ADULTA_ADOLESCENTE_KG) alertas.push(`🚨 ADOLESCENTE COM ${pesoKg} kg: a dose de adulto não é aplicada automaticamente abaixo de ${PESO_MINIMO_DOSE_ADULTA_ADOLESCENTE_KG} kg. Calcule por peso pela bula/referência pediátrica.`);
+      else alertas.push('⚠ Adolescente: a dose abaixo é a de ADULTO. Confirme na bula se é aplicável a esta idade.');
     }
+    const especifica = drug.posologia_por_concentracao?.find(p => p.concentracoes.includes(concentracaoSelecionada));
+    const habitual = especifica?.habitual ?? drug.dose_adulto.habitual;
+    freqTextoCadastro = (especifica?.frequencias ?? drug.dose_adulto.frequencias)[0] ?? '';
+    if (especifica) passos.push(`Posologia específica desta apresentação: ${habitual} — ${freqTextoCadastro}${especifica.instrucoes ? ` (${especifica.instrucoes})` : ''}`);
 
-    // Mostrar faixa pediátrica como nota quando há dados mas não são por kg
-    if (profile.usar_dose_pediatrica && drug.dose_pediatrica?.faixa_etaria) {
-      passos.push(`ℹ Posologia pediátrica (dose fixa/faixa): ${drug.dose_pediatrica.faixa_etaria}`);
+    const interp = interpretarDoseAdulto(habitual, drug.dose_adulto.unidade);
+    const freq = parseFrequencia(freqTextoCadastro);
+    tomadasFaixa = freq.tomadasFaixa;
+    if (freq.tipo === 'nao_diaria') periodicidade = 'nao_diaria';
+    else if (freq.tipo === 'unica') periodicidade = 'unica';
+    else if (freq.calculavel && freq.tomadasDia !== null) tomadas = freq.tomadasDia;
+    else if (frequenciaConfirmadaTomadasDia && frequenciaConfirmadaTomadasDia > 0) {
+      tomadas = frequenciaConfirmadaTomadasDia;
+      passos.push(`✓ Frequência confirmada manualmente: ${tomadas}x/dia (cadastro original: "${freqTextoCadastro}")`);
+    } else { periodicidade = 'indeterminada'; frequenciaIndeterminada = true; }
+
+    if (!interp.calculavel) {
+      bloquear(`${interp.motivo} Cadastro: "${habitual}".`);
+    } else {
+      doseUnidade = interp.unidade;
+      fonte = interp.base === 'por_kg' ? 'adulto_mg_kg' : interp.base === 'por_m2' ? 'bsa' : 'adulto_fixo';
+      const sufixo = `${interp.base === 'por_kg' ? '/kg' : interp.base === 'por_m2' ? '/m²' : ''}${interp.total_do_dia ? '/dia' : ''}`;
+      let v = interp.valor;
+      if (interp.faixa) {
+        const [min, max] = interp.faixa;
+        doseFaixa = { min, max, rotulo: `${interp.unidade}${sufixo}` };
+        if (doseEscolhidaNaFaixa !== undefined && doseEscolhidaNaFaixa >= min && doseEscolhidaNaFaixa <= max) {
+          v = doseEscolhidaNaFaixa; passos.push(`✓ Dose escolhida pelo médico: ${v} ${doseFaixa.rotulo} (faixa cadastrada: ${min}–${max})`);
+        }
+      }
+      if (v === undefined) {
+        bloquear(`a dose habitual cadastrada é uma faixa (${habitual}); escolha a dose para este paciente.`);
+      } else {
+        const sc = interp.base === 'por_m2' ? superficie(`${interp.unidade}/m²`) : undefined;
+        if (interp.base !== 'por_m2' || sc !== undefined) {
+          const absoluta = v * (interp.base === 'por_kg' ? pesoKg : interp.base === 'por_m2' ? sc! : 1);
+          if (interp.base !== 'absoluta') passos.push(`Dose: ${v} ${interp.unidade}${sufixo} × ${interp.base === 'por_kg' ? `${pesoKg} kg` : `${sc} m²`} = ${arredondarDose(absoluta)} ${interp.unidade}${interp.total_do_dia ? '/dia' : ''}`);
+          else passos.push(`Dose habitual: ${habitual}${/[a-z]/i.test(habitual) ? '' : ` ${drug.dose_adulto.unidade}`} — ${freqTextoCadastro}`);
+          if (interp.total_do_dia && tomadas === 0) {
+            if (periodicidade === 'indeterminada') passos.push('O cadastro traz o total do DIA; a dose por tomada depende da frequência.');
+            else bloquear(`o cadastro traz dose por dia com periodicidade "${freqTextoCadastro}".`);
+          } else {
+            dosePorTomada = arredondarDose(interp.total_do_dia ? absoluta / tomadas : absoluta);
+            doseTotalDia = tomadas > 0 ? arredondarDose(interp.total_do_dia ? absoluta : absoluta * tomadas) : 0;
+            const maxMg = maximoDiarioMg(drug.dose_adulto.max); const totalMg = paraMg(doseTotalDia, interp.unidade);
+            if (maxMg !== undefined && totalMg !== undefined && totalMg > maxMg * 1.0001) alertas.push(`🚨 MÁXIMO DIÁRIO EXCEDIDO: ${doseTotalDia} ${interp.unidade}/dia > ${drug.dose_adulto.max} (máximo cadastrado).`);
+          }
+        }
+      }
+      passos.push(`Máximo cadastrado: ${drug.dose_adulto.max}${/[a-z]/i.test(drug.dose_adulto.max) ? '' : ` ${drug.dose_adulto.unidade}`}`);
+    }
+    if (frequenciaIndeterminada) {
+      limitado = true;
+      passos.push(`🚨 Frequência "${freqTextoCadastro || '(não informada)'}" não pôde ser determinada automaticamente (tipo: ${freq.tipo}) — dose TOTAL DIÁRIA NÃO calculada.`);
+      if (freq.motivo) passos.push(freq.motivo);
+      alertas.push(`🚨 BLOQUEADO: confirme manualmente a frequência de "${drug.molecula}" (frequência cadastrada: "${freqTextoCadastro || 'não informada'}") antes de calcular/aplicar a dose total diária. Nunca assumir 1x/dia por padrão.`);
     }
   }
 
-  // Conversão para volume (se líquido) + gotas
-  //
-  // Correção UNIT-AUDIT-03 (auditoria RM-36 — médio): a conversão de gotas
-  // era calculada para QUALQUER formulação líquida (`mL × 20`), assumindo
-  // 20 gotas/mL (macrogotas padrão) universalmente — mas contra-gotas
-  // calibrados variam por produto/fabricante, e suspensões/xaropes comuns
-  // (ex.: amoxicilina 250mg/5mL) nunca são administrados por contagem de
-  // gotas. Corrigido: volume em mL é calculado normalmente para qualquer
-  // líquido (sempre seguro/universal); gotas só são calculadas quando a
-  // PRÓPRIA apresentação declara um fator mg/gota explícito
-  // (`conc.mg_por_gota` — ver `parseConcentration`) — nunca inferido a
-  // partir do volume em mL.
+  const viaErrada = viaIncompativel(drug.dose_adulto.via, concentracaoSelecionada, drug.formas_apresentacao);
+  if (viaErrada && doseNaoCalculavel === undefined) bloquear(`${viaErrada}. Escolha outra apresentação ou outro esquema.`);
+  if (bloqueioRenal && doseNaoCalculavel === undefined) bloquear(bloqueioRenal);
+
+  // Conversão para volume/gotas: a dose é convertida para mg ANTES de dividir pela concentração (mg/mL). Unidade não mássica (UI, mL, mEq) ⇒ não converte.
+  // UNIT-AUDIT-03: gotas só quando a PRÓPRIA apresentação declara um fator mg/gota explícito.
   let volumePorTomada: number | undefined;
   let gotasPorTomada: number | undefined;
-  if (conc.tipo === 'liquido' && conc.mg_por_mL && dosePorTomada > 0) {
-    volumePorTomada = Math.round((dosePorTomada / conc.mg_por_mL) * 10) / 10;
-    passos.push(`Volume: ${dosePorTomada} ${doseUnidade} ÷ ${conc.mg_por_mL} mg/mL = ${volumePorTomada} mL por dose`);
+  const doseMg = dosePorTomada > 0 ? paraMg(dosePorTomada, doseUnidade) : undefined;
+  if (conc.tipo === 'liquido' && conc.mg_por_mL && doseMg !== undefined) {
+    volumePorTomada = arredondarDose(doseMg / conc.mg_por_mL);
+    passos.push(`Volume: ${dosePorTomada} ${doseUnidade}${doseUnidade === 'mg' ? '' : ` (= ${doseMg} mg)`} ÷ ${conc.mg_por_mL} mg/mL = ${volumePorTomada} mL por dose`);
   }
-  if (conc.mg_por_gota && dosePorTomada > 0) {
-    gotasPorTomada = Math.round((dosePorTomada / conc.mg_por_gota) * 10) / 10;
+  if (conc.mg_por_gota && doseMg !== undefined) {
+    gotasPorTomada = Math.round((doseMg / conc.mg_por_gota) * 10) / 10;
     passos.push(`Gotas: ${dosePorTomada} ${doseUnidade} ÷ ${conc.mg_por_gota} mg/gota = ${gotasPorTomada} gotas por dose (fator declarado nesta apresentação — não estimado)`);
   }
+  // Sólido oral: a dose precisa ser alcançável com a apresentação escolhida (inteiros ou metades). Só avisa; não altera a dose.
+  if (conc.tipo === 'solido' && conc.mg_por_unidade > 0 && doseMg !== undefined && drug.dose_adulto.via === 'VO') {
+    const n = doseMg / conc.mg_por_unidade;
+    if (Math.abs(n * 2 - Math.round(n * 2)) > 0.02) alertas.push(`⚠ A dose (${dosePorTomada} ${doseUnidade}) não corresponde a unidades inteiras ou metades da apresentação escolhida (${concentracaoSelecionada}). Escolha outra apresentação ou dose.`);
+  }
 
-  // Posologia sugerida
-  // tomadas === 0 é o sentinela de "frequência não calculável" (ver bloco
-  // de dose adulto acima) — nunca rotulado como "0x/dia", que induziria o
-  // leitor a pensar que uma frequência real foi determinada.
-  const freqText = tomadas === 0 ? 'frequência a confirmar' : tomadas === 1 ? '1x/dia' : tomadas === 2 ? 'a cada 12 horas' : tomadas === 3 ? 'a cada 8 horas' : tomadas === 4 ? 'a cada 6 horas' : `${tomadas}x/dia`;
+  // `tomadas === 0` nunca é rotulado "0x/dia" nem "1x/dia": periodicidade não diária e dose única mostram o texto do cadastro.
+  const freqText = tomadas > 0 ? rotuloFrequencia(tomadas) : periodicidade === 'nao_diaria' || periodicidade === 'unica' ? freqTextoCadastro : 'frequência a confirmar';
   const viaText = drug.dose_adulto.via;
   let posologia: string;
-  if (tomadas === 0) {
-    // RM-84: quando o líquido permite converter para mL, o volume por
-    // administração já foi calculado acima (independe da frequência) —
-    // mostrá-lo aqui evita a impressão de que "nada foi calculado" quando
-    // na verdade só a MULTIPLICAÇÃO pela frequência ficou bloqueada.
-    posologia = volumePorTomada !== undefined
-      ? `⚠ ${volumePorTomada} mL (${dosePorTomada} ${doseUnidade}) ${viaText} por administração — frequência não determinada automaticamente, confirme manualmente antes de aplicar`
-      : `⚠ ${dosePorTomada} ${doseUnidade} ${viaText} por administração — frequência não determinada automaticamente, confirme manualmente antes de aplicar`;
+  if (dosePorTomada <= 0) {
+    posologia = `⚠ Dose não calculada — ${doseNaoCalculavel ?? (bloqueadoPorAlturaAusente ? 'altura ausente' : 'dados insuficientes')}`;
+  } else if (periodicidade === 'indeterminada') {
+    posologia = `⚠ ${volumePorTomada !== undefined ? `${volumePorTomada} mL (${dosePorTomada} ${doseUnidade})` : `${dosePorTomada} ${doseUnidade}`} ${viaText} por administração — frequência não determinada automaticamente, confirme manualmente antes de aplicar`;
   } else if (volumePorTomada !== undefined) {
     posologia = `${volumePorTomada} mL ${viaText} ${freqText} (= ${dosePorTomada} ${doseUnidade}/dose)`;
   } else {
     posologia = `${dosePorTomada} ${doseUnidade} ${viaText} ${freqText}`;
   }
-
   passos.push(`→ POSOLOGIA: ${posologia}`);
 
   return {
@@ -1079,7 +1132,10 @@ export function calcFullDose(
     frequencia: freqText,
     tomadas_dia: tomadas,
     tomadas_faixa: tomadasFaixa,
-    dose_total_dia: Math.round(doseTotalDia * 10) / 10,
+    periodicidade,
+    dose_faixa: doseFaixa,
+    dose_nao_calculavel: doseNaoCalculavel,
+    dose_total_dia: doseTotalDia,
     posologia_sugerida: posologia,
     passo_a_passo: passos,
     alertas,
@@ -1088,16 +1144,15 @@ export function calcFullDose(
     limitado_por_dose_max: limitado,
     frequencia_indeterminada: frequenciaIndeterminada,
     fonte,
-    // RM-107.1.1-A: campos aditivos derivados do que o motor JÁ decidiu acima (nenhum valor foi alterado).
     ...derivarAvaliacaoDose({
       idadeAnos, pesoKg, alturaM: alturaFinal, concentracao: concentracaoSelecionada, concentracaoTipo: conc.tipo,
       usarDosePediatricaPorIdade: profile.usar_dose_pediatrica,
       adolescente: idadeAnos >= 12 && idadeAnos < 18,
       temRegraPediatrica: !!drug.dose_pediatrica,
-      doseKgPediatricaPositiva: !!drug.dose_pediatrica && drug.dose_pediatrica.dose_por_kg > 0,
-      regraPediatricaUsada: !!usarPediatrica,
-      frequenciaIndeterminada, bloqueadoPorAlturaAusente,
-      criticosDeSeguranca: Math.max(0, alertas.filter(a => a.startsWith('🚨')).length - (frequenciaIndeterminada ? 1 : 0) - (bloqueadoPorAlturaAusente ? 1 : 0)),
+      doseKgPediatricaPositiva: !!regraPed,
+      regraPediatricaUsada: usarPediatrica,
+      frequenciaIndeterminada, bloqueadoPorAlturaAusente, doseNaoCalculavel,
+      criticosDeSeguranca: Math.max(0, alertas.filter(a => a.startsWith('🚨')).length - (frequenciaIndeterminada ? 1 : 0) - (bloqueadoPorAlturaAusente ? 1 : 0) - (doseNaoCalculavel ? 1 : 0)),
     }),
   };
 }

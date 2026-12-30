@@ -286,10 +286,7 @@ describeOuSkip(
         iniciarProcesso('A', BASE_PORT),
         iniciarProcesso('B', BASE_PORT + 1),
       ]);
-      for (const [email, crm] of [
-        [emailA, `CA${Date.now().toString(36)}`],
-        [emailB, `CB${Date.now().toString(36)}`],
-      ] as const) {
+      for (const email of [emailA, emailB]) {
         const r = await http2(
           procs.A.port,
           'POST',
@@ -298,7 +295,8 @@ describeOuSkip(
           {
             email,
             senha: 'SenhaForte123!',
-            crm,
+            nome: 'Médico de Teste',
+            crm: String(Math.floor(Math.random() * 9e8) + 1e8),
             especialidade: 'clinica_medica',
             uf: 'SP',
           },

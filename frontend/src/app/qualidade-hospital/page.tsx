@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState } from 'react';
 import {
   type PerformanceHospital,
@@ -11,7 +12,7 @@ import { DemoDataNotice } from '@/components/clinical/DemoDataNotice';
 
 // RM-52 (react-hooks/set-state-in-effect): seed é idempotente — chamado
 // uma vez no escopo do módulo em vez de num useEffect de mount.
-seedHospitalQualityDemo();
+if (IS_DEMO_MODE) seedHospitalQualityDemo();
 const RANKING_INICIAL = gerarRanking();
 
 export default function QualidadeHospitalPage() {
@@ -190,7 +191,7 @@ export default function QualidadeHospitalPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{b.nome}</h3>
                 <span className="text-xs text-slate-400">{b.unidade} · {b.menor_melhor ? 'menor = melhor' : 'maior = melhor'}</span>
               </div>
-              <div className="grid grid-cols-5 gap-2 text-center">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-center">
                 {[
                   { label: 'P10', val: b.p10, cls: b.menor_melhor ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' },
                   { label: 'P25', val: b.p25, cls: 'bg-blue-50 text-blue-700' },

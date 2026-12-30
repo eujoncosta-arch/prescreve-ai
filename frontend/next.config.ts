@@ -3,6 +3,15 @@ import { withSentryConfig } from "@sentry/nextjs";
 
 const isVercel = process.env.VERCEL === '1';
 
+// A API fica em outra origem (NEXT_PUBLIC_API_URL): sem ela em connect-src o navegador bloqueia todas as chamadas.
+function origemDaApi(): string {
+  try {
+    return ` ${new URL(process.env.NEXT_PUBLIC_API_URL ?? '').origin}`;
+  } catch {
+    return '';
+  }
+}
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options',   value: 'nosniff' },
   { key: 'X-Frame-Options',          value: 'DENY' },
@@ -21,7 +30,7 @@ const securityHeaders = [
       // silenciosamente todo envio de evento de erro ao Sentry — o
       // `connect-src 'self'` original nunca permitia origem de terceiro
       // nenhuma. Domínio real do ingest, não um wildcard genérico.
-      "connect-src 'self' https://*.ingest.us.sentry.io",
+      `connect-src 'self'${origemDaApi()} https://*.ingest.us.sentry.io`,
       "frame-ancestors 'none'",
     ].join('; '),
   },

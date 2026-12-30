@@ -10,6 +10,7 @@ import { AuthModule } from '../src/auth/auth.module';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { buildCorsOriginHandler } from '../src/config/cors.util';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // Hardening de infraestrutura — e2e
@@ -46,7 +47,7 @@ describe('Hardening de infraestrutura (e2e)', () => {
           ],
         })
           .overrideProvider(PrismaService)
-          .useValue(prismaMock)
+          .useValue(completarPrismaMock(prismaMock))
           .compile(),
       ).rejects.toThrow(/JWT_SECRET/);
     });
@@ -72,7 +73,7 @@ describe('Hardening de infraestrutura (e2e)', () => {
         ],
       })
         .overrideProvider(PrismaService)
-        .useValue(prismaMock)
+        .useValue(completarPrismaMock(prismaMock))
         .compile();
 
       app = moduleFixture.createNestApplication();
@@ -146,7 +147,7 @@ describe('Hardening de infraestrutura (e2e)', () => {
         providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
       })
         .overrideProvider(PrismaService)
-        .useValue(prismaMock)
+        .useValue(completarPrismaMock(prismaMock))
         .compile();
 
       app = moduleFixture.createNestApplication();

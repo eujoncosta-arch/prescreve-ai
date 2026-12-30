@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useEffect, useState } from 'react';
 import {
   type PainelRWE, type RealWorldEvidence,
@@ -21,7 +22,7 @@ export default function RWEPage() {
   const [evidencias, setEvidencias] = useState<RealWorldEvidence[]>([]);
 
   useEffect(() => {
-    seedRWEDemo();
+    if (IS_DEMO_MODE) seedRWEDemo();
     atualizar('I10');
   }, []);
 

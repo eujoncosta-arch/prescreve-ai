@@ -132,7 +132,7 @@ export type ResultadoClCrSchwartz =
   | {
       ok: false;
       erro: string;
-      motivo: 'sexo_ausente_para_adolescente';
+      motivo: 'sexo_ausente_para_adolescente' | 'entrada_invalida' | 'maturidade_ausente_para_lactente';
     };
 
 export function calcClCrSchwartz(
@@ -140,10 +140,18 @@ export function calcClCrSchwartz(
   creatininaMgdL: number,
   idadeMeses: number,
   sexo: 'M' | 'F' | undefined,
+  prematuroOuBaixoPeso?: boolean,
 ): ResultadoClCrSchwartz {
-  // Lactente (<1 ano): k=0,33 — unissex na literatura de referência (Schwartz).
+  if (![alturaCm, creatininaMgdL].every(n => Number.isFinite(n) && n > 0) || !Number.isFinite(idadeMeses) || idadeMeses < 0) {
+    return { ok: false, motivo: 'entrada_invalida', erro: 'Altura e creatinina devem ser maiores que zero e a idade não pode ser negativa: clearance não calculado.' };
+  }
+  // Lactente (<1 ano): RM-108 — k=0,45 no nascido a termo e 0,33 no de baixo peso/prematuro. O 0,33 era
+  // aplicado a todos. Sem saber a condição ao nascer, o cálculo é bloqueado.
   if (idadeMeses < 12) {
-    const k = 0.33;
+    if (prematuroOuBaixoPeso === undefined) {
+      return { ok: false, motivo: 'maturidade_ausente_para_lactente', erro: 'Abaixo de 1 ano o coeficiente é 0,45 (nascido a termo) ou 0,33 (prematuro/baixo peso ao nascer): informe a condição ao nascer para calcular.' };
+    }
+    const k = prematuroOuBaixoPeso ? 0.33 : 0.45;
     return { ok: true, clcrMlMin1_73m2: (k * alturaCm) / creatininaMgdL, kUsado: k, faixaEtaria: 'lactente' };
   }
   // Criança (1–12 anos, < 156 meses): k=0,55 — unissex.
@@ -233,6 +241,14 @@ export interface PediatricDoseEntry {
     maxDoseMgKgDiaPendenteValidacao?: string;
     idadeMinMeses?: number;
     idadeMaxMeses?: number;
+    /** RM-108: peso mínimo como dado estruturado — abaixo dele nenhuma dose é calculada. */
+    pesoMinKg?: number;
+    /** RM-108: teto por tomada em menores de 12 anos, quando a bula o traz menor que o geral. */
+    maxDoseMgMenor12?: number;
+    /** RM-108: indicação sem posologia calculável com fonte conferida; o texto explica o motivo. */
+    calculoBloqueado?: string;
+    /** RM-108: quando o teto por tomada anula o objetivo do esquema (ex.: alta dose), bloquear em vez de truncar. */
+    bloquearSeTetoReduzir?: boolean;
     instrucoes?: string;
     alertas?: string[];
   }[];
@@ -261,7 +277,7 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       alertas: ['Verificar outros medicamentos com paracetamol (resfriados, xaropes)', 'Hepatite: máx 40 mg/kg/dia'],
     }],
     formulacoes: [
-      { faixaKg: [0, 10], forma: 'Gotas', concentracao: '200 mg/mL (1 gota = 10 mg)', instrucoes: '1 gota/kg/dose' },
+      { faixaKg: [0, 10], forma: 'Gotas', concentracao: '200 mg/mL (15 gotas/mL; 1 gota ≈ 13,3 mg)', instrucoes: 'Usar a dose calculada em mg; conferir gotas/mL na bula da marca' },
       { faixaKg: [10, 30], forma: 'Solução oral / Xarope', concentracao: '160 mg/5 mL', instrucoes: 'Medir com seringa graduada' },
       { faixaKg: [30, 999], forma: 'Comprimido', concentracao: '500 mg ou 750 mg' },
     ],
@@ -274,12 +290,12 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       nome: 'Febre e dor',
       doseMgKg: 15, frequencia: 'a cada 6h', divisoes: 4,
       maxDoseMg: 1000, maxDoseMgKgDia: 60,
-      idadeMinMeses: 3,
-      instrucoes: 'CONTRAINDICADA < 3 meses. 1 gota/kg/dose (gotas 500 mg/mL = 25 mg/gota). Máx 4 doses/dia.',
+      idadeMinMeses: 3, pesoMinKg: 5,
+      instrucoes: 'CONTRAINDICADA < 3 meses ou < 5 kg. Gotas 500 mg/mL: 1 gota = 25 mg — dividir a dose calculada em mg por 25 (não usar "1 gota/kg", que daria 25 mg/kg). Máx 4 doses/dia.',
       alertas: ['Agranulocitose: monitorar se uso prolongado', 'Disponibilidade restrita em vários países'],
     }],
     formulacoes: [
-      { faixaKg: [0, 15], forma: 'Gotas', concentracao: '500 mg/mL (1 gota = 25 mg)', instrucoes: '1 gota/kg/dose (máx 20 gotas)' },
+      { faixaKg: [0, 15], forma: 'Gotas', concentracao: '500 mg/mL (1 gota = 25 mg)', instrucoes: 'Gotas = dose calculada em mg ÷ 25' },
       { faixaKg: [15, 40], forma: 'Solução oral', concentracao: '500 mg/mL' },
       { faixaKg: [40, 999], forma: 'Comprimido', concentracao: '500 mg' },
     ],
@@ -292,7 +308,7 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       {
         nome: 'Febre',
         doseMgKg: 5, frequencia: 'a cada 6–8h', divisoes: 3,
-        maxDoseMg: 400, maxDoseMgKgDia: 40,
+        maxDoseMg: 400, maxDoseMgMenor12: 200, maxDoseMgKgDia: 40,
         idadeMinMeses: 6,
         instrucoes: 'Febre alta refratária: até 10 mg/kg/dose. Preferir paracetamol em < 6 meses. CONTRAINDICADO < 3 meses.',
         alertas: ['Nefrotoxicidade em desidratação', 'Risco GI — usar com alimento', 'Evitar em varicela (fasceíte necrotizante)'],
@@ -300,7 +316,7 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       {
         nome: 'Dor leve a moderada',
         doseMgKg: 7.5, frequencia: 'a cada 6–8h', divisoes: 3,
-        maxDoseMg: 400, maxDoseMgKgDia: 40,
+        maxDoseMg: 400, maxDoseMgMenor12: 200, maxDoseMgKgDia: 40,
         idadeMinMeses: 6,
       },
       {
@@ -319,7 +335,7 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       },
     ],
     formulacoes: [
-      { faixaKg: [5, 10], forma: 'Gotas', concentracao: '50 mg/mL (1 gota = 2,5 mg)', instrucoes: '2 gotas/kg/dose' },
+      { faixaKg: [5, 10], forma: 'Gotas', concentracao: '50 mg/mL (1 gota = 5 mg)', instrucoes: 'Gotas = dose calculada em mg ÷ 5 (bula Alivium 50 mg/mL: 1–2 gotas/kg, máx 40 gotas/dose). NÃO vale para 100 mg/mL (1 gota = 10 mg) nem 200 mg/mL: conferir o frasco' },
       { faixaKg: [10, 30], forma: 'Suspensão oral', concentracao: '100 mg/5 mL ou 200 mg/5 mL', instrucoes: 'Agitar bem. Medir com seringa.' },
       { faixaKg: [30, 999], forma: 'Comprimido', concentracao: '200 mg ou 400 mg' },
     ],
@@ -333,22 +349,29 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
     drugName: 'Amoxicilina',
     indicacoes: [
       {
+        // RM-108: rótulo FDA (DailyMed 8bac30bb-1dbc-41de-ad50-0a1883f96198), item 2.2: até 12 semanas (≤ 3 meses) o TETO é 30 mg/kg/dia, de 12/12h.
+        nome: 'Neonato e lactente até 3 meses',
+        doseMgKgDia: 30, frequencia: '12/12h', divisoes: 2,
+        maxDoseMgKgDia: 30, idadeMinMeses: 0, idadeMaxMeses: 3,
+        instrucoes: '30 mg/kg/dia é o TETO nesta idade (função renal imatura), de 12/12h. As doses de 45 a 90 mg/kg/dia só valem acima de 3 meses.',
+      },
+      {
         nome: 'Otite média aguda / Rinosinusite / IVA',
         doseMgKgDia: 50, frequencia: '12/12h', divisoes: 2,
         maxDoseMg: 500, maxDoseMgKgDia: 90,
-        idadeMinMeses: 1,
+        idadeMinMeses: 3,
         instrucoes: 'OMA grave ou < 2 anos: 80–90 mg/kg/dia. OMA não grave > 2 anos: 40–50 mg/kg/dia.',
       },
       {
         nome: 'Pneumonia ambulatorial',
         doseMgKgDia: 90, frequencia: '12/12h', divisoes: 2,
-        maxDoseMg: 500, idadeMinMeses: 1,
+        maxDoseMg: 500, idadeMinMeses: 3, bloquearSeTetoReduzir: true,
         instrucoes: 'Alta dose (90 mg/kg/dia) para cobrir S. pneumoniae com resistência intermediária.',
       },
       {
         nome: 'Faringoamigdalite por estreptococo',
         doseMgKgDia: 50, frequencia: '12/12h', divisoes: 2,
-        maxDoseMg: 500, idadeMinMeses: 1,
+        maxDoseMg: 500, idadeMinMeses: 3,
         instrucoes: 'Duração: 10 dias (S. pyogenes). Amoxicilina 1× dose/dia (750 mg adulto): não recomendada em crianças < 30 kg.',
       },
     ],
@@ -396,11 +419,18 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
     drugName: 'Ceftriaxona',
     indicacoes: [
       {
-        nome: 'Pneumonia grave / Sepse / Meningite bacteriana',
+        nome: 'Pneumonia grave / Sepse',
         doseMgKg: 50, frequencia: '1×/dia IV ou IM',
         maxDoseMg: 2000, idadeMinMeses: 0,
-        instrucoes: 'Meningite: 100 mg/kg/dia ÷ 12/12h. Gonorreia neonatal: 25–50 mg/kg IM dose única. Sepse: 50–100 mg/kg/dia.',
+        instrucoes: 'Meningite: usar a indicação própria (100 mg/kg/dia). Gonorreia neonatal: 25–50 mg/kg IM dose única. Sepse: 50–100 mg/kg/dia.',
         alertas: ['NÃO usar em RN < 41 sem IC com hiperbilirrubinemia (deslocamento albumina → kernicterus)', 'Colelitíase pseudolítica reversível com uso prolongado'],
+      },
+      {
+        nome: 'Meningite bacteriana',
+        doseMgKgDia: 100, frequencia: '12/12h IV', divisoes: 2,
+        maxDoseMg: 2000, idadeMinMeses: 0,
+        instrucoes: '100 mg/kg/dia (máx 4 g/dia).',
+        alertas: ['NÃO usar em RN < 41 sem IC com hiperbilirrubinemia (deslocamento albumina → kernicterus)', 'RN: contraindicada com cálcio IV'],
       },
     ],
     formulacoes: [
@@ -447,12 +477,18 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
     drugName: 'Sulfametoxazol/Trimetoprima',
     indicacoes: [
       {
-        nome: 'ITU / Pneumocistose (PCP)',
+        nome: 'ITU',
         doseMgKgDia: 6, frequencia: '12/12h', divisoes: 2,
         maxDoseMgKgDia: 12,
         idadeMinMeses: 2,
-        instrucoes: 'Dose em mg/kg de TMP. ITU: 6 mg/kg/dia (TMP) ÷ 12/12h. PCP: 15–20 mg/kg/dia (TMP) ÷ 6–8h.',
+        instrucoes: 'Dose em mg/kg de TMP. ITU: 6 mg/kg/dia (TMP) ÷ 12/12h. Pneumocistose usa dose bem maior: ver indicação própria.',
         alertas: ['Contraindicado < 2 meses (kernicterus, cristalúria)', 'Monitorar hemograma (anemia megaloblástica)'],
+      },
+      {
+        nome: 'Pneumocistose (PCP)',
+        frequencia: '6/6h a 8/8h',
+        idadeMinMeses: 2,
+        calculoBloqueado: 'Pneumocistose exige dose muito acima da usada em ITU (15–20 mg/kg/dia de TMP no texto cadastrado, sem fonte conferida). Dose não calculada: definir por protocolo de infectologia.',
       },
     ],
     formulacoes: [
@@ -491,9 +527,9 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       },
       {
         nome: 'Varicela em imunocompetente',
-        doseMgKg: 20, frequencia: '4/4h VO (5×/dia)',
-        maxDoseMg: 800, idadeMinMeses: 12,
-        instrucoes: 'VO: 20 mg/kg/dose (máx 800 mg) 5×/dia × 5–7 dias. Iniciar nas primeiras 24h de rash.',
+        doseMgKg: 20, frequencia: '4×/dia VO × 5 dias', divisoes: 4,
+        maxDoseMg: 800, idadeMinMeses: 24,
+        instrucoes: 'VO: 20 mg/kg/dose (máx 800 mg) 4×/dia × 5 dias, a partir de 2 anos. Iniciar nas primeiras 24h de rash.',
       },
       {
         nome: 'Herpes simples cutâneo / Labial recorrente',
@@ -521,8 +557,14 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
       frequencia: '2×/dia × 5 dias (tratamento) | 1×/dia × 10 dias (profilaxia)',
       maxDoseMg: 75,
       instrucoes: 'INICIAR em < 48h de sintomas. < 1 ano: 3 mg/kg/dose 2×/dia (RN: uso especializado). ≥ 1 ano: dose por faixa de peso.',
-      idadeMinMeses: 0,
+      idadeMinMeses: 12,
       alertas: ['Suspensão oral pode ser manipulada a partir de cápsulas', 'Risco de alucinações em adolescentes — monitorar'],
+    }, {
+      // RM-108: a tabela por peso só vale a partir de 1 ano (dava 30 mg a um RN de 3,5 kg).
+      nome: 'Influenza — tratamento em menores de 1 ano',
+      doseMgKg: 3, frequencia: '2×/dia × 5 dias (tratamento)', divisoes: 2,
+      idadeMinMeses: 0, idadeMaxMeses: 12,
+      instrucoes: '3 mg/kg/dose 12/12h. Prematuro, pela idade pós-menstrual: < 38 sem 1 mg/kg; 38–40 sem 1,5 mg/kg; > 40 sem 3 mg/kg.',
     }],
     formulacoes: [
       { faixaMeses: [0, 12], forma: 'Suspensão manipulada', concentracao: '12 mg/mL (preparação a partir de cápsulas)' },
@@ -618,9 +660,9 @@ export const PEDIATRIC_DOSES: PediatricDoseEntry[] = [
     indicacoes: [{
       nome: 'Escabiose / Estrongiloidíase / Larva migrans',
       doseMcgKg: 200, frequencia: 'Dose única (repetir em 14 dias para escabiose)',
-      idadeMinMeses: 0,
-      instrucoes: 'Indicada em > 15 kg. < 15 kg: uso cauteloso com supervisão especializada. Escabiose crostosa: 3 doses (D1, D8, D15).',
-      alertas: ['Evitar em < 15 kg / < 5 anos sem supervisão', 'Reação de Mazzotti em filariose'],
+      idadeMinMeses: 60, pesoMinKg: 15,
+      instrucoes: 'Contraindicada < 15 kg ou < 5 anos. Escabiose crostosa: 3 doses (D1, D8, D15).',
+      alertas: ['Reação de Mazzotti em filariose'],
     }],
     formulacoes: [
       { faixaKg: [15, 999], forma: 'Comprimido', concentracao: '6 mg' },
@@ -857,6 +899,9 @@ export function validarFaixasDoseFixa(faixas: FaixaDoseFixa[], contexto: string)
   }
 })();
 
+/** RM-108: até 2 casas, com vírgula (o arredondamento a inteiro mostrava 1,5 mg como "2 mg/dose"). */
+const numeroPt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+
 // ─── FUNÇÃO PRINCIPAL: CALCULAR DOSE PEDIÁTRICA ───────────────
 export function calcDosePediatrica(
   drugId: string,
@@ -866,7 +911,8 @@ export function calcDosePediatrica(
   const entry = PEDIATRIC_DOSES.find(d => d.drugId === drugId);
   if (!entry) return null;
 
-  const usaIdadeCorrigida = patient.idadeGestacionalSemanas !== undefined && patient.idadePostNatalDias !== undefined;
+  // RM-108: idade corrigida só para prematuro (IG < 37); a termo usa-se a cronológica.
+  const usaIdadeCorrigida = patient.idadeGestacionalSemanas !== undefined && patient.idadeGestacionalSemanas < 37 && patient.idadePostNatalDias !== undefined;
   const idadeEfetiva = usaIdadeCorrigida
     ? calcIdadeCorrigida(patient.idadeGestacionalSemanas!, patient.idadePostNatalDias!).mesesCorrigidos
     : patient.idadeMeses;
@@ -911,12 +957,36 @@ export function calcDosePediatrica(
     alertas.unshift(`🚨 CONTRAINDICADO: esta indicação é válida até ${indicEntry.idadeMaxMeses} meses. Paciente tem ${idadeEfetiva} meses — reavaliar indicação/dose apropriada para a idade.`);
   }
 
+  // RM-108: fora da idade/peso da indicação NENHUMA dose é devolvida (antes saía a dose com um alerta).
+  const bloqueios: string[] = alertas.filter(a => a.startsWith('🚨 CONTRAINDICADO'));
+  const bloquear = (motivo: string) => { alertas.unshift(motivo); bloqueios.push(motivo); };
+  if (!Number.isFinite(patient.pesoKg) || patient.pesoKg <= 0) bloquear('🚨 BLOQUEADO: peso inválido ou ausente.');
+  if (indicEntry.pesoMinKg !== undefined && patient.pesoKg < indicEntry.pesoMinKg) {
+    bloquear(`🚨 CONTRAINDICADO: peso mínimo ${indicEntry.pesoMinKg} kg. Paciente pesa ${numeroPt(patient.pesoKg)} kg.`);
+  }
+  if (indicEntry.calculoBloqueado) bloquear(`🚨 BLOQUEADO: ${indicEntry.calculoBloqueado}`);
+  const maxDoseMg = indicEntry.maxDoseMgMenor12 !== undefined && patient.idadeMeses < 144 ? indicEntry.maxDoseMgMenor12 : indicEntry.maxDoseMg;
+
+  let doseMgKg = indicEntry.doseMgKg;
+  if (drugId === 'oseltamivir' && doseMgKg) {
+    const dias = patient.idadePostNatalDias, ig = patient.idadeGestacionalSemanas;
+    if (dias === undefined ? patient.idadeMeses < 1 : dias < 14) {
+      bloquear('🚨 BLOQUEADO: sem posologia estabelecida abaixo de 14 dias de vida (ou dias de vida não informados) — uso especializado.');
+    }
+    if (ig !== undefined && ig < 37) {
+      if (dias === undefined) bloquear('🚨 BLOQUEADO: prematuro sem dias de vida informados — a dose depende da idade pós-menstrual.');
+      else { const ipm = ig + dias / 7; doseMgKg = ipm < 38 ? 1 : ipm <= 40 ? 1.5 : 3; }
+    }
+  }
+
   // Calcular dose
   let doseUnitariaMg: number | null = null;
   let doseUnitariaTexto = '';
   let doseTotalDiaMg: number | null = null;
 
-  if (indicEntry.doseFixa) {
+  if (bloqueios.length) {
+    doseUnitariaTexto = 'Dose não calculada — ver motivo do bloqueio';
+  } else if (indicEntry.doseFixa) {
     // Dose fixa por faixa TIPADA (campo `unidade` explícito: 'kg' | 'meses' |
     // 'anos') — nunca inferida por parsing de texto de uma chave de string.
     // Ver comentário completo em `FaixaDoseFixa` (definição do tipo, acima)
@@ -933,10 +1003,11 @@ export function calcDosePediatrica(
     });
     doseUnitariaMg = faixaCorrespondente?.doseMg ?? null;
     doseUnitariaTexto = faixaCorrespondente ? `${faixaCorrespondente.doseMg} mg` : 'Ver tabela de dose por faixa';
-  } else if (indicEntry.doseMgKg) {
-    doseUnitariaMg = indicEntry.doseMgKg * patient.pesoKg;
-    if (indicEntry.maxDoseMg) doseUnitariaMg = Math.min(doseUnitariaMg, indicEntry.maxDoseMg);
-    doseUnitariaTexto = `${doseUnitariaMg.toFixed(0)} mg/dose (${indicEntry.doseMgKg} mg/kg)`;
+  } else if (doseMgKg) {
+    const bruta = doseMgKg * patient.pesoKg;
+    doseUnitariaMg = maxDoseMg ? Math.min(bruta, maxDoseMg) : bruta;
+    const limitada = doseUnitariaMg < bruta;
+    doseUnitariaTexto = `${numeroPt(doseUnitariaMg)} mg/dose (${limitada ? 'limitada ao teto; ' : ''}${numeroPt(doseMgKg)} mg/kg)`;
     // Correção PED-AUDIT-04 (auditoria RM-36 — médio): quando a entrada só
     // declara dose POR TOMADA (`doseMgKg`) + `divisoes` (nº de tomadas/dia),
     // o total diário nunca era multiplicado por `divisoes` — o fallback
@@ -946,13 +1017,20 @@ export function calcDosePediatrica(
     // diário" = dose de uma única tomada, 4x menor que o real).
     if (indicEntry.divisoes) doseTotalDiaMg = doseUnitariaMg * indicEntry.divisoes;
   } else if (indicEntry.doseMgKgDia && indicEntry.divisoes) {
-    doseTotalDiaMg = indicEntry.doseMgKgDia * patient.pesoKg;
-    if (indicEntry.maxDoseMg) doseTotalDiaMg = Math.min(doseTotalDiaMg, indicEntry.maxDoseMg * indicEntry.divisoes);
-    doseUnitariaMg = doseTotalDiaMg / indicEntry.divisoes;
-    doseUnitariaTexto = `${doseUnitariaMg.toFixed(0)} mg/dose (${indicEntry.doseMgKgDia / indicEntry.divisoes} mg/kg/dose)`;
+    const bruta = indicEntry.doseMgKgDia * patient.pesoKg;
+    const teto = indicEntry.maxDoseMg ? indicEntry.maxDoseMg * indicEntry.divisoes : Infinity;
+    if (bruta > teto && indicEntry.bloquearSeTetoReduzir) {
+      alertas.unshift(`🚨 BLOQUEADO: o teto cadastrado (${indicEntry.maxDoseMg} mg/dose) reduziria ${indicEntry.doseMgKgDia} mg/kg/dia para ${numeroPt(teto / patient.pesoKg)} mg/kg/dia e anularia o esquema de alta dose. Definir a dose e o máximo manualmente.`);
+      doseUnitariaTexto = 'Dose não calculada — ver motivo do bloqueio';
+    } else {
+      doseTotalDiaMg = Math.min(bruta, teto);
+      doseUnitariaMg = doseTotalDiaMg / indicEntry.divisoes;
+      if (bruta > teto) alertas.unshift(`Dose limitada ao teto de ${indicEntry.maxDoseMg} mg/dose: equivale a ${numeroPt(teto / patient.pesoKg)} mg/kg/dia, abaixo dos ${indicEntry.doseMgKgDia} mg/kg/dia da indicação.`);
+      doseUnitariaTexto = `${numeroPt(doseUnitariaMg)} mg/dose (${numeroPt(doseTotalDiaMg / indicEntry.divisoes / patient.pesoKg)} mg/kg/dose)`;
+    }
   } else if (indicEntry.doseMcgKg) {
     doseUnitariaMg = (indicEntry.doseMcgKg * patient.pesoKg) / 1000;
-    doseUnitariaTexto = `${(indicEntry.doseMcgKg * patient.pesoKg).toFixed(0)} mcg/dose (${indicEntry.doseMcgKg} mcg/kg)`;
+    doseUnitariaTexto = `${numeroPt(indicEntry.doseMcgKg * patient.pesoKg)} mcg/dose (${indicEntry.doseMcgKg} mcg/kg)`;
   }
 
   doseTotalDiaMg = doseTotalDiaMg ?? doseUnitariaMg;
@@ -968,7 +1046,10 @@ export function calcDosePediatrica(
     if (doseTotalDiaMg > tetoDiario) {
       alertas.unshift(`Dose diária calculada (${doseTotalDiaMg.toFixed(0)} mg/dia) excede o máximo de ${indicEntry.maxDoseMgKgDia} mg/kg/dia (${tetoDiario.toFixed(0)} mg/dia). Ajustar para o teto.`);
       doseTotalDiaMg = tetoDiario;
-      if (indicEntry.divisoes) doseUnitariaMg = doseTotalDiaMg / indicEntry.divisoes;
+      if (indicEntry.divisoes) {
+        doseUnitariaMg = doseTotalDiaMg / indicEntry.divisoes;
+        doseUnitariaTexto = `${numeroPt(doseUnitariaMg)} mg/dose (limitada ao teto diário)`;
+      }
     }
   }
 
@@ -1049,7 +1130,7 @@ export function calcDosePediatrica(
   if (doseUnitariaMg && formulacao.concentracao) {
     const concentracaoAmbigua =
       /verificar/i.test(formulacao.concentracao) ||
-      (formulacao.concentracao.match(/mg\/(?:\d+(?:\.\d+)?\s*)?mL/gi)?.length ?? 0) > 1;
+      (formulacao.concentracao.match(/mg\/(?:\d+(?:[.,]\d+)?\s*)?mL/gi)?.length ?? 0) > 1;
 
     if (concentracaoAmbigua) {
       alertas.push(
@@ -1057,8 +1138,8 @@ export function calcDosePediatrica(
         `Confirmar a concentração real do frasco dispensado antes de orientar o volume ao responsável.`,
       );
     } else {
-      const matchMgMl = formulacao.concentracao.match(/(\d+(?:\.\d+)?)\s*mg\/(?:(\d+(?:\.\d+)?)\s*)?mL/);
-      const matchMgGota = formulacao.concentracao.match(/1\s*gota\s*=\s*(\d+(?:\.\d+)?)\s*mg/);
+      const matchMgMl = formulacao.concentracao.replace(/(\d),(\d)/g, '$1.$2').match(/(\d+(?:\.\d+)?)\s*mg\/(?:(\d+(?:\.\d+)?)\s*)?mL/);
+      const matchMgGota = formulacao.concentracao.replace(/(\d),(\d)/g, '$1.$2').match(/1\s*gota\s*=\s*(\d+(?:\.\d+)?)\s*mg/);
       if (matchMgMl) {
         const mgPerMl = parseFloat(matchMgMl[1]) / parseFloat(matchMgMl[2] ?? '1');
         const volume = doseUnitariaMg / mgPerMl;
@@ -1079,9 +1160,9 @@ export function calcDosePediatrica(
     doseUnitariaTexto,
     frequenciaTexto: indicEntry.frequencia,
     doseTotalDiaMg,
-    doseTotalDiaTexto: doseTotalDiaMg ? `${doseTotalDiaMg.toFixed(0)} mg/dia` : '',
-    doseMaxPermitida: indicEntry.maxDoseMg
-      ? `${indicEntry.maxDoseMg} mg/dose | ${indicEntry.maxDoseMgKgDia ?? indicEntry.doseMgKgDia ?? ''}  mg/kg/dia`
+    doseTotalDiaTexto: doseTotalDiaMg ? `${numeroPt(doseTotalDiaMg)} mg/dia` : '',
+    doseMaxPermitida: maxDoseMg
+      ? `${maxDoseMg} mg/dose | ${indicEntry.maxDoseMgKgDia ?? indicEntry.doseMgKgDia ?? ''}  mg/kg/dia`
       : 'Verificar protocolo',
     formulacaoRecomendada: formulacao.forma,
     concentracaoComum: formulacao.concentracao,
@@ -1130,12 +1211,12 @@ function getFormulacaoPediatrica(
 export const PEDIATRIC_FORMULATION_GUIDE: Record<string, {
   concentracao: string; uso: string; observacao?: string
 }[]> = {
-  paracetamol:    [{ concentracao: '200 mg/mL gotas (1 gota=10mg)', uso: '< 10 kg ou < 2 anos' },
+  paracetamol:    [{ concentracao: '200 mg/mL gotas (15 gotas/mL; 1 gota ≈ 13,3 mg)', uso: '< 10 kg ou < 2 anos' },
                    { concentracao: '160 mg/5 mL xarope', uso: '2–12 anos (> 10 kg)' },
                    { concentracao: '500 mg comprimido', uso: '> 12 anos / > 30 kg' }],
-  dipirona:       [{ concentracao: '500 mg/mL gotas (1 gota=25mg)', uso: '> 3 meses, 1 gota/kg', observacao: '1 gota = 12,5 mg em algumas marcas — VERIFICAR' },
+  dipirona:       [{ concentracao: '500 mg/mL gotas (1 gota=25mg)', uso: '≥ 3 meses e ≥ 5 kg; gotas = dose em mg ÷ 25', observacao: 'Conferir gotas/mL na bula da marca' },
                    { concentracao: '500 mg comprimido', uso: '> 30 kg' }],
-  ibuprofeno:     [{ concentracao: '50 mg/mL gotas (1 gota=2,5mg)', uso: '6 meses–2 anos / < 10 kg', observacao: '2 gotas/kg/dose' },
+  ibuprofeno:     [{ concentracao: '50 mg/mL gotas (1 gota=5mg)', uso: '≥ 6 meses / < 10 kg', observacao: '1–2 gotas/kg/dose (5–10 mg/kg). Em 100 mg/mL 1 gota = 10 mg: conferir o frasco' },
                    { concentracao: '100 mg/5 mL suspensão', uso: '2–12 anos' },
                    { concentracao: '200 mg comprimido', uso: '> 12 anos' }],
   amoxicilina:    [{ concentracao: '50 mg/mL gotas', uso: 'Lactentes < 1 ano' },
@@ -1169,8 +1250,9 @@ export const NEONATAL_ALERTS: NeonatalAlert[] = [
 export function getNeonatalAlerts(drugId: string, patient: PediatricPatient): NeonatalAlert[] {
   return NEONATAL_ALERTS.filter(a => {
     if (a.drugId !== drugId) return false;
-    if (a.igMinima && patient.idadeGestacionalSemanas && patient.idadeGestacionalSemanas < a.igMinima) return true;
-    if (a.idadeMinDias && patient.idadePostNatalDias && patient.idadePostNatalDias < a.idadeMinDias) return true;
+    if (a.igMinima !== undefined && patient.idadeGestacionalSemanas !== undefined && patient.idadeGestacionalSemanas < a.igMinima) return true;
+    // RM-108: dia 0 de vida é um valor válido (era descartado como "não informado").
+    if (a.idadeMinDias !== undefined && patient.idadePostNatalDias !== undefined && patient.idadePostNatalDias < a.idadeMinDias) return true;
     if (!a.igMinima && !a.idadeMinDias) return true;
     return false;
   });
@@ -1188,7 +1270,7 @@ export function calcPesoIdealPediatrico(idadeMeses: number, sexo: 'M' | 'F'): nu
 // ─── RESUMO CLÍNICO DO PACIENTE PEDIÁTRICO ───────────────────
 export function sumarizePediatricPatient(patient: PediatricPatient): string {
   const bsa = patient.alturaCm ? calcBSA(patient.pesoKg, patient.alturaCm).toFixed(2) : 'N/C';
-  const idadeCorr = patient.idadeGestacionalSemanas && patient.idadePostNatalDias
+  const idadeCorr = patient.idadeGestacionalSemanas !== undefined && patient.idadePostNatalDias !== undefined
     ? calcIdadeCorrigida(patient.idadeGestacionalSemanas, patient.idadePostNatalDias)
     : null;
 

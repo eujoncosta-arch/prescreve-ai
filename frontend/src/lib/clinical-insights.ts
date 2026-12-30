@@ -542,7 +542,7 @@ export function seedInsightsDemo(): void {
   const cases: DraftEntry[] = [
     // ── HAS + DM2 — BRA + SGLT-2 (caso mais frequente) ──
     ...[1, 3, 7, 12, 18, 22, 28, 35].map((dias, i) => ({
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: ts(dias, i),
       timestamp_fim: ts(dias, i + 1),
       duracao_minutos: 20 + i * 2,
@@ -602,7 +602,7 @@ export function seedInsightsDemo(): void {
 
     // ── HAS + DM2 — BRA + GLP-1 ──
     ...[4, 9, 15, 20, 26].map((dias, i) => ({
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: ts(dias, i + 2),
       timestamp_fim: ts(dias, i + 3),
       duracao_minutos: 25,
@@ -659,7 +659,7 @@ export function seedInsightsDemo(): void {
 
     // ── IC-FEr — Quarteto ──
     ...[6, 11, 17, 23, 30].map((dias, i) => ({
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: ts(dias, i),
       timestamp_fim: ts(dias, i + 1),
       duracao_minutos: 30,
@@ -731,7 +731,7 @@ export function seedInsightsDemo(): void {
 
     // ── Dislipidemia + DCV — Estatina alta intensidade ──
     ...[8, 14, 21, 27].map((dias, i) => ({
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: ts(dias, i + 4),
       timestamp_fim: ts(dias, i + 5),
       duracao_minutos: 18,

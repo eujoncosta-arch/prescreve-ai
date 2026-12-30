@@ -13,7 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Calculator, User, Pill, CheckCircle2, AlertTriangle,
+  Calculator, User, Pill, AlertTriangle,
   ArrowRight, Beaker, Zap, Droplets, Activity, Clock, Info,
 } from 'lucide-react';
 import { ROTULO_ESTADO_AVALIACAO } from '@/lib/dose-estados';
@@ -35,6 +35,8 @@ interface DoseCalcCardProps {
   };
   duracaoDefault?: string;
   onApply: (result: FullDoseResult, duracao: string) => void;
+  /** RM-108: quando o motor bloqueia, o médico pode prescrever escrevendo ele mesmo dose e frequência, depois de confirmar que leu os alertas. */
+  onManual?: (p: { dose: string; frequencia: string; duracao: string }) => void;
 }
 
 const POPULATION_COLORS: Record<string, string> = {
@@ -55,14 +57,14 @@ const EVIDENCIA_COLORS: Record<string, string> = {
 };
 
 const FONTE_LABELS: Record<string, string> = {
-  pediatrica_mg_kg:   'Cálculo mg/kg — Bula profissional',
-  pediatrica_mg_m2:   'Cálculo mg/m² — Superfície corporal',
-  pediatrica_mcg_kg:  'Cálculo mcg/kg — Bula profissional',
-  pediatrica_UI_kg:   'Cálculo UI/kg — Bula profissional',
-  pediatrica_fixa:    'Dose fixa pediátrica — Bula profissional',
-  adulto_fixo:        'Dose adulto — Bula profissional',
-  adulto_mg_kg:       'Dose mg/kg adulto',
-  bsa:                'Dose por superfície corporal (m²)',
+  pediatrica_mg_kg:   'Regra pediátrica cadastrada (mg/kg)',
+  pediatrica_mg_m2:   'Regra pediátrica cadastrada (superfície corporal)',
+  pediatrica_mcg_kg:  'Regra pediátrica cadastrada (mcg/kg)',
+  pediatrica_UI_kg:   'Regra pediátrica cadastrada (UI/kg)',
+  pediatrica_fixa:    'Regra pediátrica cadastrada',
+  adulto_fixo:        'Dose de adulto cadastrada',
+  adulto_mg_kg:       'Dose de adulto cadastrada (por kg)',
+  bsa:                'Dose de adulto cadastrada (por m²)',
 };
 
 export function DoseCalcCard({
@@ -78,6 +80,7 @@ export function DoseCalcCard({
   evidencia,
   duracaoDefault = '',
   onApply,
+  onManual,
 }: DoseCalcCardProps) {
 
   const [mostrarGotas, setMostrarGotas] = useState(false);
@@ -87,20 +90,25 @@ export function DoseCalcCard({
   // automaticamente. Reseta sempre que o medicamento/concentração muda —
   // nunca deve "vazar" a confirmação de um medicamento para outro.
   const [freqConfirmada, setFreqConfirmada] = useState<number | undefined>(undefined);
+  // RM-108: dose escolhida pelo médico dentro da faixa cadastrada e prescrição manual quando o motor bloqueia.
+  const [doseEscolhida, setDoseEscolhida] = useState<number | undefined>(undefined);
+  const [manual, setManual] = useState({ dose: '', frequencia: '', ciente: false });
   // RM-84: reseta a confirmação manual quando o medicamento/concentração muda
   // (padrão React de "ajustar estado quando props mudam" — setState direto
   // no corpo do render, não em efeito, para não disparar re-render em cascata).
-  const doseKey = `${drug.molecula}|${concentracaoSelecionada}`;
+  const doseKey = `${drug.molecula}|${concentracaoSelecionada}|${idadeAnos}|${pesoKg}`;
   const [prevDoseKey, setPrevDoseKey] = useState(doseKey);
   if (doseKey !== prevDoseKey) {
     setPrevDoseKey(doseKey);
     setFreqConfirmada(undefined);
+    setDoseEscolhida(undefined);
+    setManual({ dose: '', frequencia: '', ciente: false });
   }
 
   const result = useMemo(() => calcFullDose(
     drug, idadeAnos, pesoKg, concentracaoSelecionada,
-    crcl, childPugh, gestante, lactante, alturaM, freqConfirmada,
-  ), [drug, idadeAnos, pesoKg, concentracaoSelecionada, crcl, childPugh, gestante, lactante, alturaM, freqConfirmada]);
+    crcl, childPugh, gestante, lactante, alturaM, freqConfirmada, doseEscolhida,
+  ), [drug, idadeAnos, pesoKg, concentracaoSelecionada, crcl, childPugh, gestante, lactante, alturaM, freqConfirmada, doseEscolhida]);
 
   const conc = useMemo(() => parseConcentration(concentracaoSelecionada), [concentracaoSelecionada]);
 
@@ -113,13 +121,13 @@ export function DoseCalcCard({
   const hasBSA   = result.bsa_m2 !== undefined;
 
   return (
-    <div className={`rounded-xl border-2 overflow-hidden ${hasCritical ? 'border-red-200' : hasWarning ? 'border-amber-200' : 'border-emerald-200'}`}>
+    <div className={`rounded-xl border-2 overflow-hidden ${hasCritical ? 'border-red-200' : hasWarning ? 'border-amber-200' : 'border-slate-200'}`}>
 
       {/* Header */}
-      <div className={`px-4 py-2.5 flex items-center justify-between ${hasCritical ? 'bg-red-50' : hasWarning ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+      <div className={`px-4 py-2.5 flex items-center justify-between ${hasCritical ? 'bg-red-50' : hasWarning ? 'bg-amber-50' : 'bg-slate-50'}`}>
         <div className="flex items-center gap-2">
-          <Calculator className={`w-4 h-4 ${hasCritical ? 'text-red-600' : hasWarning ? 'text-amber-600' : 'text-emerald-600'}`} />
-          <span className={`text-sm font-bold ${hasCritical ? 'text-red-800' : hasWarning ? 'text-amber-800' : 'text-emerald-800'}`}>
+          <Calculator className={`w-4 h-4 ${hasCritical ? 'text-red-600' : hasWarning ? 'text-amber-600' : 'text-slate-600'}`} />
+          <span className={`text-sm font-bold ${hasCritical ? 'text-red-800' : hasWarning ? 'text-amber-800' : 'text-slate-800'}`}>
             Cálculo de Dose Automático
           </span>
         </div>
@@ -197,13 +205,13 @@ export function DoseCalcCard({
         </div>
 
         {/* Resultado visual */}
-        <div className={`rounded-lg p-3 border ${hasCritical ? 'bg-red-50 border-red-100' : 'bg-emerald-50 border-emerald-100'}`}>
+        <div className={`rounded-lg p-3 border ${hasCritical ? 'bg-red-50 border-red-100' : 'bg-slate-50 border-slate-200'}`}>
           <div className="flex items-center gap-2 mb-2">
             {hasCritical
               ? <AlertTriangle className="w-4 h-4 text-red-500" />
-              : <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              : <Pill className="w-4 h-4 text-slate-500" />
             }
-            <p className="text-xs font-bold text-slate-800">Prescrição Sugerida</p>
+            <p className="text-xs font-bold text-slate-800">{result.dose_por_tomada > 0 ? 'Posologia calculada — conferir' : 'Dose não calculada'}</p>
             {hasGotas && (
               <button
                 type="button"
@@ -229,7 +237,9 @@ export function DoseCalcCard({
             {result.volume_por_tomada !== undefined && !mostrarGotas && (
               <div className="flex items-center gap-2 pl-5">
                 <p className="text-xs text-slate-600">
-                  {result.frequencia_indeterminada
+                  {result.periodicidade === 'nao_diaria' || result.periodicidade === 'unica'
+                    ? `${result.volume_por_tomada} mL por administração — ${result.frequencia}`
+                    : result.frequencia_indeterminada
                     ? `${result.volume_por_tomada} mL por dose (frequência a confirmar — total diário não calculado)`
                     : `${result.volume_por_tomada} mL por dose × ${result.tomadas_dia}x/dia = ${Math.round(result.volume_por_tomada * result.tomadas_dia * 10) / 10} mL/dia`}
                 </p>
@@ -242,8 +252,24 @@ export function DoseCalcCard({
                 <p className="text-xs text-blue-700 font-semibold">
                   {result.frequencia_indeterminada
                     ? `${result.gotas_por_tomada} gotas por dose (frequência a confirmar)`
-                    : `${result.gotas_por_tomada} gotas por dose × ${result.tomadas_dia}x/dia`}
+                    : `${result.gotas_por_tomada} gotas por dose — ${result.frequencia}`}
                 </p>
+              </div>
+            )}
+
+            {/* RM-108: a dose cadastrada é uma FAIXA — o médico escolhe; o motor nunca assume o mínimo. */}
+            {result.dose_faixa && (
+              <div className="flex items-center gap-2 pl-5 flex-wrap" data-testid="dose-faixa">
+                <p className="text-[11px] text-amber-700 font-semibold">Dose cadastrada: {result.dose_faixa.min}–{result.dose_faixa.max} {result.dose_faixa.rotulo}. Escolher:</p>
+                {[result.dose_faixa.min, result.dose_faixa.max].map(v => (
+                  <button key={v} type="button" onClick={() => setDoseEscolhida(v)} aria-pressed={doseEscolhida === v}
+                    className={`text-[11px] px-2 py-0.5 rounded-full border transition-colors font-medium ${doseEscolhida === v ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-amber-300 bg-white text-amber-700 hover:bg-amber-100'}`}>
+                    {v} {result.dose_faixa!.rotulo}
+                  </button>
+                ))}
+                <input type="number" step="any" min={result.dose_faixa.min} max={result.dose_faixa.max} aria-label="Outra dose dentro da faixa" placeholder="outra"
+                  onChange={e => setDoseEscolhida(e.target.value === '' ? undefined : Number(e.target.value))}
+                  className="w-20 text-[11px] border border-amber-300 rounded-md px-1.5 py-0.5" />
               </div>
             )}
 
@@ -270,7 +296,9 @@ export function DoseCalcCard({
 
             <div className="flex items-center gap-2 pl-5 mt-1">
               <p className="text-[11px] text-slate-500">
-                {result.frequencia_indeterminada ? (
+                {result.dose_por_tomada <= 0 ? null : result.periodicidade === 'nao_diaria' || result.periodicidade === 'unica' ? (
+                  <span className="text-amber-700 font-semibold">Periodicidade: {result.frequencia} — NÃO é uso diário</span>
+                ) : result.frequencia_indeterminada ? (
                   <span className="text-amber-600 font-semibold">Total diário não calculado — confirme a frequência antes de aplicar</span>
                 ) : (
                   <>
@@ -369,8 +397,27 @@ export function DoseCalcCard({
           disabled={hasCritical}
         >
           <Zap className="w-4 h-4" />
-          {hasCritical ? 'Contraindicado — verifique alertas' : 'Aplicar esta posologia'}
+          {hasCritical ? 'Bloqueado — verifique os alertas' : 'Aplicar esta posologia'}
         </Button>
+
+        {/* RM-108: o bloqueio do motor não impede o médico de prescrever, mas a posologia passa a ser DELE, digitada e assumida. */}
+        {hasCritical && onManual && (
+          <div className="rounded-md border border-slate-300 p-2.5 space-y-2" data-testid="prescricao-manual">
+            <p className="text-[11px] font-semibold text-slate-700">Prescrever manualmente (sem cálculo do sistema)</p>
+            <div className="grid grid-cols-2 gap-2">
+              <input aria-label="Dose manual" placeholder="Dose e unidade (ex.: 5 mL)" value={manual.dose} onChange={e => setManual(m => ({ ...m, dose: e.target.value }))} className="text-xs border border-slate-300 rounded-md px-2 py-1" />
+              <input aria-label="Frequência manual" placeholder="Frequência (ex.: 1x/semana)" value={manual.frequencia} onChange={e => setManual(m => ({ ...m, frequencia: e.target.value }))} className="text-xs border border-slate-300 rounded-md px-2 py-1" />
+            </div>
+            <label className="flex items-start gap-1.5 text-[11px] text-slate-700">
+              <input type="checkbox" checked={manual.ciente} onChange={e => setManual(m => ({ ...m, ciente: e.target.checked }))} className="mt-0.5" />
+              Li os alertas acima e defini esta posologia por minha conta.
+            </label>
+            <Button variant="outline" className="w-full h-8 text-xs" disabled={!manual.ciente || !/\d/.test(manual.dose) || !/[a-zA-Zµ]/.test(manual.dose) || !manual.frequencia.trim()}
+              onClick={() => onManual({ dose: manual.dose.trim(), frequencia: manual.frequencia.trim(), duracao })}>
+              Adicionar posologia digitada
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

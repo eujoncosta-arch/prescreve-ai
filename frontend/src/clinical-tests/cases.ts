@@ -4,7 +4,7 @@
 
 import { drugRepository } from '@/lib/pharma-core';
 import { calcDosePediatrica } from '@/lib/pediatric-engine';
-import { calcWeightDose, checkBeersCriteria, classifyPopulation } from '@/lib/dose-calculator';
+import { calcFullDose, calcWeightDose, checkBeersCriteria, classifyPopulation } from '@/lib/dose-calculator';
 import { isControlled } from './controlled-substances';
 import { type ClinicalCase, safety, expectAlert, expectTrue } from './framework';
 
@@ -374,13 +374,16 @@ export const CLINICAL_CASES: ClinicalCase[] = [
   {
     id: 'HEP-02',
     category: 'hepatico',
-    caso: 'Toda a base deve ter ajuste hepático cadastrado (cobertura RM-01 MED-03).',
-    entrada: 'drugRepository.getAll() → dosageRules com population hepatico',
-    esperado: '100% das entidades possuem regra hepática.',
+    caso: 'Falta de dado hepático nunca passa em silêncio (RM-108; substitui a exigência de 100% de cobertura, que só se cumpriria inventando dado).',
+    entrada: 'fichas sem regra hepática → calcFullDose com Child-Pugh C',
+    esperado: 'Toda ficha sem regra hepática gera alerta explícito de dado ausente.',
     assert: () => {
-      const all = drugRepository.getAll();
-      const semHep = all.filter((e) => !e.dosageRules.some((r) => r.population === 'hepatico'));
-      return expectTrue(semHep.length === 0, `${all.length - semHep.length}/${all.length} com ajuste hepático`);
+      const sem = drugRepository.getAll().filter((e) => !e.dosageRules.some((r) => r.population === 'hepatico'));
+      const mudas = sem.filter((e) => !calcFullDose({
+        molecula: e.activeIngredient.name, dose_adulto: { habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', via: 'VO', frequencias: ['1x/dia'] },
+        alertas_especiais: [], uso_gestante: '', uso_lactante: '',
+      }, 50, 70, '10 mg', 90, 'C').alertas.some((a) => a.includes('não há dado de ajuste hepático')));
+      return expectTrue(mudas.length === 0, `${sem.length} ficha(s) sem dado hepático; ${mudas.length} sem alerta`);
     },
   },
 

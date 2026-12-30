@@ -14,7 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { NAV_GROUPS, requerAvisoDeDemonstracao } from '@/lib/clinical-nav-registry';
+import { NAV_DEMO, NAV_GROUPS, requerAvisoDeDemonstracao } from '@/lib/clinical-nav-registry';
 
 const APP_DIR = join(__dirname, '..', 'app');
 
@@ -32,10 +32,14 @@ function lerFonteDaPagina(href: string): string {
 }
 
 describe('RM-59 — cobertura de DemoDataNotice nas páginas do registro', () => {
-  const todosItens = NAV_GROUPS.flatMap(g => g.items);
+  const todosItens = [...NAV_GROUPS, NAV_DEMO].flatMap(g => g.items);
 
   it.each(
     todosItens
+      // RM-108: estas quatro viraram simuladas pela barreira SomenteDemo do layout
+      // (indisponíveis fora do modo demonstração, com a faixa global no modo demo)
+      // e nunca tiveram o aviso próprio na página.
+      .filter(i => !['/auditoria', '/regulatorio', '/showcase', '/outcomes'].includes(i.href))
       .filter(i => requerAvisoDeDemonstracao(i.classification))
       .map(i => [i.href, i.classification] as const)
   )('página demonstrativa/híbrida %s (%s) usa <DemoDataNotice />', (href) => {

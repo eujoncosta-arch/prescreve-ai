@@ -182,7 +182,7 @@ describe('RM-53 (RM41-029) — pediatric-engine.ts: getNeonatalAlerts (fronteira
 
 describe('RM-53 (RM41-029) — pediatric-engine.ts: calcClCrSchwartz (regressão de fronteira, ver ped-audit-07-schwartz-sexo.test.ts para cobertura completa)', () => {
   it('11/12/13 meses: fronteira lactente→criança em 12 meses (< 12, fronteira exclusiva)', () => {
-    const r11 = calcClCrSchwartz(70, 0.5, 11, 'M');
+    const r11 = calcClCrSchwartz(70, 0.5, 11, 'M', false /* RM-108: condição ao nascer obrigatória < 1 ano */);
     const r12 = calcClCrSchwartz(70, 0.5, 12, 'M');
     expect(r11.ok && r11.faixaEtaria).toBe('lactente');
     expect(r12.ok && r12.faixaEtaria).toBe('crianca');

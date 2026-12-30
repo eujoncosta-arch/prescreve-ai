@@ -21,9 +21,9 @@ export default function EvidenceTimelinePage() {
   const tiposPresentes = [...new Set(timeline.marcos.map(m => m.tipo))];
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Timeline de Evidências</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Linha do tempo de estudos</h1>
         <p className="text-sm text-slate-500 mt-1">
           Evolução histórica do conhecimento científico por condição clínica
         </p>
@@ -37,7 +37,7 @@ export default function EvidenceTimelinePage() {
             onClick={() => setCid(c.cid)}
             className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
               cid === c.cid
-                ? 'bg-amber-500 text-white border-amber-500'
+                ? 'bg-brand text-brand-foreground border-brand'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -47,12 +47,11 @@ export default function EvidenceTimelinePage() {
       </div>
 
       {/* Score de maturidade */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {[
           { label: 'Marcos históricos', val: timeline.total },
           { label: 'Período', val: timeline.total ? `${timeline.periodo.inicio}–${timeline.periodo.fim}` : '--' },
-          { label: 'Maturidade evidência', val: `${timeline.score_maturidade_evidencia}/100` },
-          { label: 'Última atualização', val: timeline.periodo.fim || '--' },
+          { label: 'Marco mais recente', val: timeline.periodo.fim || '--' },
         ].map(k => (
           <div key={k.label} className="bg-white border border-slate-200 rounded-xl p-4">
             <p className="text-xs text-slate-500">{k.label}</p>
@@ -142,7 +141,7 @@ export default function EvidenceTimelinePage() {
                   </div>
 
                   {marco.molecula && (
-                    <p className="text-xs text-blue-700 font-medium mb-1">💊 {marco.molecula}</p>
+                    <p className="text-xs text-blue-700 font-medium mb-1">{marco.molecula}</p>
                   )}
                   <p className="text-sm text-slate-600">{marco.descricao}</p>
                   <div className="mt-2 bg-slate-50 rounded-lg px-3 py-2 text-xs text-slate-700">
@@ -165,7 +164,6 @@ export default function EvidenceTimelinePage() {
 
       {marcos.length === 0 && (
         <div className="text-center py-16 text-slate-400">
-          <p className="text-4xl mb-3">📋</p>
           <p>Nenhum marco encontrado com este filtro.</p>
         </div>
       )}

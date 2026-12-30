@@ -23,18 +23,16 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   }, [error]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="max-w-md w-full text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-full bg-red-100 dark:bg-red-950/40 flex items-center justify-center">
-          <AlertTriangle className="w-7 h-7 text-red-600 dark:text-red-400" />
-        </div>
+        <AlertTriangle aria-hidden="true" className="mx-auto h-8 w-8 text-warning" />
         <div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">Algo deu errado</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Ocorreu um erro inesperado nesta página. Nenhum dado foi perdido — você pode tentar novamente ou voltar ao início.
+          <h1 className="text-xl font-semibold text-foreground">Esta página não abriu como deveria</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Tente novamente. Se você estava preenchendo algo, confira se o registro aparece em Prescrições antes de refazer.
           </p>
           {error.digest && (
-            <p className="text-[10px] text-slate-400 dark:text-slate-600 mt-2 font-mono">Ref: {error.digest}</p>
+            <p className="text-xs text-muted-foreground mt-2 font-mono">Ref: {error.digest}</p>
           )}
         </div>
         <div className="flex items-center justify-center gap-2 pt-2">
@@ -42,7 +40,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
             <RotateCcw className="w-4 h-4" />
             Tentar novamente
           </Button>
-          <Button variant="outline" className="gap-1.5" render={<Link href="/" />}>
+          <Button variant="outline" className="gap-1.5" nativeButton={false} render={<Link href="/" />}>
             <Home className="w-4 h-4" />
             Ir para o início
           </Button>

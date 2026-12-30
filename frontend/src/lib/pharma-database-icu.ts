@@ -26,11 +26,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mcg/kg/min',
       via: 'IV',
       frequencias: ['Infusão contínua (IC) — titular PAM ≥ 65 mmHg'],
-      instrucoes: 'DILUIÇÃO: 4 mg em 250 mL SG 5% → 16 mcg/mL. Iniciar 0,01 mcg/kg/min. Titular 2–5 min. CVC OBRIGATÓRIO (necrose por extravasamento). Se > 0,25 mcg/kg/min: adicionar vasopressina 0,03 UI/min.',
+      instrucoes: 'DOSES E CONCENTRAÇÕES EXPRESSAS EM NOREPINEFRINA BASE. A ampola brasileira de 4 mL tem 8 mg de hemitartarato (2 mg/mL de sal) = 4 mg de BASE (1 mg/mL de base). DILUIÇÃO: 1 ampola (4 mg de base) em 250 mL SG 5% → 16 mcg/mL de base. Iniciar 0,01 mcg/kg/min. Titular 2–5 min. CVC OBRIGATÓRIO (necrose por extravasamento). Se > 0,25 mcg/kg/min: adicionar vasopressina 0,03 UI/min.',
     },
     contraindicacoes_rapidas: [
-      'Hipovolemia não corrigida (tratar volume antes)',
-      'Extravasamento: fentolamina 5 mg diluída SC no sítio',
+      'Hipersensibilidade a componentes da fórmula',
+      'Hipovolemia não corrigida (exceto como medida emergencial até repor volume)',
+      'Trombose vascular mesentérica ou periférica (salvo se necessária para salvar a vida)',
     ],
     interacoes_importantes: [
       { com: 'halotano / anestésicos halogenados', severidade: 'grave', descricao: 'Sensibilização miocárdica → arritmias graves' },
@@ -42,12 +43,14 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       'Meta hemodinâmica: PAM ≥ 65 mmHg (reduzir dose após estabilidade > 6h)',
       'Associar vasopressina 0,03 UI/min se dose > 0,25 mcg/kg/min (poupa norepinefrina)',
       'Monitorar: isquemia digital, PAM invasiva, lactato seriado',
+      '⚠ SAL x BASE: 2 mg/mL de hemitartarato = 1 mg/mL de norepinefrina base — é a MESMA ampola (4 mL = 4 mg de base). Confundir os dois erra a dose em 2x.',
+      'Extravasamento: fentolamina 5 mg diluída SC no sítio',
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     marcas: [
       { nome: 'Levophed', laboratorio: 'Pfizer', concentracoes: ['1 mg/mL (4 mL)'], formas: ['Ampola IV para diluição'] },
-      { nome: 'Norepinefrina (genérico)', laboratorio: 'Várias', concentracoes: ['1 mg/mL', '2 mg/mL'], formas: ['Ampola IV'] },
+      { nome: 'Norepinefrina (genérico)', laboratorio: 'Várias', concentracoes: ['1 mg/mL de base (= 2 mg/mL de hemitartarato), ampola 4 mL'], formas: ['Ampola IV'] },
     ],
   },
   {
@@ -92,7 +95,6 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     uso_lactante: 'risco',
     marcas: [
       { nome: 'Adrenalina (genérico)', laboratorio: 'Hipolabor / Farmax', concentracoes: ['1 mg/mL (1:1.000)', '0,1 mg/mL (1:10.000)'], formas: ['Ampola IM/IV'] },
-      { nome: 'EpiPen', laboratorio: 'Pfizer', concentracoes: ['0,3 mg/dose (autoinjector)'], formas: ['Dispositivo auto-injetor IM'] },
     ],
   },
   {
@@ -113,7 +115,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       frequencias: ['Infusão contínua — DOSE FIXA (não aumentar)'],
       instrucoes: 'DILUIÇÃO: 20 UI em 100 mL SG 5% → 0,2 UI/mL. Taxa: 9 mL/h = 0,03 UI/min. NÃO titular — dose farmacológica fixa. Associar ao NOR, não substituir.',
     },
-    contraindicacoes_rapidas: ['Isquemia coronariana ativa (relativa — vasoconstrição coronária)', 'Doença de Raynaud grave'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade aos componentes da fórmula',
+      'Nefrite crônica com retenção de nitrogênio',
+      'Isquemia coronariana ativa (relativa — vasoconstrição coronária)',
+      'Doença de Raynaud grave',
+    ],
     interacoes_importantes: [
       { com: 'norepinefrina', severidade: 'leve', descricao: 'Combinação intencional — poupador de norepinefrina (sinergismo)' },
     ],
@@ -125,7 +132,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Pitressin', laboratorio: 'Pfizer', concentracoes: ['20 UI/mL'], formas: ['Ampola IV'] }],
+    marcas: [{ nome: 'Encrise', laboratorio: 'Biolab Sanus', concentracoes: ['20 UI/mL (1 mL)'], formas: ['Ampola IV/IM/SC'] }],
   },
   {
     id: 'dobutamina',
@@ -145,7 +152,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       frequencias: ['Infusão contínua — titular pelo DC/ScVO₂/lactato'],
       instrucoes: 'DILUIÇÃO: 250 mg em 250 mL SG 5% → 1000 mcg/mL (1 mg/mL). Pode usar veia periférica (excepcional). Associar norepinefrina se hipotensão concomitante.',
     },
-    contraindicacoes_rapidas: ['Cardiomiopatia hipertrófica obstrutiva (CMHO) — piora obstrução', 'Taquiarritmias graves não controladas'],
+    contraindicacoes_rapidas: [
+      'Cardiomiopatia hipertrófica obstrutiva (CMHO) — piora obstrução',
+      'Feocromocitoma (risco de hipertensão grave)',
+      'Taquiarritmias graves ou fibrilação ventricular',
+      'Hipersensibilidade à dobutamina ou componentes',
+    ],
     interacoes_importantes: [
       { com: 'β-bloqueadores', severidade: 'moderada', descricao: 'Antagonismo de efeito inotrópico — taquifilaxia acelerada' },
     ],
@@ -181,7 +193,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       frequencias: ['Infusão contínua'],
       instrucoes: 'DILUIÇÃO: 200 mg em 250 mL SG 5% → 800 mcg/mL. EFEITOS: < 5 mcg/kg/min: dopaminérgico | 5–10: β1 (inotrópico) | > 10: α1 (vasopressor). CVC obrigatório.',
     },
-    contraindicacoes_rapidas: ['Feocromocitoma', 'Taquiarritmias (FA, ESV frequentes)'],
+    contraindicacoes_rapidas: [
+      'Feocromocitoma',
+      'Hipertireoidismo',
+      'Taquiarritmias não tratadas ou fibrilação ventricular',
+      'Hipersensibilidade aos componentes da fórmula',
+    ],
     interacoes_importantes: [
       { com: 'IMAO', severidade: 'grave', descricao: 'Crise hipertensiva grave — reduzir dose para 10% do habitual se uso de IMAO nos últimos 14 dias' },
     ],
@@ -193,7 +210,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Dopamina (genérico)', laboratorio: 'Várias', concentracoes: ['5 mg/mL', '40 mg/mL'], formas: ['Ampola IV para diluição'] }],
+    marcas: [{ nome: 'Dopamina (genérico)', laboratorio: 'Várias', concentracoes: ['5 mg/mL (10 mL = 50 mg)'], formas: ['Ampola IV para diluição'] }],
   },
   {
     id: 'milrinona',
@@ -210,9 +227,9 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mcg/kg/min',
       via: 'IV',
       frequencias: ['Infusão contínua'],
-      instrucoes: 'DILUIÇÃO: 20 mg em 100 mL SG 5% → 200 mcg/mL. ATAQUE: 50 mcg/kg IV em 10 min (evitar se hipotensão). Ajustar dose em IR (ClCr < 30: máx 0,33 mcg/kg/min).',
+      instrucoes: 'DILUIÇÃO: 20 mg em 100 mL SG 5% → 200 mcg/mL. ATAQUE: 50 mcg/kg IV em 10 min (evitar se hipotensão). Em IR usar a tabela por ClCr (50: 0,43; 40: 0,38; 30: 0,33; 20: 0,28; 10: 0,23; 5: 0,20 mcg/kg/min).',
     },
-    contraindicacoes_rapidas: ['Estenose aórtica/pulmonar grave (vasodilatação piora gradiente)', 'Hipotensão grave sem vasopressor'],
+    contraindicacoes_rapidas: ['Estenose aórtica/pulmonar grave (vasodilatação piora gradiente)', 'Hipotensão grave sem vasopressor', 'Hipersensibilidade à milrinona'],
     interacoes_importantes: [
       { com: 'Vasodilatadores (nitratos, iECA, BCC)', severidade: 'moderada', descricao: 'Efeito vasodilatador aditivo — hipotensão' },
       { com: 'Diuréticos (especialmente furosemida)', severidade: 'moderada', descricao: 'Depleção de volume potencializa hipotensão; furosemida é incompatível na mesma via (precipitação — Y-site)' },
@@ -226,13 +243,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    ajuste_renal: {
-      normal: 'Dose plena (0,125–0,75 mcg/kg/min)',
-      tfg_60_30: 'Reduzir 30–40% (máx 0,43 mcg/kg/min)',
-      tfg_30_15: 'Máx 0,33 mcg/kg/min',
-      tfg_lt_15: 'Máx 0,2 mcg/kg/min',
-      dialisavel: false,
-    },
+    ajuste_renal: { normal: 'Dose plena (0,375–0,75 mcg/kg/min)', tfg_60_30: 'Por ClCr: 50 → 0,43; 40 → 0,38; 30 → 0,33 mcg/kg/min', tfg_30_15: 'Por ClCr: 30 → 0,33; 20 → 0,28 mcg/kg/min (não usar 0,33 em toda a faixa)', tfg_lt_15: 'Por ClCr: 10 → 0,23; 5 → 0,20 mcg/kg/min', dialisavel: false },
     marcas: [{ nome: 'Primacor', laboratorio: 'Sanofi', concentracoes: ['1 mg/mL (10 mL)'], formas: ['Ampola IV'] }],
   },
 
@@ -255,12 +266,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mcg/kg/min',
       via: 'IV',
       frequencias: ['Infusão contínua (sedação)', 'Bolus (indução)'],
-      instrucoes: 'DILUIÇÃO: pronto para uso (formulação 10 mg/mL). Usar linha dedicada. Trocar equipo a cada 12h (emulsão lipídica sujeita a contaminação). Monitorar triglicerídeos e CK se uso > 48h.',
+      instrucoes: 'DILUIÇÃO: pronto para uso. CONFERIR O RÓTULO: existe a 1% (10 mg/mL) e a 2% (20 mg/mL) — trocar uma pela outra erra a dose em 2x. Usar linha dedicada. Trocar equipo a cada 12h (emulsão lipídica sujeita a contaminação). Monitorar triglicerídeos e CK se uso > 48h.',
     },
     contraindicacoes_rapidas: [
-      'Hipersensibilidade a ovo / soja (excipiente — emulsão lipídica)',
-      'Síndrome de infusão de propofol: dose > 4 mg/kg/h por > 48h',
-      'Crianças < 3 anos em sedação prolongada',
+      'Hipersensibilidade ao propofol ou a componentes da emulsão (inclui soja e ovo)',
+      'Menores de 3 anos',
+      'Sedação em UTI de crianças de qualquer idade com difteria ou epiglotite, e de menores de 3 anos com infecção respiratória grave',
     ],
     interacoes_importantes: [
       { com: 'opioides', severidade: 'moderada', descricao: 'Sinergismo sedativo — reduzir dose de propofol (analgesia-first)' },
@@ -272,12 +283,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       'Hipotensão: comum na indução (vasodilatação + efeito inotrópico negativo)',
       'Dor na injeção: diluir em SG ou pré-medicar com lidocaína',
       'PADIS 2018: prefere propofol/dexmedetomidina sobre midazolam em VM',
+      'Sedação pediátrica em UTI: não recomendada pela bula.',
     ],
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Diprivan', laboratorio: 'AstraZeneca', concentracoes: ['10 mg/mL (20 mL, 50 mL, 100 mL)'], formas: ['Emulsão IV'] },
-      { nome: 'Propofol (genérico)', laboratorio: 'Cristália / Eurofarma', concentracoes: ['10 mg/mL'], formas: ['Emulsão IV'] },
+      { nome: 'Diprivan', laboratorio: 'Aspen Pharma', concentracoes: ['10 mg/mL (1%) — 20, 50 e 100 mL', '20 mg/mL (2%) — 50 mL'], formas: ['Emulsão IV'] },
+      { nome: 'Propofol (genérico)', laboratorio: 'Cristália / Eurofarma', concentracoes: ['10 mg/mL (1%)', '20 mg/mL (2%)'], formas: ['Emulsão IV'] },
     ],
   },
   {
@@ -291,14 +303,14 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Agonista α2-adrenérgico central — sedativo-analgésico-ansiolítico',
     indicacoes_principais: ['Sedação leve em VM (RASS -1 a -2) — favorece desmame', 'Prevenção e tratamento de delirium', 'Sedação em procedimentos com necessidade de cooperação', 'Tratamento de abstinência a opioides/álcool (off-label)'],
     dose_adulto: {
-      habitual: '0,2–1,5 mcg/kg/h IC (sem dose de ataque — causa hipotensão/bradicardia)',
-      max: '1,5 mcg/kg/h',
+      habitual: '0,2–0,7 mcg/kg/h IC (bula brasileira)',
+      max: '0,7 mcg/kg/h (bula); até 1,5 mcg/kg/h somente como uso off-label, com monitorização',
       unidade: 'mcg/kg/h',
       via: 'IV',
       frequencias: ['Infusão contínua'],
-      instrucoes: 'DILUIÇÃO: 200 mcg em 48 mL SF → 4 mcg/mL (ou 400 mcg em 96 mL SF). NÃO dose de ataque (bradicardia/hipotensão). Iniciar 0,2 mcg/kg/h e titular.',
+      instrucoes: 'DILUIÇÃO: 200 mcg em 48 mL SF → 4 mcg/mL (ou 400 mcg em 96 mL SF). A bula prevê ataque de 1 mcg/kg em 10 min; em UTI costuma ser omitido (bradicardia/hipotensão). Iniciar 0,2 mcg/kg/h e titular.',
     },
-    contraindicacoes_rapidas: ['BAV grau 2–3 sem marca-passo', 'Hipotensão grave', 'Bradicardia < 50 bpm'],
+    contraindicacoes_rapidas: ['Hipersensibilidade à dexmedetomidina', 'BAV grau 2–3 sem marca-passo', 'Hipotensão grave', 'Bradicardia < 50 bpm'],
     interacoes_importantes: [
       { com: 'β-bloqueadores', severidade: 'moderada', descricao: 'Bradicardia aditiva — monitorar FC' },
       { com: 'antihipertensivos', severidade: 'moderada', descricao: 'Hipotensão aditiva' },
@@ -312,7 +324,9 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Precedex', laboratorio: 'Pfizer', concentracoes: ['200 mcg/2 mL (100 mcg/mL)'], formas: ['Concentrado IV para diluição'] }],
+    marcas: [
+      { nome: 'Precedex', laboratorio: 'Wyeth (grupo Pfizer)', concentracoes: ['200 mcg/2 mL (100 mcg/mL)'], formas: ['Concentrado IV para diluição'] },
+    ],
   },
   {
     id: 'midazolam-uti',
@@ -321,19 +335,20 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ajuste_hepatico: { child_a: 'Reduzir', child_b: 'Reduzir ~50%', child_c: 'Reduzir muito' },
     molecula: 'midazolam',
     nome_generico: 'Midazolam',
-    sinonimos: ['dormicum', 'BZD', 'benzodiazepínico', 'sedação', 'MDZ'],
+    sinonimos: ['dormonid', 'dormicum', 'BZD', 'benzodiazepínico', 'sedação', 'MDZ'],
     categoria: 'uti',
     classe: 'Benzodiazepínico de meia-vida intermediária — potenciador GABA-A',
     indicacoes_principais: ['Sedação em VM (uso limitado — 2ª linha PADIS 2018)', 'Controle de convulsões agudas / status epiléptico', 'Sedação em procedimentos', 'Abstinência alcoólica grave (CIWA)'],
     dose_adulto: {
-      habitual: 'IC sedação: 0,02–0,1 mg/kg/h | Status: 0,1–0,2 mg/kg IV bolus → IC 0,05–0,4 mg/kg/h',
-      max: '0,2 mg/kg/h (IC) | 0,2 mg/kg bolus (convulsão)',
+      habitual: 'IC sedação: 0,03–0,2 mg/kg/h | Status epiléptico: 0,1–0,2 mg/kg IV bolus, seguido de IC com teto definido por especialista',
+      max: '0,2 mg/kg/h (IC de sedação, bula) | Status epiléptico: teto da IC a definir por especialista',
       unidade: 'mg/kg/h',
       via: 'IV',
       frequencias: ['Infusão contínua (sedação) ou bolus (convulsão)'],
-      instrucoes: 'DILUIÇÃO IC: 50 mg em 250 mL SF → 0,2 mg/mL. Bolus convulsão: 5–10 mg IV lento. Limitar uso IC a < 48h em UTI (acúmulo, delirium, desmame difícil).',
+      instrucoes: 'DILUIÇÃO IC: 50 mg em 250 mL SF → 0,2 mg/mL. Bolus convulsão: 5–10 mg IV lento. Limitar uso IC a < 48h em UTI (acúmulo, delirium, desmame difícil). Ataque para sedação em UTI (bula): 0,03–0,3 mg/kg em incrementos de 1–2,5 mg, cada um em 20–30 s, com 2 min entre eles.',
     },
     contraindicacoes_rapidas: [
+      'Hipersensibilidade a benzodiazepínicos',
       'Glaucoma de ângulo fechado não tratado',
       'Insuficiência respiratória grave sem suporte ventilatório',
     ],
@@ -351,7 +366,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     marcas: [
-      { nome: 'Dormicum', laboratorio: 'Roche', concentracoes: ['5 mg/mL (5 mL e 10 mL)', '1 mg/mL (5 mL)'], formas: ['Ampola IV'] },
+      { nome: 'Dormonid', laboratorio: 'FQM', concentracoes: ['5 mg/mL (ampola 3 mL = 15 mg)', '5 mg/mL (ampola 10 mL = 50 mg)'], formas: ['Ampola IV'] },
       { nome: 'Midazolam (genérico)', laboratorio: 'Cristália / Hipolabor', concentracoes: ['5 mg/mL'], formas: ['Ampola IV'] },
     ],
   },
@@ -374,10 +389,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       instrucoes: 'Indução SRI: 1,5 mg/kg IV lento. Pré-medicar midazolam 1–2 mg IV (reduz disforia e sonhos desagradáveis). Não causa depressão respiratória na dose dissociativa.',
     },
     contraindicacoes_rapidas: [
+      'Hipersensibilidade à cetamina',
+      'Porfiria',
       'HAS grave não controlada (relativa — ↑ PA e FC)',
       'Hipertensão intracraniana (controvérsia — estudos recentes questionam contraindicação absoluta)',
       'Esquizofrenia ativa',
       'Insuficiência coronariana grave',
+      'Insuficiência cardíaca grave ou AVC prévio (relativas)',
     ],
     interacoes_importantes: [
       { com: 'opioides', severidade: 'leve', descricao: 'Sinergismo analgésico (baixas doses IC — poupador de opioide)' },
@@ -388,13 +406,11 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       'Efeitos simpaticomimético: ↑ FC e PA — vantagem no instável, desvantagem no coronariopata',
       'Disforia/sonhos: pré-medicar com BZD para reduzir (benzodiazepínico não necessário em IC baixa)',
       'Dissociação: não responde a estímulos mas não está anestesiado profundamente',
+      '⚠ ESCETAMINA NÃO É CETAMINA RACÊMICA: o Ketamin (Cristália, 50 mg/mL) é cloridrato de ESCETAMINA, cerca de 2x mais potente. As doses deste registro são de cetamina racêmica — NÃO aplicá-las ao Ketamin; seguir a bula do produto.',
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [
-      { nome: 'Ketalar', laboratorio: 'Pfizer', concentracoes: ['50 mg/mL', '10 mg/mL'], formas: ['Frasco IV'] },
-      { nome: 'Ketamina (genérico)', laboratorio: 'Cristália', concentracoes: ['50 mg/mL', '500 mg/10 mL'], formas: ['Frasco IV'] },
-    ],
+    marcas: [],
   },
   {
     id: 'etomidato',
@@ -407,14 +423,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Hipnótico não barbitúrico — modulador GABA-A (imidazol)',
     indicacoes_principais: ['Indução em SRI (sequência rápida de intubação) — preferencial no instável hemodinamicamente', 'Indução anestésica de curta duração'],
     dose_adulto: {
-      habitual: '0,3 mg/kg IV bolus (20–30 mg adulto típico)',
-      max: '0,3 mg/kg/dose',
+      habitual: '0,2–0,3 mg/kg',
+      max: '0,3 mg/kg/dose; total máximo 60 mg (3 ampolas)',
       unidade: 'mg/kg',
       via: 'IV',
-      frequencias: ['Dose única (indução)'],
-      instrucoes: 'Administrar em 30–60 s. Efeito onset em 30 s, duração 5–10 min. NÃO usa para manutenção (adrenocortical suppression). Pré-medicar fentanil 1–2 mcg/kg para atenuar reflexo laríngeo.',
+      frequencias: ['Dose única'],
+      instrucoes: 'Indução IV. Idosos: 0,15–0,2 mg/kg. Administrar em 30–60 s. Efeito onset em 30 s, duração 5–10 min. NÃO usa para manutenção (adrenocortical suppression). Pré-medicar fentanil 1–2 mcg/kg para atenuar reflexo laríngeo.',
     },
     contraindicacoes_rapidas: [
+      'Hipersensibilidade ao etomidato',
       'Sepse (relativa — supressão adrenal 6–24h → mortalidade ↑ em sepse — preferir ketamina)',
       'Insuficiência adrenal conhecida',
     ],
@@ -431,7 +448,11 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Etomidato (genérico)', laboratorio: 'Cristália / BMS', concentracoes: ['2 mg/mL (10 mL)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'Indução anestésica, adulto (IV)', via: 'IV', habitual: '0,2–0,3 mg/kg', max: 'Total 60 mg (3 ampolas)', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Injeção IV lenta.', fonte: 'https://cristalia.com.br/produto/294/bula-profissional' },
+      { rotulo: 'Indução anestésica, idoso (IV)', via: 'IV', habitual: '0,15–0,2 mg/kg', max: 'Total 60 mg (3 ampolas)', unidade: 'mg/kg', frequencias: ['Dose única'], fonte: 'https://cristalia.com.br/produto/294/bula-profissional' },
+    ],
+    marcas: [{ nome: 'Etomidato (genérico)', laboratorio: 'Cristália', concentracoes: ['2 mg/mL (10 mL)'], formas: ['Ampola IV'] }],
   },
 
   // ══════════════════════════════════════════════════════════
@@ -475,7 +496,9 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Fentanest', laboratorio: 'Cristália', concentracoes: ['50 mcg/mL (2 mL e 10 mL)'], formas: ['Ampola IV'] }],
+    marcas: [
+      { nome: 'Fentanest', laboratorio: 'Cristália', concentracoes: ['50 mcg/mL (2 mL, 5 mL e 10 mL)'], formas: ['Ampola IV', 'Frasco-ampola IV'] },
+    ],
   },
   {
     id: 'remifentanil',
@@ -493,9 +516,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mcg/kg/min',
       via: 'IV',
       frequencias: ['Infusão contínua — NÃO bolus (hipotensão grave)'],
-      instrucoes: 'DILUIÇÃO: 5 mg em 50 mL SF → 100 mcg/mL. Linha dedicada. Remifentanil é contexto-insensível: meia-vida 3–10 min INDEPENDENTE da duração da infusão. Suspender ao final — analgesia rapidamente perdida.',
+      instrucoes: 'UTI/VM (bula): iniciar 0,1–0,15 mcg/kg/min; ajustar em passos de 0,025 mcg/kg/min a cada ≥ 5 min; se não bastar 0,2 mcg/kg/min, associar sedativo. DILUIÇÃO: a bula usa 50 mcg/mL no adulto (2 mg em 40 mL). Linha dedicada. Remifentanil é contexto-insensível: meia-vida 3–10 min INDEPENDENTE da duração da infusão. Suspender ao final — analgesia rapidamente perdida.',
     },
-    contraindicacoes_rapidas: ['NÃO usar em bolus (hipotensão/bradicardia grave)', 'NÃO para pós-operatório (efeito zero em minutos após suspensão — planejar analgesia oral)'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade ao remifentanil ou análogos da fentanila',
+      'Via epidural ou intratecal (somente IV)',
+      'Menores de 1 ano',
+      'NÃO usar em bolus (hipotensão/bradicardia grave)',
+      'NÃO para pós-operatório (efeito zero em minutos após suspensão — planejar analgesia oral)',
+    ],
     interacoes_importantes: [
       { com: 'propofol', severidade: 'moderada', descricao: 'Hipotensão aditiva — reduzir doses de ambos' },
     ],
@@ -507,7 +536,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Ultiva', laboratorio: 'GSK', concentracoes: ['1 mg, 2 mg, 5 mg (pó)'], formas: ['Pó liofilizado IV'] }],
+    marcas: [{ nome: 'Ultiva', laboratorio: 'Aspen Pharma', concentracoes: ['2 mg (pó)'], formas: ['Pó liofilizado IV'] }],
   },
 
   // ══════════════════════════════════════════════════════════
@@ -519,7 +548,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Colinesterase reduzida — efeito prolongado', child_c: 'Efeito prolongado (síntese hepática reduzida)' },
     molecula: 'succinilcolina',
     nome_generico: 'Succinilcolina (Suxametônio)',
-    sinonimos: ['sux', 'suxametônio', 'BNM despolarizante', 'SRI rápida', 'Quelicin'],
+    sinonimos: ['sux', 'suxametônio', 'BNM despolarizante', 'SRI rápida', 'Succinil Colin', 'Succitrat'],
     categoria: 'emergencia',
     classe: 'Bloqueador neuromuscular despolarizante — agonista nicotínico persistente',
     indicacoes_principais: ['SRI (sequência rápida de intubação) — 1ª linha pela rapidez de onset e offset', 'Laringospasmo refratário'],
@@ -529,12 +558,14 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mg/kg',
       via: 'IV',
       frequencias: ['Dose única (SRI)'],
-      instrucoes: 'SRI: succinilcolina 1,5 mg/kg IV bolus 60 s após indutor. Aguardar 45–60 s para laringoscopia. Não precisa de reversão (curta duração).',
+      instrucoes: 'SRI: succinilcolina 1,5 mg/kg IV bolus 60 s após indutor. Aguardar 45–60 s para laringoscopia. Não precisa de reversão (curta duração). ⚠ PÓ: a concentração depende do diluente — 100 mg em 10 mL = 10 mg/mL (em 2 mL = 50 mg/mL); 500 mg em 10 mL = 50 mg/mL (em 2 mL = 250 mg/mL). Rotular a seringa.',
     },
     contraindicacoes_rapidas: [
-      'Hipercalemia (K+ > 5,5 ou risco: queimaduras > 24h, imobilização > 5 dias, denervação, crush syndrome)',
-      'Distrofia muscular / miopatias (rabdomiólise)',
+      'Hipersensibilidade à succinilcolina',
       'Hipertermia maligna (pessoal ou familiar)',
+      'Distrofia muscular / miopatias (rabdomiólise)',
+      'Queimaduras graves, trauma múltiplo, paraplegia, lesão ou doença da medula espinhal, denervação e doença neuromuscular (hipercalemia; risco máximo entre 7 e 10 dias)',
+      'Hipercalemia (K+ > 5,5), imobilização prolongada, crush syndrome',
       'Pseudocolinesterase deficiente (apneia prolongada)',
       'Trauma globe aberto (↑ PIO)',
     ],
@@ -550,7 +581,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Quelicin', laboratorio: 'Pfizer', concentracoes: ['200 mg/10 mL (20 mg/mL)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'Procedimento cirúrgico curto, adulto (IV)', via: 'IV', habitual: '0,3–1,1 mg/kg', max: '1,1 mg/kg/dose (bula)', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Média de 0,6 mg/kg. A dose de sequência rápida (1–1,5 mg/kg) não consta nesta bula.', fonte: 'https://www.blau.com/media/leaflet/53781999-1597-4219-9900-33b7624c86a5-a512246d-7d8b-44be-a186-3b7feebad45b/Succit_4h5rhGd.pdf' },
+    ],
+    marcas: [
+      { nome: 'Succinil Colin', laboratorio: 'União Química', concentracoes: ['100 mg (pó)', '500 mg (pó)'], formas: ['Pó para solução injetável IV/IM'] },
+      { nome: 'Succitrat', laboratorio: 'Blau', concentracoes: ['100 mg (pó)', '500 mg (pó)'], formas: ['Pó para solução injetável IV/IM'] },
+    ],
   },
   {
     id: 'rocurônio',
@@ -562,7 +599,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Bloqueador neuromuscular não-despolarizante (aminoesteroide)',
     indicacoes_principais: ['SRI (alternativa à succinilcolina — dose alta 1,2 mg/kg)', 'BNM de manutenção em UTI', 'ARDS grave (× 48h)'],
     dose_adulto: {
-      habitual: 'SRI: 1,2 mg/kg IV | Manutenção: 0,3–0,6 mg/kg/h IC ou bolus q20–30 min (TOF-guiado)',
+      habitual: 'Intubação: 0,6 mg/kg IV | SRI: 1,0 mg/kg IV (bula; 1,2 mg/kg em emergência) | Manutenção em BOLUS: 0,15 mg/kg | Manutenção em IC: 0,3–0,6 mg/kg/h após ataque de 0,6 mg/kg (guiada por TOF)',
       max: '1,2 mg/kg (SRI) | IC: titular pelo TOF (1–2 respostas/4)',
       unidade: 'mg/kg',
       via: 'IV',
@@ -582,8 +619,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    ajuste_hepatico: { child_a: 'Usar com cautela — acúmulo', child_b: 'Reduzir dose e monitorar TOF', child_c: 'CONTRAINDICADO em dose alta — usar atracúrio/cisatracúrio' },
-    marcas: [{ nome: 'Esmeron', laboratorio: 'MSD', concentracoes: ['10 mg/mL (5 mL e 10 mL)'], formas: ['Ampola IV'] }],
+    ajuste_hepatico: { child_a: 'Usar com cautela — duração prolongada', child_b: 'Reduzir dose e monitorar TOF', child_c: 'Cautela, não é contraindicação formal: manutenção 0,075–0,1 mg/kg em bolus ou IC 0,3–0,4 mg/kg/h, guiada por TOF; considerar cisatracúrio' },
+    esquemas: [
+      { rotulo: 'Intubação de rotina (IV)', via: 'IV', habitual: '0,6 mg/kg', max: 'Conforme TOF', unidade: 'mg/kg', frequencias: ['Dose única'], fonte: 'https://www.bula.gratis/pdfs/bula_1697144923067.pdf' },
+      { rotulo: 'Sequência rápida de intubação (IV)', via: 'IV', habitual: '1 mg/kg', max: 'Conforme TOF', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: '1,2 mg/kg é uso de emergência, fora do valor da bula.', fonte: 'https://www.bula.gratis/pdfs/bula_1697144923067.pdf' },
+    ],
+    marcas: [{ nome: 'Esmeron', laboratorio: 'MSD', concentracoes: ['10 mg/mL (5 mL = 50 mg)'], formas: ['Frasco-ampola IV'] }],
   },
   {
     id: 'cisatracúrio',
@@ -591,33 +632,39 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste (Hofmann)' },
     molecula: 'cisatracúrio',
     nome_generico: 'Cisatracúrio',
-    sinonimos: ['Nimbex', 'BNM ARDS', 'degradação de Hofmann', 'ICU BNM'],
+    sinonimos: ['Nimbium', 'Nimbex', 'BNM ARDS', 'degradação de Hofmann', 'ICU BNM'],
     categoria: 'uti',
     classe: 'Bloqueador neuromuscular não-despolarizante (benzilisoquinolínico)',
     indicacoes_principais: ['BNM de manutenção em UTI — ARDS grave × 48h (ACURASYS)', 'Pacientes com IR e IH (eliminação órgão-independente)', 'Status epiléptico refratário'],
     dose_adulto: {
-      habitual: 'Ataque: 0,1–0,15 mg/kg IV | Manutenção IC: 1–3 mcg/kg/min (0,06–0,18 mg/kg/h)',
-      max: '0,15 mg/kg (ataque) | 3 mcg/kg/min (IC)',
+      habitual: 'Ataque: 0,15 mg/kg IV | Manutenção IC em UTI: iniciar 3 mcg/kg/min (0,18 mg/kg/h) e titular por TOF',
+      max: 'IC em UTI: faixa de 0,5–10,2 mcg/kg/min (média 3), titulada por TOF',
       unidade: 'mcg/kg/min',
       via: 'IV',
       frequencias: ['IC contínua em UTI'],
-      instrucoes: 'DILUIÇÃO: 200 mg em 200 mL SF → 1 mg/mL. Titular TOF 1–2 respostas/4 em ARDS. ARDS trial: 37,5 mg/h de cisatracúrio × 48h.',
+      instrucoes: 'DILUIÇÃO: 200 mg em 200 mL SF → 1 mg/mL. Titular TOF 1–2 respostas/4. O protocolo de estudo com 37,5 mg/h fixos equivale a ~8,9 mcg/kg/min em 70 kg: não usar como dose padrão. Bolus de manutenção: 0,03 mg/kg (~20 min).',
     },
-    contraindicacoes_rapidas: ['Hipersensibilidade'],
+    contraindicacoes_rapidas: ['Hipersensibilidade ao cisatracúrio, ao atracúrio ou ao ácido benzenossulfônico'],
     interacoes_importantes: [
       { com: 'magnésio', severidade: 'moderada', descricao: 'Potencialização do BNM' },
       { com: 'aminoglicosídeos', severidade: 'moderada', descricao: 'Potencialização' },
     ],
     alertas_especiais: [
       'DEGRADAÇÃO DE HOFMANN: eliminação espontânea por pH e temperatura — ideal em IR+IH',
-      'ARDS grave: cisatracúrio × 48h melhora sobrevida (ACURASYS) — iniciar dentro de 48h do diagnóstico de ARDS < PaO2/FiO2 150',
+      'SDRA grave: uso por até 48 h em casos selecionados — benefício em sobrevida não verificado nesta base; decisão individualizada',
       'Monitorar TOF: alvo 1–2/4 twitch (bloqueio moderado)',
       'Menor liberação de histamina que atracúrio',
       'Sem reversão enzimática confiável — neostigmina após TOF ≥ 2/4',
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Nimbex', laboratorio: 'GSK', concentracoes: ['2 mg/mL (5 mL e 25 mL)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'Intubação, adulto (IV)', via: 'IV', habitual: '0,15 mg/kg', max: 'Conforme TOF', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Bolus em 5–10 s; condições de intubação em ~120 s.', fonte: 'https://bula.com.br/original/nimbium' },
+    ],
+    marcas: [
+      { nome: 'Nimbium', laboratorio: 'Aspen Pharma', concentracoes: ['2 mg/mL (5 mL = 10 mg)', '2 mg/mL (10 mL = 20 mg)'], formas: ['Ampola IV'] },
+      { nome: 'CIS', laboratorio: 'Cristália', concentracoes: ['2 mg/mL (5 mL = 10 mg)', '2 mg/mL (10 mL = 20 mg)'], formas: ['Ampola IV'] },
+    ],
   },
   {
     id: 'sugamadex',
@@ -655,7 +702,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Bridion', laboratorio: 'MSD', concentracoes: ['200 mg/2 mL (100 mg/mL)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'Reversão de rotina, bloqueio moderado (reaparecimento de T2)', via: 'IV', habitual: '2 mg/kg', max: '16 mg/kg/dose', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Após rocurônio ou vecurônio.', fonte: 'Genéricos Eurofarma__bula-rebrive-profissional.txt' },
+      { rotulo: 'Reversão de rotina, bloqueio profundo (1–2 contagens pós-tetânicas)', via: 'IV', habitual: '4 mg/kg', max: '16 mg/kg/dose', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Após rocurônio ou vecurônio.', fonte: 'Genéricos Eurofarma__bula-rebrive-profissional.txt' },
+      { rotulo: 'Reversão imediata após rocurônio', via: 'IV', habitual: '16 mg/kg', max: '16 mg/kg/dose', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Somente rocurônio; sem dados para vecurônio.', fonte: 'Genéricos Eurofarma__bula-rebrive-profissional.txt' },
+    ],
+    marcas: [
+      { nome: 'Bridion', laboratorio: 'MSD', concentracoes: ['200 mg/2 mL (100 mg/mL)'], formas: ['Ampola IV'] },
+      { nome: 'Rebrive®', laboratorio: 'Eurofarma', lab_id: 'eurofarma', concentracoes: ['100 mg/mL (2 mL = 200 mg)'], formas: ['Frasco-ampola IV'], verificado: true },
+    ],
   },
 
   // ══════════════════════════════════════════════════════════
@@ -663,6 +718,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
   // ══════════════════════════════════════════════════════════
   {
     id: 'hidrocortisona-choque',
+    indicacao_contexto: 'Choque séptico refratário / crise adrenal (UTI)',
     ajuste_renal: { normal: 'Titular ao efeito', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Cautela' },
     molecula: 'hidrocortisona',
@@ -679,7 +735,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       frequencias: ['50 mg 6/6h IV (bolus) ou IC 200 mg/24h — conforme protocolo institucional'],
       instrucoes: 'SSC 2021: iniciar se NOR > 0,25 mcg/kg/min por > 4h. NÃO testar ACTH (não atrasa início). Desmame: reduzir gradualmente após desmame do vasopressor.',
     },
-    contraindicacoes_rapidas: ['Infecção fúngica sistêmica sem cobertura antifúngica'],
+    contraindicacoes_rapidas: ['Hipersensibilidade aos componentes da fórmula', 'Infecção fúngica sistêmica sem cobertura antifúngica'],
     interacoes_importantes: [
       { com: 'insulina / antidiabéticos', severidade: 'moderada', descricao: 'Hiperglicemia — aumentar monitorização glicêmica' },
       { com: 'AINE', severidade: 'moderada', descricao: 'Risco GI aditivo — IBP profilático' },
@@ -693,7 +749,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
     marcas: [
-      { nome: 'Solu-Cortef', laboratorio: 'Pfizer', concentracoes: ['100 mg', '500 mg (pó)'], formas: ['Frasco IV liofilizado'] },
+      { nome: 'Solu-Cortef', laboratorio: 'União Química', concentracoes: ['100 mg', '500 mg (pó)'], formas: ['Frasco IV liofilizado'] },
       { nome: 'Hidrocortisona (genérico)', laboratorio: 'Eurofarma', concentracoes: ['100 mg/2 mL'], formas: ['Ampola IV'] },
     ],
   },
@@ -708,13 +764,19 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     indicacoes_principais: ['Trauma com hemorragia (CRASH-2) — iniciar < 3h', 'Hemorragia pós-parto (HPP) — 1ª linha junto a ocitocina', 'Hemorragia digestiva alta (benefício incerto — HALT-IT)', 'Hemoptise maciça', 'Epistaxe grave', 'Cirurgia com alto risco hemorrágico'],
     dose_adulto: {
       habitual: 'Trauma/HPP: 1 g IV em 10 min → 1 g IV em 8h (total 2 g) | Epistaxe: 500 mg IV ou 1 g VO',
-      max: '2 g/dose (bolus) | 4 g/dia',
+      max: '3 g/dia (bula); até 4,5 g/dia somente sob supervisão. Bolus: 1 g por vez, velocidade máxima 50 mg/min',
       unidade: 'g',
       via: 'IV',
-      frequencias: ['1ª dose: bolus + 2ª dose: 8h após'],
-      instrucoes: 'Trauma: INICIAR EM < 3h DO TRAUMA (após 3h: sem benefício, possível dano — CRASH-2). HPP: 1 g IV logo após diagnóstico + repetir se hemorragia persistente em 30 min.',
+      frequencias: ['Trauma: 1 g em bolus lento, seguido IMEDIATAMENTE de 1 g em infusão contínua por 8 h'],
+      instrucoes: 'Trauma: INICIAR EM < 3h DO TRAUMA (após 3h: sem benefício, possível dano — CRASH-2). HPP: 1 g IV logo após diagnóstico + repetir se hemorragia persistente em 30 min. ⚠ AMPOLA de 5 mL = 250 mg (50 mg/mL): 1 g = 4 ampolas. A bula limita a injeção a 50 mg/min (1 g em ≥ 20 min); o esquema de trauma em 10 min é mais rápido que o da bula.',
     },
-    contraindicacoes_rapidas: ['TEV ativo (trombose venosa profunda, embolia pulmonar)', 'Hematúria macroscópica (pode causar obstrução ureteral por coágulo)'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade ao ácido tranexâmico',
+      'Coagulação intravascular ativa',
+      'Vasculopatia oclusiva aguda',
+      'TEV ativo (trombose venosa profunda, embolia pulmonar)',
+      'Hematúria macroscópica (pode causar obstrução ureteral por coágulo)',
+    ],
     interacoes_importantes: [
       { com: 'fator IX concentrado', severidade: 'grave', descricao: 'Risco trombótico aumentado' },
     ],
@@ -726,16 +788,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    ajuste_renal: {
-      normal: 'Dose habitual',
-      tfg_60_30: 'Reduzir dose 50%',
-      tfg_30_15: 'Reduzir 66% (1/3 da dose)',
-      tfg_lt_15: 'Reduzir 75%',
-      dialisavel: true,
-    },
+    ajuste_renal: { normal: 'Dose habitual', tfg_60_30: 'Pela creatinina (bula): 120–250 µmol/L → 10 mg/kg 2x/dia', tfg_30_15: 'Pela creatinina (bula): 250–500 µmol/L → 10 mg/kg 1x/dia', tfg_lt_15: 'Pela creatinina (bula): > 500 µmol/L → 5 mg/kg 1x/dia', dialisavel: true },
+    esquemas: [
+      { rotulo: 'Fibrinólise local (IV lenta)', via: 'IV', habitual: '500–1000 mg', max: '3 g/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: 'Injeção lenta, no máximo 50 mg/min.', fonte: 'https://www.fresenius-kabi.com/content/dam/fresenius-kabi/br/documents/bulas/medicamentos/%C3%81cido%20Tranex%C3%A2mico%20-%20Bula%20Profissional%20da%20Sa%C3%BAde.pdf.coredownload.inline.pdf' },
+      { rotulo: 'Fibrinólise sistêmica predominante na CIVD (IV lenta)', via: 'IV', habitual: '1000 mg', max: '3 g/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'No máximo 50 mg/min. Só quando predomina a ativação fibrinolítica; coagulação intravascular ativa é contraindicação.', fonte: 'https://www.fresenius-kabi.com/content/dam/fresenius-kabi/br/documents/bulas/medicamentos/%C3%81cido%20Tranex%C3%A2mico%20-%20Bula%20Profissional%20da%20Sa%C3%BAde.pdf.coredownload.inline.pdf' },
+      { rotulo: 'Neutralização de terapia trombolítica (IV lenta)', via: 'IV', habitual: '10 mg/kg', max: '3 g/dia', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'No máximo 50 mg/min.', fonte: 'https://www.fresenius-kabi.com/content/dam/fresenius-kabi/br/documents/bulas/medicamentos/%C3%81cido%20Tranex%C3%A2mico%20-%20Bula%20Profissional%20da%20Sa%C3%BAde.pdf.coredownload.inline.pdf' },
+    ],
     marcas: [
-      { nome: 'Transamin', laboratorio: 'Daiichi Sankyo', concentracoes: ['500 mg/5 mL (100 mg/mL)'], formas: ['Ampola IV'] },
-      { nome: 'Ácido Tranexâmico (genérico)', laboratorio: 'Várias', concentracoes: ['500 mg/5 mL'], formas: ['Ampola IV', 'Comprimido 500 mg'] },
+      { nome: 'Transamin', laboratorio: 'Zydus Nikkho', concentracoes: ['50 mg/mL (5 mL = 250 mg)'], formas: ['Ampola IV'] },
+      { nome: 'Ácido Tranexâmico (genérico)', laboratorio: 'Fresenius Kabi', concentracoes: ['50 mg/mL (5 mL = 250 mg)'], formas: ['Ampola IV'] },
     ],
   },
 
@@ -755,16 +816,20 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     indicacoes_principais: ['PCR — FV/TVsP refratária a choque (3° choque)', 'TV hemodinamicamente estável (cardioversão farmacológica)', 'FA/Flutter com alta resposta ventricular', 'Profilaxia de TV/FV recorrente'],
     dose_adulto: {
       habitual: 'PCR: 300 mg IV bolus (após 3° choque) → 150 mg se TV/FV persistente | Arritmia estável: 150 mg IV em 10 min → 1 mg/min × 6h → 0,5 mg/min × 18h',
-      max: '2,2 g/dia (IV)',
+      max: '1,2 g/24 h na manutenção IV (bula brasileira)',
       unidade: 'mg',
       via: 'IV',
       frequencias: ['PCR: bolus único | Arritmia estável: ataque + manutenção IC'],
       instrucoes: 'PCR: 300 mg diluído em 20–30 mL SG 5% (bolus rápido). Manutenção: 900 mg em 500 mL SG 5% (1,8 mg/mL) — usar equipo âmbar (fotossensível). Sempre CVC para IC prolongada (flebite em periférico).',
     },
     contraindicacoes_rapidas: [
-      'Bradicardia sinusal grave ou BAV sem MP',
-      'Choque cardiogênico (relativa)',
-      'Gravidez (relativo — usar se ameaça à vida)',
+      'Hipersensibilidade a iodo, à amiodarona ou a componentes',
+      'Bradicardia sinusal, doença do nó sinusal ou BAV grave sem marca-passo',
+      'Hipotensão grave, colapso circulatório, insuficiência respiratória grave, insuficiência cardíaca',
+      'Doença tireoidiana',
+      'Uso com fármacos que induzem torsades de pointes',
+      'Gravidez (salvo circunstância excepcional) e lactação',
+      'EXCEÇÃO: não se aplicam na PCR por FV refratária a choque',
     ],
     interacoes_importantes: [
       { com: 'varfarina', severidade: 'grave', descricao: 'Inibe CYP2C9 → ↑↑ INR — reduzir varfarina 30–50%' },
@@ -779,8 +844,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',
+    esquemas: [
+      { rotulo: 'PCR por FV refratária a choque (bolus IV)', via: 'IV', habitual: '300 mg', max: 'Dose adicional única de 150 mg', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Diluir em 20 mL de glicose 5%. Se a FV persistir, considerar 150 mg adicionais.', fonte: 'https://bula.com.br/original/cloridrato-de-amiodarona-injetavel-50-mgml' },
+      { rotulo: 'Arritmia, ataque em infusão (IV)', via: 'IV', habitual: '5 mg/kg', max: 'Até 3 repetições em 24 h', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Em 250 mL de glicose 5%, em 20 min a 2 h. Depois: 10–20 mg/kg/dia em infusão (geralmente 600–800 mg/24 h, até 1200 mg/24 h).', fonte: 'https://bula.com.br/original/cloridrato-de-amiodarona-injetavel-50-mgml' },
+    ],
     marcas: [
-      { nome: 'Ancoron', laboratorio: 'Sanofi', concentracoes: ['150 mg/3 mL (50 mg/mL)'], formas: ['Ampola IV'] },
+      { nome: 'Ancoron', laboratorio: 'Libbs', concentracoes: ['150 mg/3 mL (50 mg/mL)'], formas: ['Ampola IV'] },
       { nome: 'Amiodarona (genérico)', laboratorio: 'Eurofarma', concentracoes: ['150 mg/3 mL'], formas: ['Ampola IV'] },
     ],
   },
@@ -803,11 +872,11 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       instrucoes: 'TÉCNICA CRÍTICA: bolus IV rápido em 1–2 s em veia antecubital + flush imediato com 20 mL SF rápido (empurrar). Meia-vida < 10 s — atraso na técnica = falha. Avisar paciente de desconforto torácico transitório (5–10 s).',
     },
     contraindicacoes_rapidas: [
+      'Hipersensibilidade à adenosina',
       'Asma / DPOC grave (broncoespasmo)',
       'Bloqueio AV 2° ou 3° sem MP',
       'Síndrome do nó sinusal',
       'WPW com FA/flutter (pode acelerar via acessória → FV)',
-      'Uso de dipiridamol (potencializa muito — reduzir dose para 1–3 mg)',
     ],
     interacoes_importantes: [
       { com: 'dipiridamol', severidade: 'grave', descricao: 'Inibe recaptação de adenosina → potencialização 4–8× — usar 1–3 mg' },
@@ -818,10 +887,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       '⚠ WPW + FA/flutter: CONTRAINDICADO (pode facilitar condução acessória → FV)',
       'Desconforto torácico, flushing, dispneia: transitórios (< 30 s) — informar paciente',
       'Pausa sinusal: normal após conversão — dura segundos',
+      'Dipiridamol: potencializa a adenosina — reduzir a dose (não é contraindicação formal)',
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Adenocard', laboratorio: 'Pfizer', concentracoes: ['3 mg/mL (2 mL = 6 mg)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'TSV, dose inicial (bolus IV rápido)', via: 'IV', habitual: '6 mg', max: '12 mg/dose', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Bolus em 1–2 s, seguido de flush.', fonte: 'https://bula.com.br/original/adenocard' },
+      { rotulo: 'TSV, 2ª e 3ª doses se persistir (bolus IV rápido)', via: 'IV', habitual: '12 mg', max: '12 mg/dose', unidade: 'mg', frequencias: ['Dose única'], instrucoes: '1–2 min após a dose anterior.', fonte: 'https://bula.com.br/original/adenocard' },
+    ],
+    marcas: [{ nome: 'Adenocard', laboratorio: 'Libbs', concentracoes: ['3 mg/mL (2 mL = 6 mg)'], formas: ['Ampola IV'] }],
   },
   {
     id: 'bicarbonato-sodio-pcr',
@@ -841,7 +915,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       frequencias: ['PCR: bolus | Acidose: IC em 30–60 min'],
       instrucoes: 'CONCENTRAÇÕES: 8,4% = 1 mEq/mL | 4,2% = 0,5 mEq/mL. NÃO misturar na mesma linha com Ca²⁺ (precipitação de CaCO3). Flush generoso de SF entre administrações.',
     },
-    contraindicacoes_rapidas: ['Alcalose metabólica / respiratória pré-existente', 'Hipocalcemia (piora alcalose → ↓ Ca²⁺ ionizado)'],
+    contraindicacoes_rapidas: [
+      'Alcalose metabólica / respiratória pré-existente',
+      'Hipocalcemia (piora alcalose → ↓ Ca²⁺ ionizado)',
+      'Perda de cloro por vômitos ou sucção gástrica',
+      'Hipernatremia',
+      'Insuficiência cardíaca congestiva, insuficiência renal ou hipoventilação (relativas na emergência)',
+    ],
     interacoes_importantes: [
       { com: 'cálcio IV', severidade: 'grave', descricao: 'Precipitação de carbonato de cálcio na mesma linha — flush obrigatório entre eles' },
       { com: 'catecolaminas', severidade: 'moderada', descricao: 'Alcalose inativa catecolaminas (não misturar)' },
@@ -849,7 +929,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     alertas_especiais: [
       '⚠ PCR ACLS 2020: NÃO usar rotineiramente (sem benefício — CO2 gerado piora acidose intracelular)',
       'INDICAÇÕES ESPECÍFICAS em PCR: hipercalemia, TCA, acidose pré-existente documentada, bicarbonato-dependente',
-      'Hipernatremia e hiperosmolaridade: monitorar sódio sérico (8,4% = 1000 mOsm/L)',
+      'Hipernatremia e hiperosmolaridade: monitorar sódio sérico (8,4% = 1000 mEq/L ≈ 2000 mOsm/L)',
       'Hipocalemia: gerada pela alcalose (K entra na célula)',
     ],
     uso_gestante: 'avaliar',
@@ -867,14 +947,22 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Eletrólito — cálcio iônico divalente',
     indicacoes_principais: ['Hipercalemia com ECG alterado (estabilização da membrana)', 'Hipocalcemia sintomática (pós-paratireidectomia, transfusão maciça)', 'Toxicidade por bloqueadores de canal de cálcio (BCC)', 'Toxicidade por sulfato de magnésio (antídoto)', 'Síndrome de lise tumoral (hipocalcemia)', 'Fluoreto (intoxicação)'],
     dose_adulto: {
-      habitual: 'Hipercalemia com ECG: 1 g IV (10 mL da solução 10%) em 2–3 min — repetir em 5 min se ECG persistir | Hipocalcemia sintomática: 1–2 g IV em 10–20 min',
+      habitual: 'Hipercalemia com ECG alterado: 1 g IV (10 mL da solução 10%) em 5 min ou mais, repetir se o ECG não normalizar, até 3 g | Hipocalcemia sintomática: 1–2 g IV em 10–20 min',
       max: '3 g/dose',
       unidade: 'g',
       via: 'IV',
-      frequencias: ['Bolus IV lento (2–3 min) — repetir conforme resposta'],
-      instrucoes: 'Gluconato 10%: 1 g = 90 mg de cálcio elementar. Cloreto de cálcio 10%: 1 g = 270 mg elementar (mais potente, mas causa necrose em periférico — CVC). Administrar em linha sem bicarbonato.',
+      frequencias: [
+        'Hipercalemia com ECG alterado: bolus IV lento, repetir conforme resposta',
+        'Adulto: no máximo 200 mg/min (1 g em ≥ 5 min), com ECG',
+      ],
+      instrucoes: 'Hipercalemia: a diretriz britânica (UKKA 2026) usa 30 mL (3 g) em 10 min, mais rápido que os 200 mg/min do rótulo; seguir o protocolo do serviço, com ECG contínuo. Gluconato 10%: 1 g = 90 mg de cálcio elementar. Cloreto de cálcio 10%: 1 g = 270 mg elementar (mais potente, mas causa necrose em periférico — CVC). Administrar em linha sem bicarbonato. ⚠ Cloreto de cálcio NÃO é gluconato: tem ~27 mg de cálcio elementar/mL (contra 9,3 mg/mL), velocidade máxima de 1 mL/min, veia central ou profunda. Nunca trocar mL por mL.',
     },
-    contraindicacoes_rapidas: ['Hipercalcemia', 'Digoxina (relativa — pode precipitar toxicidade em hipercalemia + digoxina)', 'Administração rápida (arritmias graves)'],
+    contraindicacoes_rapidas: [
+      'Hipercalcemia',
+      'Neonatos (≤ 28 dias) em uso de ceftriaxona',
+      'Digitálico em uso: evitar; se indispensável, lento, em pequenas doses e com ECG contínuo',
+      'Administração rápida (arritmias graves)',
+    ],
     interacoes_importantes: [
       { com: 'digoxina', severidade: 'grave', descricao: 'Cálcio + digoxina em hipercalemia: risco de toxicidade digitálica grave — usar com extrema cautela (monitorar ECG)' },
       { com: 'bicarbonato de sódio', severidade: 'grave', descricao: 'Precipitação na mesma linha — flush obrigatório' },
@@ -887,10 +975,10 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'seguro',
     uso_lactante: 'seguro',
-    marcas: [
-      { nome: 'Gluconato de Cálcio 10%', laboratorio: 'Várias', concentracoes: ['100 mg/mL (10 mL = 1 g)'], formas: ['Ampola IV'] },
-      { nome: 'Cloreto de Cálcio 10%', laboratorio: 'Várias', concentracoes: ['100 mg/mL (10 mL)'], formas: ['Ampola IV (CVC)'] },
+    esquemas: [
+      { rotulo: 'Hipocalcemia aguda sintomática, adulto (IV)', via: 'IV', habitual: '1000–2000 mg', max: '2000 mg/dose', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'Repetir a cada 6 h somente se necessário. No máximo 200 mg/min, com ECG.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=13d7cfc9-ff7a-437e-8c21-d9709ac07d48' },
     ],
+    marcas: [{ nome: 'Gluconato de Cálcio 10%', laboratorio: 'Várias', concentracoes: ['100 mg/mL (10 mL = 1 g)'], formas: ['Ampola IV'] }],
   },
   {
     id: 'atropina',
@@ -908,7 +996,7 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       unidade: 'mg',
       via: 'IV',
       frequencias: ['Bolus IV — repetir conforme resposta'],
-      instrucoes: 'ATENÇÃO: doses < 0,5 mg causam bradicardia paradoxal (estímulo central do vago). Dose mínima: 0,5 mg IV em adultos.',
+      instrucoes: 'ATENÇÃO: doses < 0,5 mg causam bradicardia paradoxal (estímulo central do vago). Dose mínima: 0,5 mg IV em adultos. ⚠ AMPOLA comum de 0,25 mg/mL: 1 mg = 4 ampolas. A bula brasileira usa 0,5 mg por dose (IV/IM) a cada 3–5 min, total máximo de 3 mg.',
     },
     contraindicacoes_rapidas: ['Glaucoma de ângulo fechado (relativa — em emergência usar)', 'Íleo paralítico / retenção urinária (relativa)'],
     interacoes_importantes: [
@@ -922,7 +1010,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Atropina (genérico)', laboratorio: 'Hipolabor / Farmace', concentracoes: ['0,5 mg/mL', '1 mg/mL'], formas: ['Ampola IV/IM/SC'] }],
+    esquemas: [
+      { rotulo: 'Bradicardia, adulto (bula: IV)', via: 'IV', habitual: '0,5 mg', max: 'Total 3 mg', unidade: 'mg', frequencias: ['Repetir a cada 3–5 min conforme resposta'], fonte: 'https://www.bula.gratis/pdfs/bula_1697764759351.pdf' },
+    ],
+    marcas: [
+      { nome: 'Atropina (genérico)', laboratorio: 'Várias', concentracoes: ['0,25 mg/mL (1 mL)', '0,5 mg/mL (1 mL)'], formas: ['Ampola IV/IM/SC'] },
+      { nome: 'Hytropin', laboratorio: 'Hypofarma', concentracoes: ['0,25 mg/mL (1 mL)', '0,5 mg/mL (1 mL)'], formas: ['Ampola IV/IM/SC'] },
+    ],
   },
   {
     id: 'alteplase-tep',
@@ -935,12 +1029,12 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Trombolítico — ativador de plasminogênio tecidual recombinante (rtPA)',
     indicacoes_principais: ['TEP maciço com instabilidade hemodinâmica (1ª linha)', 'AVC isquêmico agudo (NIHSS ≥ 4, < 4,5h do onset)', 'IAM com CSST sem cateterismo disponível < 2h (primária) ou > 2h (resgate)', 'Trombose de prótese valvar', 'Oclusão de CVC (dose baixa)'],
     dose_adulto: {
-      habitual: 'TEP maciço: 100 mg IV em 2h (10 mg bolus + 90 mg em 2h) | TEP colapso: 50 mg IV bolus | AVC: 0,9 mg/kg (máx 90 mg) — 10% bolus + 90% em 1h',
-      max: '100 mg/dose (TEP) | 90 mg (AVC)',
+      habitual: 'TEP, ≥ 65 kg: 10 mg em bolus + 90 mg em 2 h (total 100 mg) | TEP, < 65 kg: 10 mg em bolus + infusão em 2 h até o total máximo de 1,5 mg/kg | AVC: 0,9 mg/kg (máx 90 mg), 10% em bolus + 90% em 1 h | IAM ≤ 6 h, ≥ 65 kg: 15 mg em bolus + 50 mg em 30 min + 35 mg em 60 min | IAM ≤ 6 h, < 65 kg: 15 mg em bolus + 0,75 mg/kg em 30 min (máx 50 mg) + 0,5 mg/kg em 60 min (máx 35 mg)',
+      max: 'TEP e IAM: 100 mg; se < 65 kg no TEP, 1,5 mg/kg | AVC: 90 mg',
       unidade: 'mg',
       via: 'IV',
       frequencias: ['Dose única (AVC, TEP) — IC em 1–2h'],
-      instrucoes: 'TEP parada: alteplase 50 mg IV bolus em 2 min + continuar RCP × 60–90 min pós-trombólise. Anticoagulação: suspender durante infusão, retomar UFH sem ataque 1h após término. Contraindicação absoluta: AVC hemorrágico, sangramento ativo.',
+      instrucoes: 'TEP com parada (OFF-LABEL, não consta na bula — validar no protocolo local): alteplase 50 mg IV bolus em 2 min + continuar RCP × 60–90 min pós-trombólise. Anticoagulação: suspender durante infusão, no TEP reiniciar heparina quando o TTPa estiver < 2x o limite superior. Contraindicação absoluta: AVC hemorrágico, sangramento ativo.',
     },
     contraindicacoes_rapidas: [
       'AVC hemorrágico prévio (qualquer tempo)',
@@ -950,6 +1044,15 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       'Neoplasia intracraniana / MAV / aneurisma',
       'Dissecção de aorta suspeita',
       'Hipertensão grave não controlada (> 185/110 no AVC)',
+      'Anticoagulação oral efetiva (INR > 1,3)',
+      'Diátese hemorrágica ou sangramento importante nos últimos 6 meses',
+      'RCP traumática ou prolongada (> 2 min), parto ou punção de vaso não compressível nos últimos 10 dias (ponderar no TEP com parada)',
+      'Cirurgia de grande porte ou trauma grave nos últimos 10 dias',
+      'Úlcera gastrointestinal nos últimos 3 meses; pancreatite aguda; endocardite ou pericardite',
+      'Doença hepática grave (inclui cirrose, varizes de esôfago)',
+      'TEP e IAM: AVC isquêmico ou AIT nos últimos 6 meses',
+      'AVC: plaquetas < 100.000/mm³, glicemia < 50 ou > 400 mg/dL',
+      'Hipersensibilidade à alteplase ou à gentamicina (resíduo de fabricação)',
     ],
     interacoes_importantes: [
       { com: 'anticoagulantes', severidade: 'grave', descricao: 'Risco de sangramento aditivo — suspender durante trombólise' },
@@ -963,7 +1066,9 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',
-    marcas: [{ nome: 'Actilyse', laboratorio: 'Boehringer Ingelheim', concentracoes: ['50 mg (pó)', '100 mg (pó)'], formas: ['Frasco liofilizado IV'] }],
+    marcas: [
+      { nome: 'Actilyse', laboratorio: 'Boehringer Ingelheim', concentracoes: ['10 mg (pó)', '20 mg (pó)', '50 mg (pó)'], formas: ['Frasco liofilizado IV'] },
+    ],
   },
   {
     id: 'naloxona',
@@ -977,14 +1082,14 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Antagonista opioide — bloqueador µ/κ/δ competitivo',
     indicacoes_principais: ['Reversão de depressão respiratória por opioides (overdose)', 'Prurido por opioides intratecais (dose baixa IV)', 'Diagnóstico de dependência a opioides'],
     dose_adulto: {
-      habitual: 'Reversão: 0,04–0,4 mg IV q2–3 min até FR > 10 e SpO₂ > 90% | Overdose grave: 0,4–2 mg IV/IM/IN | IC pós-reversão: 2/3 da dose efetiva por hora',
-      max: '10 mg (titulado — sem limite estrito em overdose maciça)',
+      habitual: 'Reversão: 0,04–0,4 mg IV q2–3 min até FR > 10 e SpO₂ > 90% | Overdose grave: 0,4–2 mg IV/IM/SC | IC pós-reversão: 2/3 da dose efetiva por hora',
+      max: '10 mg no total: sem resposta, questionar o diagnóstico',
       unidade: 'mg',
       via: 'IV',
       frequencias: ['Bolus q2–3 min até efeito | IC se necessário'],
       instrucoes: 'TITULAR CUIDADOSAMENTE: evitar despertar abrupto e precipitação de síndrome de abstinência aguda. Em UTI: 0,04 mg q2 min até FR > 10/min (antagonismo parcial — manter analgesia). Meia-vida 60–90 min (< opioides de longa ação) — repetir ou IC.',
     },
-    contraindicacoes_rapidas: ['Dependência a opioides (precipita abstinência grave) — titular cuidadosamente'],
+    contraindicacoes_rapidas: ['Hipersensibilidade à naloxona'],
     interacoes_importantes: [
       { com: 'Opioides (morfina, fentanila, metadona)', severidade: 'moderada', descricao: 'Antagonismo competitivo — reverte analgesia e precipita abstinência aguda em dependentes' },
       { com: 'Buprenorfina', severidade: 'moderada', descricao: 'Alta afinidade da buprenorfina exige doses maiores/repetidas de naloxona para reverter depressão respiratória' },
@@ -993,14 +1098,16 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
       '⚠ MEIA-VIDA CURTA: naloxona 60–90 min < maioria dos opioides → ressedação e nova depressão respiratória possível após 1h — manter monitorização',
       'IC: necessária se opioide de longa ação (metadona, morfina LP) — 2/3 da dose efetiva/hora',
       'Abstinência precipitada: taquicardia, HAS, agitação, síndrome de abstinência aguda — evitar doses altas sem necessidade',
-      'Via IM/IN: alternativas válidas em emergência pré-hospitalar (kit comunitário de reversão)',
+      'Vias alternativas sem acesso venoso: IM ou SC (spray nasal não localizado no Brasil)',
+      'Dependência de opioides: NÃO contraindica na depressão respiratória, mas pode precipitar abstinência aguda — titular',
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [
-      { nome: 'Narcan', laboratorio: 'Indivior', concentracoes: ['0,4 mg/mL (1 mL)'], formas: ['Ampola IV/IM'] },
-      { nome: 'Narcan Nasal', laboratorio: 'Indivior', concentracoes: ['4 mg/0,1 mL'], formas: ['Spray nasal'] },
+    esquemas: [
+      { rotulo: 'Superdose de opioide, adulto (IV)', via: 'IV', habitual: '0,4–2 mg', max: '10 mg no total', unidade: 'mg', frequencias: ['Repetir a cada 2–3 min conforme resposta'], instrucoes: 'Sem resposta após 10 mg, questionar o diagnóstico.', fonte: 'https://www.cristalia.com.br/produto/128/bula-profissional' },
+      { rotulo: 'Depressão por opioide no pós-operatório (IV)', via: 'IV', habitual: '0,1–0,2 mg', max: '10 mg no total', unidade: 'mg', frequencias: ['Repetir a cada 2–3 min conforme resposta'], instrucoes: 'Titular até ventilação adequada, sem dor importante.', fonte: 'https://www.cristalia.com.br/produto/128/bula-profissional' },
     ],
+    marcas: [{ nome: 'Narcan', laboratorio: 'Cristália', concentracoes: ['0,4 mg/mL (1 mL)'], formas: ['Ampola IV/IM/SC'] }],
   },
   {
     id: 'flumazenil',
@@ -1013,17 +1120,18 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     classe: 'Antagonista competitivo de receptor GABA-A benzodiazepínico',
     indicacoes_principais: ['Reversão de sedação excessiva por benzodiazepínicos', 'Diagnóstico de encefalopatia hepática (reduz efeito de BZD endógenos)', 'Overdose de BZD isolada'],
     dose_adulto: {
-      habitual: '0,2 mg IV em 15 s → repetir 0,1 mg q1 min (máx 1 mg por episódio) | IC: 0,1–0,4 mg/h se sedação recorrente',
-      max: '1 mg por episódio (3 mg/h)',
+      habitual: 'Pós-anestesia: 0,2 mg IV em 15 s, depois 0,1 mg a cada 60 s (até 1 mg) | UTI / inconsciência de causa desconhecida: 0,3 mg IV, repetir até 2 mg no total | IC: 0,1–0,4 mg/h se sedação recorrente',
+      max: 'Pós-anestesia: 1 mg no total | UTI: 2 mg no total',
       unidade: 'mg',
       via: 'IV',
       frequencias: ['Bolus titulado q1 min | IC pós-reversão se necessário'],
       instrucoes: 'Onset: 1–2 min. Meia-vida: 30–60 min (< maioria dos BZD). Risco de ressedação após 1h. NÃO usar em dependente de BZD (convulsões de abstinência).',
     },
     contraindicacoes_rapidas: [
+      'Hipersensibilidade ao flumazenil',
       'Dependência crônica a BZD (precipita convulsões por abstinência)',
       'Overdose mista com TCA (remove proteção anticonvulsivante do BZD → convulsões)',
-      'Controle de convulsões por BZD (epiléptico em uso de BZD para status)',
+      'Uso de BZD para controle de estado epiléptico ou de pressão intracraniana',
     ],
     interacoes_importantes: [
       { com: 'Antidepressivos tricíclicos (amitriptilina, nortriptilina)', severidade: 'contraindicado', descricao: 'Em intoxicação mista, reverter o BZD desmascara convulsões/arritmias do tricíclico (black box) — não usar' },
@@ -1038,6 +1146,13 @@ export const PHARMA_DB_ICU: QuickDrug[] = [
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Lanexat', laboratorio: 'Roche', concentracoes: ['0,1 mg/mL (5 mL = 0,5 mg)'], formas: ['Ampola IV'] }],
+    esquemas: [
+      { rotulo: 'Reversão pós-anestesia, dose inicial (IV)', via: 'IV', habitual: '0,2 mg', max: '1 mg no total', unidade: 'mg', frequencias: ['Repetir a cada 60 s conforme resposta'], instrucoes: 'Em 15 s; doses seguintes de 0,1 mg.', fonte: 'https://www.cristalia.com.br/produto/102/bula-profissional' },
+      { rotulo: 'UTI ou inconsciência de causa desconhecida, dose inicial (IV)', via: 'IV', habitual: '0,3 mg', max: '2 mg no total', unidade: 'mg', frequencias: ['Repetir a cada 60 s conforme resposta'], instrucoes: undefined, fonte: 'https://www.cristalia.com.br/produto/102/bula-profissional' },
+    ],
+    marcas: [
+      { nome: 'Lanexat', laboratorio: 'Aspen Pharma', concentracoes: ['0,1 mg/mL (5 mL = 0,5 mg)'], formas: ['Ampola IV'] },
+      { nome: 'Flumazil', laboratorio: 'Cristália', concentracoes: ['0,1 mg/mL (5 mL = 0,5 mg)'], formas: ['Ampola IV'] },
+    ],
   },
 ];

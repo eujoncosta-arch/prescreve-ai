@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState, useSyncExternalStore } from 'react';
 import {
   type DigitalTwin, type EstrategiaTratamento, type ComparacaoEstrategias,
@@ -19,7 +20,7 @@ const twinsListeners = new Set<() => void>();
 const EMPTY_TWINS: DigitalTwin[] = [];
 function getTwinsSnapshot(): DigitalTwin[] {
   if (cachedTwins === null) {
-    seedDigitalTwinDemo();
+    if (IS_DEMO_MODE) seedDigitalTwinDemo();
     cachedTwins = listarTwins();
   }
   return cachedTwins;
@@ -147,7 +148,7 @@ export default function DigitalTwinPage() {
                   <p className="text-xs text-slate-500">score benefício-risco</p>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3 mt-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3">
                 {[
                   { label: 'Sucesso', val: `${sim.probabilidade_sucesso}%`, cls: 'text-green-700' },
                   { label: 'Evento adverso', val: `${sim.probabilidade_ea}%`, cls: 'text-orange-600' },

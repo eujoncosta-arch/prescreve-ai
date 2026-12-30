@@ -28,7 +28,8 @@ describe('RM-52 (RM41-015) — marca "Forxiga" agora resolve ao registro ANVISA 
     const produtos = getAllLabProducts('astrazeneca');
     const match = produtos.find((p) => toBrandId(p.nome_comercial, p.lab_id) === brandIdMarca);
     expect(match, 'a marca Forxiga deve encontrar um produto real no lab-catalog').toBeDefined();
-    expect(match?.apresentacoes[0]?.registro_anvisa).toBe('1.0064.0295.001-1');
+    // RM-108: o número anterior (1.0064.0295.001-1) não existe na bula; o registro impresso na bula do Forxiga é 1.1618.0259.
+    expect(match?.apresentacoes[0]?.registro_anvisa).toBe('1.1618.0259');
   });
 
   it('nenhum produto do lab-catalog mais se chama "Farxiga®" (grafia americana corrigida)', () => {

@@ -5,8 +5,10 @@
 // ============================================================
 
 import type { TherapeuticPlan, TherapeuticSuggestion } from './types';
-import { expandTherapeuticPlan, type EligibilityContext } from './therapeutic-class-expansion';
+import { classKeyOf, expandTherapeuticPlan, isEligible, type EligibilityContext } from './therapeutic-class-expansion';
 import { prioritizeTherapeuticPlan } from './therapeutic-prioritization';
+import { drugRepository } from './pharma-core';
+import type { DrugEntity } from './pharma-core';
 
 // ─── HELPER ──────────────────────────────────────────────────
 
@@ -224,8 +226,8 @@ const PROTOCOLOS: Record<string, Omit<TherapeuticPlan, 'diagnostico_selecionado'
         molecula: 'Tiotrópio',
         nome_generico: 'Brometo de Tiotrópio',
         indicacao: 'Broncodilatador de manutenção — 1ª linha em DPOC sintomático (mMRC ≥ 2 ou CAT ≥ 10)',
-        dose: { dose_padrao: '18 mcg (HandiHaler) ou 2,5 mcg (Respimat)', dose_min: '18 mcg', dose_max: '18 mcg/dia', unidade: 'mcg', via: 'Inalatório', frequencia: '1x/dia (manhã)', duracao: 'Contínuo' },
-        posologia_completa: 'Tiotrópio 18 mcg (HandiHaler) — 1 cápsula pela manhã. Técnica de inalação correta é essencial.',
+        dose: { dose_padrao: '18 mcg/dia (HandiHaler) ou 5 mcg/dia (Respimat: 2 inalações de 2,5 mcg)', dose_min: '18 mcg (HandiHaler) ou 5 mcg (Respimat)', dose_max: '18 mcg/dia (HandiHaler) ou 5 mcg/dia (Respimat)', unidade: 'mcg', via: 'Inalatório', frequencia: '1x/dia (manhã)', duracao: 'Contínuo' },
+        posologia_completa: 'Tiotrópio 18 mcg (HandiHaler) — 1 cápsula pela manhã; ou Respimat 2,5 mcg/dose — 2 inalações 1x/dia (5 mcg/dia). Usar apenas um dos dispositivos. Técnica de inalação correta é essencial.',
         contraindicacoes: ['Hipersensibilidade', 'Glaucoma de ângulo fechado (relativa)', 'Retenção urinária grave'],
         efeitos_adversos: ['Boca seca (10–15%)', 'Constipação', 'Retenção urinária (cuidado em HBP)'],
         monitoramento: ['Espirometria anual', 'Sintomas (mMRC, CAT)', 'Frequência de exacerbações'],
@@ -303,7 +305,7 @@ const PROTOCOLOS: Record<string, Omit<TherapeuticPlan, 'diagnostico_selecionado'
         contraindicacoes: ['TFG < 30 mL/min', 'K+ > 5,0 mEq/L antes do início', 'Uso com amilorida ou triamtereno (hipercalemia grave)', 'Doença de Addison'],
         efeitos_adversos: ['Hipercalemia (monitorar K+ e creatinina)', 'Ginecomastia/mastalgia (substituir por eplerenona se intolerável)', 'Piora da função renal'],
         monitoramento: ['K+ e creatinina em 1 semana após início, 1 mês, depois a cada 3 meses', 'Suspender se K+ > 5,5 mEq/L ou creatinina > 2,5 mg/dL'],
-        alternativas: ['Eplerenona 25–50 mg/dia (menos ginecomastia — sem interação CYP3A4)'],
+        alternativas: ['Eplerenona 25–50 mg/dia (menos ginecomastia) — contraindicada com inibidores potentes do CYP3A4 (ex.: cetoconazol, itraconazol, claritromicina, ritonavir), K+ > 5,5 mEq/L ou ClCr ≤ 30 mL/min'],
         evidencia: { diretriz: 'II Diretriz Brasileira de Insuficiência Cardíaca', sociedade: 'SBC', ano: 2023, nivel_evidencia: { nivel: 'A', grau: 'I', descricao: 'ECR RALES — redução de mortalidade 30%' }, citacao: 'Marcondes-Braga FG et al. Arq Bras Cardiol. 2024.' },
       }),
       sug({
@@ -527,9 +529,9 @@ const PROTOCOLOS: Record<string, Omit<TherapeuticPlan, 'diagnostico_selecionado'
         molecula: 'Topiramato',
         nome_generico: 'Topiramato',
         indicacao: 'Profilaxia de enxaqueca — alternativa de 1ª linha, especialmente com obesidade associada ou contraindicação a betabloqueador',
-        dose: { dose_padrao: '50 mg', dose_min: '25 mg', dose_max: '100 mg/dia', unidade: 'mg', via: 'Oral', frequencia: '1x/dia à noite (iniciar 25 mg, titular lentamente)', duracao: 'Mínimo 2–3 meses para avaliar resposta', ajuste_renal: 'Reduzir dose se TFG < 70' },
-        posologia_completa: 'Topiramato 25 mg à noite por 1 semana, titulando 25 mg a cada 1–2 semanas até 50–100 mg/dia, para minimizar efeitos cognitivos.',
-        contraindicacoes: ['Gravidez (categoria D — teratogênico, risco de fenda palatina)', 'Nefrolitíase recorrente', 'Glaucoma de ângulo estreito', 'Acidose metabólica não corrigida'],
+        dose: { dose_padrao: '50 mg', dose_min: '25 mg', dose_max: '100 mg/dia', unidade: 'mg', via: 'Oral', frequencia: 'Iniciar 25 mg à noite; a partir de 50 mg/dia, dividir em 2 tomadas', duracao: 'Mínimo 2–3 meses para avaliar resposta', ajuste_renal: 'Reduzir dose se TFG < 70' },
+        posologia_completa: 'Topiramato 25 mg à noite por 1 semana, aumentando 25 mg/dia a cada 1–2 semanas até 50–100 mg/dia divididos em 2 tomadas, para minimizar efeitos cognitivos.',
+        contraindicacoes: ['Gravidez (categoria D — teratogênico, risco de fenda palatina)', 'Mulher com potencial para engravidar sem método contraceptivo altamente eficaz', 'Nefrolitíase recorrente', 'Glaucoma de ângulo estreito', 'Acidose metabólica não corrigida'],
         efeitos_adversos: ['Parestesias (muito comum)', 'Perda de peso', 'Dificuldade de concentração / lentificação cognitiva', 'Nefrolitíase', 'Glaucoma agudo (raro)'],
         monitoramento: ['Peso corporal', 'Função cognitiva subjetiva', 'Orientar contracepção eficaz em mulheres em idade fértil'],
         alternativas: ['Propranolol 40–160 mg/dia (1ª linha alternativa)', 'Amitriptilina 10–75 mg à noite', 'Toxina botulínica A (enxaqueca crônica refratária, ≥ 15 dias/mês)'],
@@ -651,13 +653,140 @@ const PROTOCOLOS: Record<string, Omit<TherapeuticPlan, 'diagnostico_selecionado'
   },
 };
 
+// ─── ELEGIBILIDADE DO PROTOCOLO BASE (RM-108, G9-04) ──────────
+//
+// Antes só as moléculas da EXPANSÃO por classe eram filtradas; as do protocolo
+// curado entravam na prescrição mesmo contraindicadas (amoxicilina em alérgico a
+// penicilina, enalapril em gestante, metformina com TFG 10). Agora todo item do
+// plano passa por `filtrarPlanoPorPaciente`; o que cai vai para
+// `opcoes_excluidas` com o motivo, e só volta por decisão explícita do médico.
+
+const semAcento = (s: string): string =>
+  s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Grupos de reatividade. O critério é conservador: alergia a qualquer membro retira os
+ * demais do plano automático. NÃO afirma que a reação cruzada ocorrerá, apenas que ela
+ * não foi descartada — por isso o motivo pede avaliação do médico.
+ */
+const GRUPOS_ALERGIA: { rotulo: string; membros: RegExp }[] = [
+  { rotulo: 'betalactâmicos', membros: /penicil|benzetacil|beta ?lactam|(amoxi|ampi|oxa|pipera|ticar|dicloxa)cilina|clavulan|sulbactam|tazobactam|\bcef|cefalospor|penem|aztreonam/ },
+  { rotulo: 'AINE/salicilatos', membros: /\baines?\b|anti ?inflamatorio|salicil|\baas\b|aspirina|naproxeno|profeno|diclofenaco|aceclofenaco|cetorolaco|trometamina|oxicam|coxibe?\b|nimesulida|indometacina|mefenamico|etodolaco/ },
+  { rotulo: 'IECA', membros: /\biecas?\b|enzima conversora|pril\b/ },
+  { rotulo: 'BRA', membros: /\bbras?\b|sartana?\b/ },
+  { rotulo: 'estatinas', membros: /estatina/ },
+  { rotulo: 'sulfonamidas', membros: /\bsulfas?\b|sulfon|sulfa(met|dia|sal)|bactrim|tiazid|clortalidona|indapamida|furosemida|bumetanida|glic(azida|lazida)|glibenclamida|glimepirida|glipizida|celecoxibe/ },
+  { rotulo: 'inibidores de bomba de prótons', membros: /\bibps?\b|bomba de protons|prazol\b/ },
+  { rotulo: 'triptanas', membros: /triptan/ },
+  { rotulo: 'iSGLT2', membros: /sglt|gliflozina/ },
+  { rotulo: 'iDPP-4', membros: /dpp ?4|gliptina/ },
+];
+/** "prazol" também encerra antifúngicos/antiparasitários e benzodiazepínicos (não são IBP). */
+const NAO_IBP = /(alprazol|albendazol|aripiprazol)/;
+
+const SEM_ALERGIA = /^(nao(?! ester)|nega|negou|nenhuma?|nada|sem|nkda|nda|desconhece)\b/;
+
+const nomesDaEntidade = (e: DrugEntity): string[] =>
+  [e.activeIngredient.name, ...(e.activeIngredient.sinonimos ?? [])].map(semAcento);
+
+/** Moléculas que o texto da alergia identifica na base (nome, sinônimo ou marca comercial). */
+function entidadesDaAlergia(texto: string): DrugEntity[] {
+  const alvo = semAcento(texto);
+  const porNome = drugRepository.getAll().filter((e) => nomesDaEntidade(e).some((n) => n.length >= 3 && (n === alvo || new RegExp(`(^|[^a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(alvo))));
+  return porNome.length ? porNome : [...drugRepository.getByActiveIngredient(texto), ...drugRepository.getByBrand(texto)];
+}
+
+const grupoDe = (texto: string) => GRUPOS_ALERGIA.filter((g) => g.membros.test(texto) && !(g.rotulo.startsWith('inibidores') && NAO_IBP.test(texto)));
+
+function motivoAlergia(sug: TherapeuticSuggestion, entidades: DrugEntity[], alergias: string[]): string | null {
+  const itemTexto = [sug.molecula, sug.nome_generico, sug.classe_terapeutica, ...entidades.flatMap(nomesDaEntidade)].map(semAcento).join(' | ');
+  const classesItem = new Set(entidades.map((e) => classKeyOf(e.therapeuticClass)).filter(Boolean));
+  for (const bruto of alergias) {
+    const alergia = semAcento(bruto);
+    if (!alergia || SEM_ALERGIA.test(alergia)) continue;
+    const alergenos = entidadesDaAlergia(bruto);
+    const nomes = [...alergenos.flatMap(nomesDaEntidade), ...(alergia.length >= 4 ? [alergia] : [])];
+    if (nomes.some((n) => n.length >= 3 && itemTexto.split(' | ').some((t) => t === n || t.split(/[ /+]+/).includes(n)))) {
+      return `Alergia registrada na anamnese a "${bruto}" (mesmo princípio ativo)`;
+    }
+    const textoAlergia = [alergia, ...alergenos.flatMap((e) => [...nomesDaEntidade(e), semAcento(e.therapeuticClass)])].join(' | ');
+    const grupo = grupoDe(textoAlergia).find((g) => g.membros.test(itemTexto));
+    if (grupo) return `Alergia registrada na anamnese a "${bruto}" — mesmo grupo (${grupo.rotulo}): reatividade cruzada não descartada, avaliar antes de usar`;
+    if (alergenos.some((e) => { const k = classKeyOf(e.therapeuticClass); return k !== null && classesItem.has(k); })) {
+      return `Alergia registrada na anamnese a "${bruto}" — mesma classe terapêutica: reatividade cruzada não descartada, avaliar antes de usar`;
+    }
+  }
+  return null;
+}
+
+/** Contraindicações escritas na própria sugestão, confrontadas com os dados do paciente. */
+function motivoContraindicacaoCurada(sug: TherapeuticSuggestion, ctx: EligibilityContext): string | null {
+  const emUso = (ctx.medicamentosEmUso ?? []).map((m) => semAcento(m).split(/[ ,(]/)[0]).filter((m) => m.length >= 5);
+  for (const texto of sug.contraindicacoes) {
+    const t = semAcento(texto);
+    // Trimestre não é coletado na anamnese: restrição de um trimestre vale para toda gestante.
+    if (ctx.gestante && /\bgravidez\b|\bgestacao\b|\bgestante/.test(t)) return `Contraindicado na gestação (${texto})`;
+    if (ctx.lactante && /lacta|amamenta/.test(t)) return `Contraindicado na lactação (${texto})`;
+    const tfg = /tfg\s*<\s*(\d+)/.exec(t);
+    if (tfg && ctx.tfg !== undefined && ctx.tfg < Number(tfg[1])) return `Contraindicado com TFG ${ctx.tfg} (${texto})`;
+    if (/hepatopatia|insuficiencia hepatica|coma hepatico/.test(t) && (ctx.childPugh === 'C' || (ctx.childPugh === 'B' && /ativa/.test(t)))) {
+      return `Contraindicado em Child-Pugh ${ctx.childPugh} (${texto})`;
+    }
+    const conflito = /^uso /.test(t) ? emUso.find((m) => t.includes(m)) : undefined;
+    if (conflito) return `Interação contraindicada com "${conflito}" em uso (${texto})`;
+  }
+  return null;
+}
+
+/** Plano com avisos sobre o que a elegibilidade NÃO conseguiu avaliar (campo aditivo). */
+export type PlanoTerapeuticoFiltrado = TherapeuticPlan & { avisos_elegibilidade?: string[] };
+
+/**
+ * Aplica alergia (molécula, grupo e classe), gestação, lactação, TFG, função hepática e
+ * interação contraindicada a TODOS os itens do plano. Exportada para que a prescrição
+ * possa reaplicar o mesmo filtro a um plano salvo/editado.
+ */
+export function filtrarPlanoPorPaciente(plan: TherapeuticPlan, ctx?: EligibilityContext): PlanoTerapeuticoFiltrado {
+  if (!ctx) return plan;
+  const alergias = ctx.alergias ?? [];
+  const excluidas = [...(plan.opcoes_excluidas ?? [])];
+  const farmacologico = plan.farmacologico.filter((sug) => {
+    const entidades = drugRepository.getByActiveIngredient(sug.molecula);
+    // As alergias são avaliadas por `motivoAlergia` (palavra inteira, marca e grupo).
+    const ctxSemAlergia: EligibilityContext = { ...ctx, alergias: undefined };
+    const motivo = motivoAlergia(sug, entidades, alergias)
+      ?? motivoContraindicacaoCurada(sug, ctx)
+      ?? entidades.map((e) => isEligible(e, ctxSemAlergia)).find((r) => !r.eligible)?.reason;
+    if (!motivo) return true;
+    excluidas.push({ molecula: sug.molecula, classe_terapeutica: sug.classe_terapeutica, motivo });
+    return false;
+  });
+
+  const avisos: string[] = [];
+  for (const a of alergias) {
+    const t = semAcento(a);
+    if (t && !SEM_ALERGIA.test(t) && !entidadesDaAlergia(a).length && !grupoDe(t).length) {
+      avisos.push(`Alergia "${a}" não reconhecida na base: NÃO foi cruzada com as opções do plano.`);
+    }
+  }
+  if (plan.farmacologico.length > 0 && farmacologico.length === 0) {
+    avisos.push('Nenhuma opção farmacológica cadastrada é elegível para este paciente: definir alternativa individualizada.');
+  }
+  return {
+    ...plan,
+    farmacologico,
+    opcoes_excluidas: excluidas.length ? excluidas : undefined,
+    ...(avisos.length ? { avisos_elegibilidade: avisos } : {}),
+  };
+}
+
 // ─── FUNÇÃO PRINCIPAL ─────────────────────────────────────────
 
 export function getTherapeuticForCondition(
   conditionId: string,
   diagnosticoSelecionado: string,
   eligibilityContext?: EligibilityContext,
-): TherapeuticPlan | null {
+): PlanoTerapeuticoFiltrado | null {
   const protocolo = PROTOCOLOS[conditionId];
   if (!protocolo) return null;
 
@@ -669,13 +798,13 @@ export function getTherapeuticForCondition(
 
   // Cobertura de recomendação: expande a conduta com moléculas elegíveis da
   // mesma classe terapêutica já citada no protocolo, descobertas via
-  // drugRepository (pharma-core) — nunca remove as sugestões curadas acima.
+  // drugRepository (pharma-core). O filtro por paciente vem ao final e vale para todos.
   const { plan: expandedPlan, excluded } = expandTherapeuticPlan(basePlan, conditionId, eligibilityContext);
 
   // RM-26: prioriza clinicamente o conjunto elegível (não remove nada) e
   // anexa as opções excluídas (Nível 4, com motivo) para rastreabilidade.
   const prioritizedPlan = prioritizeTherapeuticPlan(expandedPlan, conditionId, eligibilityContext);
-  return { ...prioritizedPlan, opcoes_excluidas: excluded.length ? excluded : undefined };
+  return filtrarPlanoPorPaciente({ ...prioritizedPlan, opcoes_excluidas: excluded.length ? excluded : undefined }, eligibilityContext);
 }
 
 // ─── Cross-engine: Evidence + Conflict + Registry integration ─

@@ -19,8 +19,9 @@ const T0 = '2026-11-07T00:00:00.000Z', T1 = '2026-11-07T01:00:00.000Z';
 
 describe('E2.1 — origem do fluxo addToRx', () => {
   it('a dose de addToRx vem do sistema (catálogo/calcWeightDose) e é editável: código-fonte confirma que a origem não é determinável', () => {
-    expect(PAGE).toContain('setCustomDose(drug.dose_adulto.habitual);');                  // pré-preenchida pelo catálogo
-    expect(PAGE).toContain('setCustomDose(String(result.dose_por_tomada));');             // pré-preenchida por calcWeightDose
+    // RM-108: só pré-preenche dose única de adulto com idade informada; o preenchimento "só pelo peso" (calcWeightDose) foi retirado por errar a regra pediátrica.
+    expect(PAGE).toContain("setCustomDose(dosePronta ? `${interp.valor} ${interp.unidade}` : '');");
+    expect(PAGE).not.toContain('calcWeightDose(');
     expect(PAGE).toMatch(/onChange=\{e => \{ setCustomDose\(e\.target\.value\); setCustomDoseFonte\('digitada'\); \}\}/);   // …e editável pelo prescritor (E2.3: a edição é registrada como fonte "digitada")
   });
   it('dose pré-preenchida NÃO é classificada como digitada pelo prescritor; origem fica desconhecida', () => {
@@ -30,7 +31,7 @@ describe('E2.1 — origem do fluxo addToRx', () => {
     expect(r.dose).toBeNull(); expect(r.texto_original).toBe('500 mg'); expect(r.campos_padrao).toEqual(['via', 'frequencia', 'duracao']);
     /* E2.3: com fonte comprovada usa registroDeInclusaoComFonteDaDose; sem fonte rastreável, permanece desconhecida */
     expect(PAGE).toMatch(/registroDeInclusaoComFonteDaDose\(\{ fonte: customDoseFonte, texto: item\.dose/);
-    expect(PAGE).toMatch(/: registroDeInclusaoComDosePreenchida\(\{ texto: item\.dose, campos_padrao: \['via', 'frequencia', 'duracao'\] \}\)/);
+    expect(PAGE).toMatch(/: registroDeInclusaoComDosePreenchida\(\{ texto: item\.dose, campos_padrao: \['via', 'frequencia'\] \}\)/);   // RM-108: a duração não tem mais valor padrão
     expect(PAGE).not.toMatch(/registroDeInclusaoManual/);
   });
   it('as 8 categorias originais permanecem; a única adição (E2.3) é pre_preenchida_pelo_sistema, com fonte comprovada', () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useState, useMemo, useSyncExternalStore } from 'react';
 import {
   Brain, TrendingUp, Pill, Activity, Shield, Users,
@@ -252,7 +253,7 @@ function CondicaoSection({ condicao }: { condicao: InsightCondicao }) {
           )}
 
           {/* Stats de segurança */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-center">
               <p className="text-lg font-black text-slate-800 dark:text-slate-200">{condicao.n_alertas_ignorados_total}</p>
               <p className="text-[10px] text-slate-400 mt-0.5">Alertas ignorados</p>
@@ -292,7 +293,7 @@ export default function InsightsPage() {
 
   const insights = useMemo<InsightGeral | null>(() => {
     if (!mounted) return null;
-    seedInsightsDemo();
+    if (IS_DEMO_MODE) seedInsightsDemo();
     return gerarInsights(listarAudits());
   }, [mounted]);
 
@@ -337,7 +338,7 @@ export default function InsightsPage() {
               <Brain className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-black text-slate-900 dark:text-white">Clinical Insights Engine</h1>
+              <h1 className="text-lg font-black text-slate-900 dark:text-white">Indicadores clínicos</h1>
               <p className="text-xs text-slate-500">
                 Inteligência coletiva anonimizada · {insights.total_eventos_anonimizados} eventos ·{' '}
                 {fmtDateShort(insights.periodo_inicio)} → {fmtDateShort(insights.periodo_fim)}

@@ -8,6 +8,8 @@ import { DiagnosticPanel } from '@/components/modules/DiagnosticPanel';
 import { TherapeuticPanel } from '@/components/modules/TherapeuticPanel';
 import { PrescriptionPanel } from '@/components/modules/PrescriptionPanel';
 import { StatusRegistroPrescricao } from '@/components/modules/StatusRegistroPrescricao';
+import { BotaoReceita } from '@/components/modules/PrescriptionPrintPreview';
+import { itemDaConsulta, pacienteDaPrescricao } from '@/lib/receita';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +34,7 @@ import { newIdempotencyKey } from '@/lib/sync-engine';
 
 // ── Engine imports ──────────────────────────────────────────────
 import type { AvaliacaoRiscoClinico, NivelRisco } from '@/lib/clinical-risk-engine';
-import { dimensoesAcimaDoRiscoGlobal } from '@/lib/clinical-risk-engine';
+import { dadosQueFaltam, dimensoesAcimaDoRiscoGlobal } from '@/lib/clinical-risk-engine';
 import type { ConflitoGuideline, GrauConflito } from '@/lib/guideline-conflict-engine';
 import { avaliarRiscoSeguro, avaliarConflitosSeguro } from '@/lib/clinical-panel-safety';
 import {
@@ -53,12 +55,12 @@ type Step = 'paciente' | 'anamnese' | 'diagnostico' | 'inteligencia' | 'terapeut
 
 const STEPS: { id: Step; label: string; icon: React.ElementType; description: string }[] = [
   { id: 'paciente',     label: 'Paciente',      icon: User,          description: 'Identificação' },
-  { id: 'anamnese',     label: 'Anamnese',       icon: ClipboardList, description: 'Módulo 1' },
-  { id: 'diagnostico',  label: 'Diagnóstico',    icon: Stethoscope,   description: 'Módulo 2' },
-  { id: 'inteligencia', label: 'Inteligência',   icon: Brain,         description: 'Módulo 3' },
-  { id: 'terapeutico',  label: 'Terapêutico',    icon: Pill,          description: 'Módulo 4' },
-  { id: 'prescricao',   label: 'Prescrição',     icon: FileText,      description: 'Módulo 5' },
-  { id: 'validacao',    label: 'Validação',      icon: ShieldCheck,   description: 'Módulo 6' },
+  { id: 'anamnese',     label: 'Anamnese',       icon: ClipboardList, description: 'História e exame' },
+  { id: 'diagnostico',  label: 'Diagnóstico',    icon: Stethoscope,   description: 'Hipóteses' },
+  { id: 'inteligencia', label: 'Inteligência',   icon: Brain,         description: 'Risco e evidências' },
+  { id: 'terapeutico',  label: 'Terapêutico',    icon: Pill,          description: 'Medicamentos' },
+  { id: 'prescricao',   label: 'Prescrição',     icon: FileText,      description: 'Receita' },
+  { id: 'validacao',    label: 'Validação',      icon: ShieldCheck,   description: 'Sua avaliação' },
   { id: 'concluida',    label: 'Concluída',      icon: CheckCircle2,  description: 'Finalizada' },
 ];
 
@@ -74,6 +76,8 @@ const RISCO_COLOR: Record<NivelRisco, { bg: string; text: string; bar: string; l
   muito_alto:   { bg: 'bg-red-50    border-red-200',    text: 'text-red-700',    bar: 'bg-red-500',    label: 'MUITO ALTO' },
   critico:      { bg: 'bg-red-100   border-red-300',    text: 'text-red-800',    bar: 'bg-red-700',    label: 'CRÍTICO' },
 };
+
+const RISCO_INCOMPLETO = { bg: 'bg-slate-50 border-slate-300', text: 'text-slate-700', bar: 'bg-slate-400', label: 'DADOS INSUFICIENTES' };
 
 const CONFLITO_COLOR: Record<GrauConflito, { bg: string; text: string; dot: string; label: string }> = {
   concordancia:         { bg: 'bg-green-50  border-green-200',  text: 'text-green-700',  dot: 'bg-green-500',  label: 'Concordância' },
@@ -108,6 +112,9 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
   const hipoteses = useMemo(() => hipotesesRaw ?? [], [hipotesesRaw]);
   const suggestionsRaw = consultation?.plano_terapeutico?.farmacologico;
   const suggestions = useMemo(() => suggestionsRaw ?? [], [suggestionsRaw]);
+  // RM-108: risco só considera o que o médico escolheu; a lista de opções tem moléculas que nunca seriam usadas juntas.
+  const selecionados = consultation?.plano_terapeutico?.selecionados;
+  const escolhidos = useMemo(() => suggestions.filter(s => selecionados?.some(e => e.id === s.id)), [suggestions, selecionados]);
   const diagnosticoSelecionado = consultation?.diagnostico_selecionado ?? '';
 
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -129,7 +136,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
   // fazia a UI mostrar um card VERDE afirmando "as principais sociedades
   // científicas apresentam concordância" — fallback clínico silencioso,
   // uma falha de cálculo disfarçada de afirmação de segurança positiva.
-  const riscoResultado = useMemo(() => avaliarRiscoSeguro(anamnese, suggestions), [anamnese, suggestions]);
+  const riscoResultado = useMemo(() => avaliarRiscoSeguro(anamnese, escolhidos), [anamnese, escolhidos]);
   const risco: AvaliacaoRiscoClinico | null = riscoResultado.status === 'ok' ? riscoResultado.dados : null;
 
   const conflitosResultado = useMemo(() => avaliarConflitosSeguro(diagnosticoId), [diagnosticoId]);
@@ -152,7 +159,9 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
   );
 
   const riscoGlobal: NivelRisco | undefined = risco?.risco_global;
-  const riscoColors = riscoGlobal ? RISCO_COLOR[riscoGlobal] : null;
+  // RM-108: "baixo" só é afirmado quando os dados necessários foram informados.
+  const faltam = useMemo(() => (risco ? dadosQueFaltam(risco) : []), [risco]);
+  const riscoColors = !riscoGlobal ? null : riscoGlobal === 'baixo' && faltam.length ? RISCO_INCOMPLETO : RISCO_COLOR[riscoGlobal];
 
   // ACHADO-01 (RM-64): `risco_global` é uma média ponderada das 6 dimensões
   // — uma dimensão isoladamente elevada (ex.: cardiovascular) pode ficar
@@ -172,8 +181,8 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
       <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-violet-50 border border-violet-200">
         <Brain className="w-4 h-4 text-violet-600 flex-shrink-0" />
         <div className="flex-1 min-w-0">
-          <span className="text-xs font-semibold text-violet-800">Clinical Decision Intelligence</span>
-          <span className="text-xs text-violet-600 ml-2">· Suporte à decisão — a decisão final é do médico</span>
+          <span className="text-xs font-semibold text-violet-800">Apoio à decisão clínica</span>
+          <span className="text-xs text-violet-600 ml-2">· A decisão final é do médico</span>
         </div>
         {riscoGlobal && (
           <Badge className={cn('text-[10px] font-bold border', riscoColors?.bg, riscoColors?.text)}>
@@ -202,10 +211,10 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
       )}
 
       <Tabs defaultValue="risco" className="w-full">
-        <TabsList className="grid grid-cols-4 h-9 text-xs">
+        <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-4 h-9 text-xs">
           <TabsTrigger value="risco"     className="gap-1.5"><Activity  className="w-3 h-3" />Risco Clínico</TabsTrigger>
           <TabsTrigger value="conflitos" className="gap-1.5"><GitBranch className="w-3 h-3" />Conflitos</TabsTrigger>
-          <TabsTrigger value="trust"     className="gap-1.5"><Award     className="w-3 h-3" />Trust Score</TabsTrigger>
+          <TabsTrigger value="trust"     className="gap-1.5"><Award     className="w-3 h-3" />Pontuação</TabsTrigger>
           <TabsTrigger value="evidencia" className="gap-1.5"><Microscope className="w-3 h-3" />Evidência</TabsTrigger>
         </TabsList>
 
@@ -226,13 +235,16 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <Activity className={cn('w-4 h-4', riscoColors?.text)} />
-                      <span className={cn('text-sm font-bold', riscoColors?.text)}>Score Global de Risco</span>
+                      <span className={cn('text-sm font-bold', riscoColors?.text)}>Pontuação global de risco</span>
                     </div>
                     <Badge className={cn('border font-bold', riscoColors?.bg, riscoColors?.text)}>
-                      {riscoGlobal?.replace('_', ' ').toUpperCase()} — {risco.score_global}/100
+                      {riscoColors?.label}{riscoColors !== RISCO_INCOMPLETO && ` — ${risco.score_global}/100`}
                     </Badge>
                   </div>
-                  <Progress value={risco.score_global} className="h-2 mb-2" />
+                  {riscoColors !== RISCO_INCOMPLETO && <Progress value={risco.score_global} className="h-2 mb-2" />}
+                  {faltam.length > 0 && (
+                    <p className="text-xs text-slate-700" data-testid="risco-dados-ausentes">Avaliação parcial. Falta informar: {faltam.join(', ')}.</p>
+                  )}
                   {/* ACHADO-01: mesma proteção do banner, mas visível a quem só abre a
                       aba Risco Clínico sem reparar no banner superior — o rótulo
                       agregado nunca aparece sozinho quando uma dimensão individual
@@ -241,7 +253,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                     <Alert className="border-red-300 bg-red-100 mt-2">
                       <AlertTriangle className="h-3 w-3 text-red-600" />
                       <AlertDescription className="text-xs text-red-700 font-semibold">
-                        Atenção: o risco global ({riscoColors?.label}) não reflete a dimensão mais grave — {dimensoesElevadas.map(d => `${d.label}: ${RISCO_COLOR[d.nivel].label}`).join(' · ')}
+                        Atenção: a pontuação global não reflete a dimensão mais grave — {dimensoesElevadas.map(d => `${d.label}: ${RISCO_COLOR[d.nivel].label}`).join(' · ')}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -266,7 +278,8 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                   ['risco_interacao',       'Interação',        AlertTriangle,risco.risco_interacao],
                   ['risco_terapeutico',     'Terapêutico',      Target,       risco.risco_terapeutico],
                 ] as const).map(([key, label, Icon, dim]) => {
-                  const colors = RISCO_COLOR[dim.nivel];
+                  const incompleto = dim.nivel === 'baixo' && (dim.dados_ausentes?.length ?? 0) > 0;
+                  const colors = incompleto ? RISCO_INCOMPLETO : RISCO_COLOR[dim.nivel];
                   const isOpen = expanded === key;
                   return (
                     <Card key={key} className={cn('border cursor-pointer', colors.bg)} onClick={() => setExpanded(isOpen ? null : key)}>
@@ -281,8 +294,9 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                             {isOpen ? <ChevronUp className="w-3 h-3 text-slate-400" /> : <ChevronDown className="w-3 h-3 text-slate-400" />}
                           </div>
                         </div>
-                        <Progress value={dim.score} className="h-1.5" />
-                        <p className="text-[10px] text-slate-500 mt-1">{dim.score}/100</p>
+                        {!incompleto && <Progress value={dim.score} className="h-1.5" />}
+                        {!incompleto && <p className="text-[10px] text-slate-500 mt-1">{dim.score}/100</p>}
+                        {(dim.dados_ausentes?.length ?? 0) > 0 && <p className="text-[10px] text-slate-600 mt-1">Falta: {dim.dados_ausentes!.join(', ')}</p>}
                         {isOpen && (
                           <div className="mt-2 space-y-1.5 border-t pt-2">
                             {dim.fatores.length > 0 && (
@@ -311,31 +325,9 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                 })}
               </div>
 
-              {/* Framingham if available */}
-              {risco.risco_cardiovascular.framingham && (
-                <Card className="border-slate-200 bg-slate-50">
-                  <CardContent className="pt-3 pb-3">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Heart className="w-3.5 h-3.5 text-slate-600" />
-                      <span className="text-xs font-semibold text-slate-700">Score de Framingham (Risco CV 10 anos)</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-white rounded p-2 border">
-                        <p className="text-lg font-bold text-slate-800">{risco.risco_cardiovascular.framingham!.score_10anos_pct}%</p>
-                        <p className="text-[10px] text-slate-500">Risco 10 anos</p>
-                      </div>
-                      <div className="bg-white rounded p-2 border">
-                        <p className="text-sm font-bold text-slate-800">{risco.risco_cardiovascular.framingham!.meta_ldl}</p>
-                        <p className="text-[10px] text-slate-500">Meta LDL</p>
-                      </div>
-                      <div className="bg-white rounded p-2 border">
-                        <p className="text-sm font-bold text-slate-800 capitalize">{risco.risco_cardiovascular.framingham!.intensidade_estatina.replace('_', ' ')}</p>
-                        <p className="text-[10px] text-slate-500">Intensidade estatina</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+              <p className="text-xs text-slate-600">
+                O risco cardiovascular em 10 anos não é calculado aqui. Use a calculadora da diretriz vigente, com colesterol, pressão e tabagismo informados.
+              </p>
             </>
           )}
         </TabsContent>
@@ -348,12 +340,12 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
               <AlertDescription className="text-sm">Não foi possível verificar conflitos entre diretrizes para este diagnóstico — a checagem falhou, revise manualmente antes de prescrever.</AlertDescription>
             </Alert>
           ) : conflitos.length === 0 ? (
-            <Card className="border-green-200 bg-green-50">
+            <Card className="border-slate-200 bg-slate-50" data-testid="conflitos-nao-avaliados">
               <CardContent className="pt-4 pb-3 flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-green-600" />
+                <Info className="w-5 h-5 text-slate-500" />
                 <div>
-                  <p className="text-sm font-semibold text-green-800">Sem conflitos entre diretrizes</p>
-                  <p className="text-xs text-green-700">As principais sociedades científicas apresentam concordância para {diagnosticoId.toUpperCase()}.</p>
+                  <p className="text-sm font-semibold text-slate-800">Não avaliado</p>
+                  <p className="text-xs text-slate-600">Não há comparação entre diretrizes cadastrada para este diagnóstico. Isso não significa que as sociedades concordem.</p>
                 </div>
               </CardContent>
             </Card>
@@ -420,6 +412,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
             <Alert><AlertDescription className="text-sm">Nenhuma sugestão terapêutica disponível para cálculo.</AlertDescription></Alert>
           ) : (
             <>
+              <p className="text-xs text-slate-600">Pontuação interna, calculada pelo preenchimento da ficha do medicamento e pelos dados do paciente. Não é probabilidade de benefício nem validação clínica.</p>
               {/* Global score */}
               {globalTrust && (() => {
                 const tc = TRUST_COLOR[globalTrust.classificacao];
@@ -429,7 +422,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2">
                           <Award className="w-4 h-4 text-slate-700" />
-                          <span className="text-sm font-bold text-slate-800">Score Global do Plano</span>
+                          <span className="text-sm font-bold text-slate-800">Pontuação interna do plano</span>
                         </div>
                         <div className="text-right">
                           <span className={cn('text-2xl font-extrabold', tc.text)}>{globalTrust.media.toFixed(0)}</span>
@@ -448,7 +441,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                         <Alert className="mt-2 border-amber-300 bg-amber-50">
                           <AlertTriangle className="h-3 w-3 text-amber-600" />
                           <AlertDescription className="text-xs text-amber-700">
-                            Uma ou mais recomendações apresentam score de confiança baixo. Revisar antes de prescrever.
+                            Uma ou mais recomendações apresentam pontuação baixa. Revisar antes de prescrever.
                           </AlertDescription>
                         </Alert>
                       )}
@@ -518,8 +511,8 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
                 <Info className="w-5 h-5 text-slate-500" />
                 <div>
                   <p className="text-sm font-semibold text-slate-700">Base de evidências em construção</p>
-                  <p className="text-xs text-slate-500">Evidências para <strong>{diagnosticoId.toUpperCase()}</strong> ainda não estão na base. Consulte a aba Evidence Engine.</p>
-                  <Link href="/evidence" className="text-xs text-blue-600 underline mt-0.5 inline-block">→ Abrir Evidence Engine</Link>
+                  <p className="text-xs text-slate-500">Evidências para <strong>{diagnosticoId.toUpperCase()}</strong> ainda não estão na base. Consulte a página de evidências.</p>
+                  <Link href="/evidence" className="text-xs text-blue-600 underline mt-0.5 inline-block">→ Abrir evidências</Link>
                 </div>
               </CardContent>
             </Card>
@@ -615,7 +608,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
           // RM-53 (RM41-023): captura o risco calculado nesta etapa —
           // despachado aqui (evento de clique), nunca num efeito, e só se
           // o motor realmente calculou um resultado (nunca fabricado).
-          if (risco) dispatch({ type: 'SET_RISCO_CALCULADO', payload: risco });
+          if (risco && riscoColors !== RISCO_INCOMPLETO) dispatch({ type: 'SET_RISCO_CALCULADO', payload: risco });
           onComplete();
         }}
       >
@@ -631,16 +624,18 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
 // SUB-COMPONENT — Physician Validation Panel (Module 6)
 // ══════════════════════════════════════════════════════════════
 
-function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
+function ValidacaoPanel({ onComplete }: { onComplete: (avaliadas: number) => void }) {
   const { state } = useApp();
   const consultation = state.activeConsultation;
+  // RM-108: avalia-se o que foi prescrito. Antes a tela pedia (e registrava) as opções não escolhidas também.
   const suggestionsRaw = consultation?.plano_terapeutico?.farmacologico;
-  const suggestions = useMemo(() => suggestionsRaw ?? [], [suggestionsRaw]);
+  const escolhidas = consultation?.plano_terapeutico?.selecionados;
+  const suggestions = useMemo(() => (suggestionsRaw ?? []).filter(s => escolhidas?.some(e => e.id === s.id)), [suggestionsRaw, escolhidas]);
   const hipotesesRaw = consultation?.apoio_diagnostico?.hipoteses;
   const hipoteses = useMemo(() => hipotesesRaw ?? [], [hipotesesRaw]);
   const diagnosticoSelecionado = consultation?.diagnostico_selecionado ?? '';
   const anamnese = consultation?.anamnese;
-  const crm = state.settings.medico?.crm ?? 'CRM-UNKNOWN';
+  const crm = [state.settings.medico?.crm, state.settings.medico?.uf].filter(Boolean).join('/');
   const especialidade = (state.settings.medico as { especialidade?: string })?.especialidade ?? 'clinica_medica';
 
   const [verdicts, setVerdicts] = useState<Record<string, VeredictoConcordancia>>({});
@@ -660,7 +655,12 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
     if (!suggestions.length || registradas.length > 0) return;
     let cancelado = false;
     const ids: string[] = [];
+    let scores: MedicalTrustScore[] = [];
+    try { scores = calcularScoresPlano(suggestions, anamnese ?? undefined); } catch { /* sem pontuação não há registro */ }
     for (const sug of suggestions) {
+      // RM-108: a pontuação vem do motor. Antes eram 85 e 82 fixos para qualquer medicamento.
+      const score = scores.find(s => s.medicamento_id === sug.id);
+      if (!score) continue;
       try {
         const rec = registrarRecomendacao({
           diagnostico_id:       diagnosticoId,
@@ -674,9 +674,9 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
           guideline_ano:        sug.evidencia?.ano ?? 2024,
           evidencias:           [],
           engine:               'clinical-therapeutics',
-          score_confianca:      85,
-          score_seguranca:      82,
-          score_evidencia:      sug.evidencia?.nivel_evidencia?.nivel === 'A' ? 90 : sug.evidencia?.nivel_evidencia?.nivel === 'B' ? 75 : 60,
+          score_confianca:      score.score_confianca.score,
+          score_seguranca:      score.score_seguranca.score,
+          score_evidencia:      score.score_evidencia.score,
           contexto_diagnostico: diagnosticoSelecionado,
         });
         ids.push(rec.id);
@@ -688,12 +688,18 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
     // disparar um re-render síncrono dentro do próprio efeito.
     queueMicrotask(() => { if (!cancelado) setRegistradas(ids); });
     return () => { cancelado = true; };
-  }, [suggestions, diagnosticoId, diagnosticoSelecionado, selectedHipotese, registradas.length]);
+  }, [suggestions, anamnese, diagnosticoId, diagnosticoSelecionado, selectedHipotese, registradas.length]);
+
+  const avaliadas = suggestions.filter(s => verdicts[s.id]);
+  const concordancias = avaliadas.filter(s => verdicts[s.id] === 'concordo').length;
 
   const handleSave = () => {
+    if (!crm) { toast.error('Informe seu CRM em Configurações para registrar a avaliação.'); return; }
     const crmHash = hashCRM(crm);
-    for (const sug of suggestions) {
-      const veredicto = verdicts[sug.id] ?? 'concordo';
+    let falhas = 0;
+    // RM-108: recomendação sem resposta não gera registro. Silêncio não é concordância.
+    for (const sug of avaliadas) {
+      const veredicto = verdicts[sug.id];
       try {
         registrarReview({
           medico_crm_hash:      crmHash,
@@ -708,11 +714,12 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
           justificativa_clinica:justificativas[sug.id],
           perfil_paciente:      anamnese ? `${anamnese.comorbidades?.join(', ') || 'N/I'}` : undefined,
         });
-      } catch { /* continue */ }
+      } catch { falhas++; }
     }
+    if (falhas > 0) { toast.error(`${falhas} avaliação(ões) não foram gravadas. Tente de novo.`); return; }
     setSaved(true);
-    toast.success('Validação médica registrada com sucesso.');
-    setTimeout(onComplete, 800);
+    toast.success(`${avaliadas.length} de ${suggestions.length} recomendações avaliadas.`);
+    setTimeout(() => onComplete(avaliadas.length), 800);
   };
 
   return (
@@ -722,7 +729,7 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
       <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-50 border border-blue-200">
         <ShieldCheck className="w-4 h-4 text-blue-600 flex-shrink-0" />
         <div className="flex-1">
-          <span className="text-xs font-semibold text-blue-800">Validação Médica · Physician Validation Engine</span>
+          <span className="text-xs font-semibold text-blue-800">Validação médica</span>
           <span className="text-xs text-blue-600 ml-2">· A decisão clínica permanece soberana</span>
         </div>
         {registradas.length > 0 && (
@@ -738,7 +745,7 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
           <CardContent className="pt-3 pb-3">
             <div className="flex items-center gap-2 mb-2">
               <Lock className="w-3.5 h-3.5 text-green-700" />
-              <span className="text-xs font-bold text-green-800">Recommendation Registry — Registros criados</span>
+              <span className="text-xs font-bold text-green-800">Registros criados</span>
             </div>
             <div className="space-y-1">
               {registradas.map((id, i) => (
@@ -749,7 +756,7 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-green-600 mt-1.5">Registros imutáveis com hash de integridade. Auditáveis em /auditoria.</p>
+            <p className="text-[10px] text-green-600 mt-1.5">Registro local destas recomendações, com código de integridade.</p>
           </CardContent>
         </Card>
       )}
@@ -763,6 +770,7 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {suggestions.length === 0 && <p className="text-sm text-slate-600">Nenhuma recomendação do sistema foi usada nesta prescrição. Não há o que avaliar.</p>}
           {suggestions.map(sug => {
             const veredicto = verdicts[sug.id];
             return (
@@ -837,16 +845,14 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
       <Card className="border-slate-200 bg-slate-50">
         <CardContent className="pt-3 pb-3">
           <p className="text-[10px] font-bold text-slate-700 mb-2 flex items-center gap-1.5">
-            <BarChart3 className="w-3 h-3" /> Métricas de Validação
+            <BarChart3 className="w-3 h-3" /> Resumo da avaliação
           </p>
-          <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-center">
             <div className="bg-white rounded p-2 border">
               <p className="text-lg font-bold text-blue-700">
-                {suggestions.length > 0
-                  ? Math.round((Object.values(verdicts).filter(v => v === 'concordo').length / suggestions.length) * 100)
-                  : 0}%
+                {avaliadas.length > 0 ? `${Math.round((concordancias / avaliadas.length) * 100)}%` : '—'}
               </p>
-              <p className="text-[9px] text-slate-500">Concordância total</p>
+              <p className="text-[9px] text-slate-500">Concordância nas avaliadas</p>
             </div>
             <div className="bg-white rounded p-2 border">
               <p className="text-lg font-bold text-slate-700">{Object.keys(verdicts).length}/{suggestions.length}</p>
@@ -866,16 +872,16 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
         <Button
           variant="outline"
           className="flex-1"
-          onClick={() => { setSaved(false); onComplete(); }}
+          onClick={() => { setSaved(false); onComplete(0); }}
         >
-          Pular validação
+          {suggestions.length === 0 ? 'Concluir' : 'Pular avaliação'}
         </Button>
         <Button
           className={cn('flex-1 gap-2', saved ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700')}
           onClick={handleSave}
-          disabled={saved}
+          disabled={saved || avaliadas.length === 0}
         >
-          {saved ? <><CheckCircle2 className="w-4 h-4" /> Salvo!</> : <><ShieldCheck className="w-4 h-4" /> Registrar validação</>}
+          {saved ? <><CheckCircle2 className="w-4 h-4" /> Salvo!</> : <><ShieldCheck className="w-4 h-4" /> Registrar avaliação</>}
         </Button>
       </div>
     </div>
@@ -887,10 +893,15 @@ function ValidacaoPanel({ onComplete }: { onComplete: () => void }) {
 // ══════════════════════════════════════════════════════════════
 
 export default function NovaConsulta() {
-  const { state, dispatch } = useApp();
+  const { state, dispatch, auth } = useApp();
+  const prescricao = state.activeConsultation?.prescricao;
+  const [avaliadas, setAvaliadas] = useState(0);
   const [step, setStep] = useState<Step>('paciente');
   const [pacienteNome, setPacienteNome] = useState('');
   const [consultationId, setConsultationId] = useState<string | null>(null);
+
+  // Cada etapa começa no topo; antes o médico caía no meio da tela seguinte.
+  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [step]);
 
   const stepIndex = STEPS.findIndex(s => s.id === step);
 
@@ -926,7 +937,7 @@ export default function NovaConsulta() {
         <div className="flex items-center gap-3 mb-6">
           <Link href="/">
             <Button variant="ghost" size="sm" className="gap-1 text-slate-500">
-              <ArrowLeft className="w-3 h-3" /> Dashboard
+              <ArrowLeft className="w-3 h-3" /> Início
             </Button>
           </Link>
           <ChevronRight className="w-3 h-3 text-slate-300" />
@@ -947,7 +958,7 @@ export default function NovaConsulta() {
             const active = s.id === step;
             const Icon   = s.icon;
             return (
-              <div key={s.id} className="flex-1 flex flex-col items-center relative z-10 min-w-[60px]">
+              <div key={s.id} className="flex-1 flex flex-col items-center relative z-10 min-w-[88px] px-1">
                 <div className={cn(
                   'w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all',
                   done   ? 'bg-green-500 border-green-500 text-white' :
@@ -958,7 +969,7 @@ export default function NovaConsulta() {
                 </div>
                 <p className={cn('text-[10px] font-medium mt-1 text-center',
                   active ? 'text-blue-700' : done ? 'text-green-600' : 'text-slate-400')}>{s.label}</p>
-                <p className="text-[9px] text-slate-400">{s.description}</p>
+                <p className="hidden sm:block text-center text-[9px] text-slate-400">{s.description}</p>
               </div>
             );
           })}
@@ -986,6 +997,11 @@ export default function NovaConsulta() {
                   autoFocus
                 />
               </div>
+              {!auth.currentUser && (
+                <p role="alert" data-testid="aviso-sem-login" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                  Você não entrou na sua conta. Esta consulta não será guardada: ao recarregar ou fechar a página, ela se perde. <Link href="/login" className="underline font-medium">Entrar</Link>
+                </p>
+              )}
               <Button
                 className="w-full bg-blue-600 hover:bg-blue-700 gap-2"
                 onClick={initConsultation}
@@ -1028,7 +1044,7 @@ export default function NovaConsulta() {
 
         {/* ── STEP: validacao (NEW) ─────────────────────────── */}
         {step === 'validacao' && (
-          <ValidacaoPanel onComplete={() => setStep('concluida')} />
+          <ValidacaoPanel onComplete={n => { setAvaliadas(n); setStep('concluida'); }} />
         )}
 
         {/* ── STEP: concluida ───────────────────────────────── */}
@@ -1040,32 +1056,29 @@ export default function NovaConsulta() {
               </div>
               <h2 className="text-xl font-bold text-slate-900">Consulta Concluída!</h2>
               <StatusRegistroPrescricao />   {/* RM-107.1.1-E2.3: finalizada localmente ≠ registrada no servidor */}
-              <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                <div className="bg-blue-50 rounded-lg p-2 border border-blue-100">
-                  <p className="text-xs font-bold text-blue-700">Auditada</p>
-                  <p className="text-[10px] text-blue-600">Rastreabilidade completa</p>
-                </div>
-                <div className="bg-green-50 rounded-lg p-2 border border-green-100">
-                  <p className="text-xs font-bold text-green-700">Validada</p>
-                  <p className="text-[10px] text-green-600">Physician validation</p>
-                </div>
-                <div className="bg-violet-50 rounded-lg p-2 border border-violet-100">
-                  <p className="text-xs font-bold text-violet-700">Registrada</p>
-                  <p className="text-[10px] text-violet-600">Recommendation registry</p>
-                </div>
-              </div>
+              <p data-testid="resumo-validacao" className="text-xs text-slate-600">
+                {avaliadas > 0 ? `Você avaliou ${avaliadas} recomendação(ões) do sistema.` : 'Você não avaliou as recomendações do sistema.'}
+              </p>
+              {prescricao && (
+                <BotaoReceita
+                  patient={pacienteDaPrescricao(prescricao)} items={prescricao.itens.map(itemDaConsulta)} medico={prescricao.medico}
+                  dataEmissao={prescricao.data_emissao} orientacoes={prescricao.orientacoes_gerais} retorno={prescricao.retorno}
+                  justificativas={prescricao.alertas_justificados}
+                />
+              )}
               <div className="flex gap-3 justify-center pt-4">
-                <Link href="/auditoria">
+                <Link href="/prescricoes">
                   <Button variant="outline" className="gap-1.5 text-sm">
-                    <Shield className="w-3.5 h-3.5" /> Ver Auditoria
+                    <Shield className="w-3.5 h-3.5" /> Ver prescrições
                   </Button>
                 </Link>
                 <Link href="/">
-                  <Button variant="outline">Dashboard</Button>
+                  <Button variant="outline">Início</Button>
                 </Link>
                 <Button
                   className="bg-blue-600 hover:bg-blue-700"
                   onClick={() => {
+                    setAvaliadas(0);
                     setPacienteNome('');
                     setConsultationId(null);
                     setStep('paciente');

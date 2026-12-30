@@ -2,22 +2,24 @@
 
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Consultation, Anamnesis, DiagnosticSupport, TherapeuticPlan, SafetyCheck, Prescription, AppSettings, PrognosisData, LaboratoryPreference, ResourceSyncState, MedicamentoPrescrito, ConsultationDetailStatus, PrescricaoRecuperada, DiagnosticoEstruturado, RiscoCalculado, RiscoRecuperado } from './types';
+import { rotuloEspecialidade } from './especialidade';
+import type { Consultation, Anamnesis, DiagnosticSupport, TherapeuticPlan, SafetyCheck, Prescription, AppSettings, PrognosisData, LaboratoryPreference, ResourceSyncState, MedicamentoPrescrito, ConsultationDetailStatus, PrescricaoRecuperada, DiagnosticoEstruturado, RiscoCalculado, RiscoRecuperado, AlertaJustificado } from './types';
 import { MOCK_CONSULTATIONS } from './mock-data';
 import { authApi, consultaApi, getCurrentUser, useRealBackend, type CurrentUser } from './api-client';
 import { syncResource, newIdempotencyKey, isDemoConsultationId } from './sync-engine';
 import { APP_MODE, IS_DEMO_MODE } from './app-mode';
+import { CONFIG_PADRAO, carregarConfig, salvarConfig } from './receita-config';
+import { montarDocumentoEmitido, type DocumentoEmitido } from './receita';
+import { MSG_DOCUMENTO_NAO_RETIDO } from './sincronizacao-prescricao';
 import { registrarEventoSessao, limparTrilhaDaSessao } from './trilha-sessao-posologia';
 import { consultaTemPendenciaLocal as consultaTemPendenciaLocalImpl, carregarPendencias, salvarPendenciasAtomico, registrarEstadosDeSync, comExclusao, lockEnvio, reconciliarParaEnvio, registrosDefasados, exclusaoMutuaDisponivel, migrarLocalStorageParaIdb, consultaPertenceAoUsuario } from './pendencias-locais';
 
-const DEFAULT_SETTINGS: AppSettings = {
-  medico: { nome: 'Dr. João Silva', crm: 'CRM-SP 123456', especialidade: 'Clínica Médica' },
-  preferencia_laboratorio: 'sem_preferencia',
-  tema: 'light',
-  mostrar_evidencias_painel: true,
-  alertas_interacao: true,
-  idioma: 'pt-BR',
-};
+/** Situação do cadastro devolvida pelo servidor em `GET /auth/me`. */
+export interface CadastroMedico {
+  pode_emitir: boolean;
+  status_cadastro?: string;
+  medico: { nome: string | null; crm: string | null; uf: string; especialidade: string } | null;
+}
 
 /**
  * RM-44: metadados reais de paginação de `GET /api/consultas` — nunca
@@ -140,6 +142,8 @@ export interface BackendConsultaRow {
   id: string;
   status: 'em_andamento' | 'concluida' | 'cancelada';
   criado_em: string;
+  /** `null`/ausente em consulta antiga ou sem nome. */
+  paciente_nome?: string | null;
   diagnosticos?: { cid: string; descricao: string; selecionado: boolean }[];
   prescricoes?: { id: string; status: string }[];
 }
@@ -148,14 +152,9 @@ export interface BackendConsultaRow {
  * Converte uma linha real do backend (`GET /api/consultas`) para o
  * formato `Consultation` do frontend — nunca fabrica dado clínico.
  *
- * `paciente_nome`: o modelo `Consulta` do backend NÃO persiste nome de
- * paciente nesta versão do MVP (`anamnese` é um JSON opaco sem campo de
- * identificação; `paciente_id`/`Paciente` não é populado neste fluxo).
- * Usar a descrição do diagnóstico selecionado como rótulo quando
- * disponível é honesto (é um dado real da consulta); na ausência dele,
- * usamos um rótulo explícito de "não identificado" — NUNCA um nome de
- * pessoa inventado (seria reintroduzir exatamente o antipadrão que
- * RM-38 eliminou, só que com uma marca-d'água menos óbvia).
+ * `paciente_nome` (RM-108): vem do servidor. Consulta antiga, sem nome gravado, recebe um rótulo
+ * explícito. A descrição do diagnóstico NUNCA é usada como nome: a lista misturava doença e
+ * pessoa e permitia abrir a consulta errada.
  *
  * `prescricao`: `GET /api/consultas` (listagem paginada) só inclui um
  * resumo (`{id, status}`) da prescrição, não os itens/tipo completos que
@@ -168,6 +167,8 @@ export interface BackendConsultaRow {
  * buscado sob demanda (RM-43, ver `carregarDetalheConsulta` em
  * `AppProvider`) — nunca eagerly para as 50 consultas de uma vez.
  */
+export const PACIENTE_NAO_IDENTIFICADO = 'Paciente não identificado';
+
 export function mapBackendConsultaToConsultation(row: BackendConsultaRow): Consultation {
   const statusMap: Record<BackendConsultaRow['status'], Consultation['status']> = {
     em_andamento: 'anamnese',
@@ -183,7 +184,7 @@ export function mapBackendConsultaToConsultation(row: BackendConsultaRow): Consu
   return {
     id: row.id,
     status: statusMap[row.status] ?? 'concluida',
-    paciente_nome: diagnostico?.descricao || 'Paciente não identificado',
+    paciente_nome: row.paciente_nome?.trim() || PACIENTE_NAO_IDENTIFICADO,
     data: row.criado_em,
     diagnostico_selecionado: diagnostico?.cid,
     sync: {
@@ -205,7 +206,7 @@ export function mapBackendConsultaToConsultation(row: BackendConsultaRow): Consu
 const initialState: AppState = {
   consultations: IS_DEMO_MODE ? MOCK_CONSULTATIONS : [],
   activeConsultation: null,
-  settings: DEFAULT_SETTINGS,
+  settings: CONFIG_PADRAO,
   loading: false,
   error: null,
   currentUser: null,
@@ -606,6 +607,9 @@ interface CarregarDetalheDeps {
       validade_dias: number;
       diagnostico_id: string | null;
       criado_em: string;
+      documento?: DocumentoEmitido | null;
+      integridade?: 'valida' | 'invalida' | 'nao_verificavel';
+      substituida_por_id?: string | null;
     }[];
     /** RM-53 (RM41-023): risk scores reais persistidos para esta consulta. */
     risco_scores: {
@@ -674,6 +678,9 @@ export async function executarCarregamentoDetalhe(
       validade_dias: p.validade_dias,
       diagnostico_id: p.diagnostico_id ?? undefined,
       criado_em: p.criado_em,
+      ...(p.documento ? { documento: p.documento } : {}),
+      ...(p.integridade ? { integridade: p.integridade } : {}),
+      ...(p.substituida_por_id ? { substituida_por_id: p.substituida_por_id } : {}),
     }));
     const riscosRecuperados: RiscoRecuperado[] = detalhe.risco_scores.map((r) => ({
       id: r.id,
@@ -840,14 +847,21 @@ export function podeSincronizar(c: Consultation, emAndamento: ReadonlySet<string
   return true;
 }
 
+/** Rótulo de ausência não é nome: nesse caso o campo é omitido. */
+function nomeParaServidor(nome: string | undefined): { paciente_nome?: string } {
+  const n = (nome ?? '').trim();
+  return n && n !== PACIENTE_NAO_IDENTIFICADO ? { paciente_nome: n.slice(0, 150) } : {};
+}
+
 export interface SincronizarConsultaDeps {
-  criar: (dados: { anamnese?: object; idempotency_key: string }) => Promise<{ id?: string }>;
+  criar: (dados: { paciente_nome?: string; anamnese?: object; idempotency_key: string }) => Promise<{ id?: string }>;
   /** RM-53 (RM41-023): persiste o diagnóstico estruturado — chamado depois que a consulta confirma, antes da prescrição (para poder vincular `diagnostico_id`). */
   criarDiagnostico: (dados: {
     consulta_id: string;
     cid: string;
     descricao: string;
     confianca?: number;
+    selecionado?: boolean;
     idempotency_key: string;
   }) => Promise<{ id?: string }>;
   /** RM-53 (RM41-023): persiste o risco calculado — independente do diagnóstico (schema não exige vínculo). */
@@ -861,6 +875,9 @@ export interface SincronizarConsultaDeps {
     diagnostico_id?: string;
     medicamentos: MedicamentoPrescrito[];
     orientacoes?: string;
+    status?: 'finalizada';
+    documento?: DocumentoEmitido;
+    alertas_justificados?: AlertaJustificado[];
     idempotency_key: string;
   }) => Promise<{ id?: string }>;
   dispatch: (action: Action) => void;
@@ -884,7 +901,7 @@ export interface ResultadoSincronizacaoConsulta {
   diagnostico?: 'synced' | 'failed' | 'nao_tentado';
   /** RM-53 (RM41-023): `'nao_tentado'` quando não há `risco_calculado` para sincronizar (nunca fabricado). */
   risco?: 'synced' | 'failed' | 'nao_tentado';
-  prescricao?: 'synced' | 'failed' | 'sem_dose_estruturada' | 'dose_estruturada_bloqueada' | 'nao_tentada';
+  prescricao?: 'synced' | 'failed' | 'sem_dose_estruturada' | 'documento_nao_retido' | 'dose_estruturada_bloqueada' | 'nao_tentada';
 }
 
 /**
@@ -916,7 +933,7 @@ export async function executarSincronizacaoConsulta(
   const consultaResultado = backendIdJaConfirmado
     ? { ok: true as const, data: { id: backendIdJaConfirmado } as { id?: string } | null, state: { status: 'synced' as const, attempts: c.sync?.consulta?.attempts ?? 0 } }
     : await syncResource({
-    attemptFn: () => deps.criar({ anamnese: c.anamnese ?? undefined, idempotency_key: consultaKey }),
+    attemptFn: () => deps.criar({ ...nomeParaServidor(c.paciente_nome), anamnese: c.anamnese ?? undefined, idempotency_key: consultaKey }),
     onStatusChange: (s) => {
       if (!deps.sessaoValida()) return;
       deps.dispatch({
@@ -980,6 +997,7 @@ export async function executarSincronizacaoConsulta(
           cid: c.diagnostico_estruturado!.cid,
           descricao: c.diagnostico_estruturado!.descricao,
           confianca: c.diagnostico_estruturado!.confianca,
+          selecionado: true,   // só o diagnóstico escolhido pelo médico chega aqui
           idempotency_key: diagnosticoKey,
         }),
       onStatusChange: (s) => {
@@ -1075,6 +1093,18 @@ export async function executarSincronizacaoConsulta(
     return { consulta: 'synced', diagnostico: diagnosticoStatus, risco: riscoStatus, prescricao: 'sem_dose_estruturada' };
   }
 
+  // RM-108: receita emitida e recuperada do aparelho sem o documento completo. Enviar assim gravaria um rascunho no lugar da
+  // receita que o paciente já pode ter em mãos (ou daria conflito, se a original chegou). O médico confere e decide.
+  if (c.prescricao.documento_nao_retido) {
+    if (deps.sessaoValida()) {
+      deps.dispatch({
+        type: 'SET_SYNC_STATE',
+        payload: { consultaId: c.id, resource: 'prescricao', state: { ...c.sync?.prescricao, status: 'failed', attempts: c.sync?.prescricao?.attempts ?? 0, error_kind: 'integridade', error: MSG_DOCUMENTO_NAO_RETIDO } },
+      });
+    }
+    return { consulta: 'synced', diagnostico: diagnosticoStatus, risco: riscoStatus, prescricao: 'documento_nao_retido' };
+  }
+
   // A consulta já foi confirmada com o usuário CORRETO (checagem acima);
   // mas se a sessão mudou nesse meio-tempo, a prescrição NUNCA é enviada
   // sob a sessão errada — nem sequer a chamada de rede é iniciada.
@@ -1095,6 +1125,12 @@ export async function executarSincronizacaoConsulta(
         diagnostico_id: backendDiagnosticoId,
         medicamentos,
         orientacoes: c.prescricao!.orientacoes_gerais,
+        // Pendência criada antes da RM-108 (sem `emitida`) é reenviada como era: mudar o corpo com a mesma chave daria 409.
+        ...(c.prescricao!.emitida ? {
+          status: 'finalizada' as const,
+          documento: montarDocumentoEmitido(c.prescricao!),
+          ...(c.prescricao!.alertas_justificados?.length ? { alertas_justificados: c.prescricao!.alertas_justificados } : {}),
+        } : {}),
         idempotency_key: prescricaoKey,
       }),
     onStatusChange: (s) => {
@@ -1195,6 +1231,8 @@ interface AppContextType {
     identidadeVerificada: boolean;
     /** E2.8.4: a migração do armazenamento antigo terminou (ou falhou de forma declarada) e o IndexedDB pode ser lido/escrito. */
     armazenamentoPronto: boolean;
+    /** RM-108: situação do cadastro no servidor. `null` = ainda não consultada ou servidor sem esse recurso. */
+    cadastro: CadastroMedico | null;
     login: (email: string, senha: string) => Promise<void>;
     register: (dados: RegisterData) => Promise<void>;
     logout: () => Promise<void>;
@@ -1266,6 +1304,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // mesma consulta (duplo clique em "tentar novamente", retry manual
   // sobrepondo o auto-sync, etc.).
   const emSincronizacaoRef = useRef<Set<string>>(new Set());
+
+  // RM-108: configurações do médico por conta. Antes viviam só em memória e voltavam a um médico fictício a cada recarga.
+  // `configDe` marca de quem são as configurações em memória: sem isso, a troca de conta gravaria as do anterior na chave do novo.
+  const [configDe, setConfigDe] = useState<string | null>(null);
+  const donoConfig = state.currentUser?.id ?? 'sem-login';
+  useEffect(() => {
+    let vivo = true;
+    queueMicrotask(() => {
+      if (!vivo) return;
+      dispatch({ type: 'UPDATE_SETTINGS', payload: carregarConfig(donoConfig) });
+      setConfigDe(donoConfig);
+    });
+    return () => { vivo = false; };
+  }, [donoConfig]);
+  useEffect(() => {
+    if (configDe !== donoConfig) return;
+    if (!salvarConfig(donoConfig, state.settings)) toast.error('O navegador não permitiu salvar as configurações. Elas valem só até a página ser recarregada.', { id: 'config-nao-salva' });
+  }, [state.settings, configDe, donoConfig]);
+
+  // RM-108: CRM/UF do cadastro prevalecem sobre o digitado; o nome só é preenchido se estiver vazio.
+  const [cadastroDe, setCadastroDe] = useState<{ usuario: string; dados: CadastroMedico } | null>(null);
+  const cadastro = cadastroDe && cadastroDe.usuario === state.currentUser?.id ? cadastroDe.dados : null;
+  useEffect(() => {
+    if (IS_DEMO_MODE || !identidadeVerificada || identidadeVerificada !== state.currentUser?.id) return;
+    const usuario = identidadeVerificada;
+    const consultar = (authApi as { me?: () => Promise<unknown> }).me;
+    if (!consultar) return;
+    let vivo = true;
+    void consultar.call(authApi).then((r) => {
+      if (!vivo || !r || typeof (r as CadastroMedico).pode_emitir !== 'boolean') return;
+      setCadastroDe({ usuario, dados: r as CadastroMedico });
+    }).catch(() => undefined);   // sem resposta: o servidor continua recusando a emissão, se for o caso
+    return () => { vivo = false; };
+  }, [identidadeVerificada, state.currentUser?.id]);
+  useEffect(() => {
+    const m = cadastro?.medico;
+    if (!m || configDe !== donoConfig) return;
+    const atual = state.settings.medico;
+    const novo = {
+      ...atual,
+      nome: atual.nome || m.nome || '',
+      crm: m.crm || atual.crm,
+      uf: (m.crm ? m.uf : atual.uf || m.uf) || '',
+      especialidade: rotuloEspecialidade(atual.especialidade || m.especialidade || ''),
+    };
+    if (novo.nome !== atual.nome || novo.crm !== atual.crm || novo.uf !== (atual.uf ?? '') || novo.especialidade !== atual.especialidade) {
+      dispatch({ type: 'UPDATE_SETTINGS', payload: { medico: novo } });
+    }
+  }, [cadastro, configDe, donoConfig, state.settings.medico]);
 
   // Restaura a sessão a partir do token JWT armazenado (uma vez, no cliente).
   useEffect(() => {
@@ -1524,6 +1611,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast.error('A prescrição NÃO foi enviada ao servidor: há medicamento cuja dose estruturada anterior não corresponde ao texto editado e não foi reconfirmada. Ela existe apenas neste dispositivo.', { duration: 10000 });
       } else if (resultado.prescricao === 'sem_dose_estruturada') {
         toast.error('A prescrição tem ao menos um medicamento sem dose estruturada confirmada — a sincronização com o servidor foi bloqueada até a dose ser preenchida corretamente.', { duration: 8000 });
+      } else if (resultado.prescricao === 'documento_nao_retido') {
+        toast.error(MSG_DOCUMENTO_NAO_RETIDO, { duration: 12000 });
       } else if (resultado.prescricao === 'failed') {
         toast.error('A consulta foi salva, mas a prescrição NÃO foi confirmada pelo servidor. Não considere a prescrição como emitida até a sincronização ser concluída.', { duration: 8000 });
       } else if (resultado.diagnostico === 'failed') {
@@ -1608,6 +1697,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     /** E2.8: a sessão foi verificada pelo servidor para o usuário atual (pré-requisito para restaurar/mostrar pendências locais). */
     identidadeVerificada: !!state.currentUser && identidadeVerificada === state.currentUser.id,
     armazenamentoPronto,
+    cadastro,
     login, register, logout,
   };
 

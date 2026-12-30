@@ -171,7 +171,7 @@ describe('parseConcentration() — gotas só reconhecidas com fator mg/gota expl
 
 describe('calcFullDose() — gotas só calculadas com fator explícito; suspensão/xarope nunca convertidos automaticamente (regressão UNIT-AUDIT-03)', () => {
   it('suspensão 250 mg/5 mL: calcula volume em mL normalmente (500mg dose ÷ 50mg/mL = 10mL), mas gotas_por_tomada permanece indefinido', () => {
-    const resultado = calcFullDose(AMOXICILINA_SUSPENSAO, 5, 20, '250 mg/5 mL');
+    const resultado = calcFullDose(AMOXICILINA_SUSPENSAO, 30, 70, '250 mg/5 mL') /* RM-108: adulto; criança sem regra pediátrica é bloqueada */;
     // RM-52 (RM41-035): valor real conferido, não apenas "existe".
     expect(resultado.volume_por_tomada).toBeCloseTo(10, 5);
     expect(resultado.gotas_por_tomada).toBeUndefined();
@@ -191,7 +191,7 @@ describe('calcFullDose() — gotas só calculadas com fator explícito; suspens�
   });
 
   it('nenhum fallback de 20 gotas/mL permanece: gotas calculadas NUNCA são simplesmente volume_por_tomada × 20', () => {
-    const resultado = calcFullDose(AMOXICILINA_SUSPENSAO, 5, 20, '250 mg/5 mL');
+    const resultado = calcFullDose(AMOXICILINA_SUSPENSAO, 30, 70, '250 mg/5 mL') /* RM-108: adulto; criança sem regra pediátrica é bloqueada */;
     // Para a suspensão (sem fator de gotas declarado), gotas_por_tomada deve
     // ser undefined — não `volume_por_tomada * 20`.
     expect(resultado.gotas_por_tomada).toBeUndefined();

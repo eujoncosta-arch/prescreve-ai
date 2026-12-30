@@ -227,7 +227,7 @@ describe('RM-104 — identidade: rótulos de classe NÃO confirmam uma molécula
     expect(r.status).toBe('parcial');
   });
 
-  it('as 382 moléculas continuam reconhecidas; com ID todas são confirmadas; só nome-sem-ID ambíguo fica parcial (RM-105.1)', () => {
+  it('todas as moléculas continuam reconhecidas; com ID todas são confirmadas; só nome-sem-ID ambíguo fica parcial (RM-105.1)', () => {
     expect(getAllDrugs().every(d => runSafetyCheck({ moleculas: [d.molecula] }).moleculas_verificadas.length === 1)).toBe(true);
     expect(getAllDrugs().every(d => runSafetyCheck({ moleculas: [d.molecula], entidade_ids: [d.id] }).status === 'completa')).toBe(true);
     const naoCompletas = getAllDrugs()

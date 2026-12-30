@@ -18,9 +18,10 @@ import { AuditService } from '../audit/audit.service';
 describe('MigrationService — integridade de persistência (sem duplicação por reenvio)', () => {
   let service: MigrationService;
   let prisma: {
-    consulta: { create: jest.Mock };
+    consulta: { upsert: jest.Mock };
+    medico: { findUnique: jest.Mock };
     prescricao: { create: jest.Mock; findUnique: jest.Mock };
-    medicalValidation: { create: jest.Mock };
+    medicalValidation: { create: jest.Mock; findUnique: jest.Mock };
   };
 
   const USUARIO_ID = 'medico-migracao-id';
@@ -28,13 +29,21 @@ describe('MigrationService — integridade de persistência (sem duplicação po
   beforeEach(async () => {
     prisma = {
       consulta: {
-        create: jest.fn().mockResolvedValue({ id: 'consulta-migracao-1' }),
+        upsert: jest.fn().mockResolvedValue({ id: 'consulta-migracao-1' }),
+      },
+      medico: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ crm_hash: 'hash-da-conta', especialidade: 'x' }),
       },
       prescricao: {
         create: jest.fn().mockResolvedValue({ id: 'presc-migrada-1' }),
         findUnique: jest.fn().mockResolvedValue(null),
       },
-      medicalValidation: { create: jest.fn().mockResolvedValue({}) },
+      medicalValidation: {
+        create: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -51,9 +60,14 @@ describe('MigrationService — integridade de persistência (sem duplicação po
     service = module.get(MigrationService);
   });
 
+  const item = (molecula: string) => ({
+    molecula,
+    dose: { valor: 50, unidade: 'mg', frequencia: '1x/dia', via: 'VO' },
+    duracao: '30 dias',
+  });
   const prescricaoLocal = {
     id: 'local-rx-001',
-    medicamentos: [{ molecula: 'Losartana', dose: '50mg' }],
+    medicamentos: [item('Losartana')],
     orientacoes: 'Tomar pela manhã',
   };
 
@@ -96,7 +110,7 @@ describe('MigrationService — integridade de persistência (sem duplicação po
   });
 
   it('dois itens locais SEM id usam hash de conteúdo como chave — itens com conteúdo idêntico são tratados como o mesmo item', async () => {
-    const semId = { medicamentos: [{ molecula: 'Enalapril' }] };
+    const semId = { medicamentos: [item('Enalapril')] };
     prisma.prescricao.findUnique.mockResolvedValueOnce(null);
 
     await service.migrarHistorico(USUARIO_ID, { prescricoes: [semId] });
@@ -109,5 +123,29 @@ describe('MigrationService — integridade de persistência (sem duplicação po
     expect(primeiraChave).toBe(
       `migracao:${USUARIO_ID}:${(prisma.prescricao.create.mock.calls[0][0] as { data: { hash_integridade: string } }).data.hash_integridade}`,
     );
+  });
+
+  it('G9-36: item sem dose válida não é gravado; o que entra é rascunho', async () => {
+    const r = await service.migrarHistorico(USUARIO_ID, {
+      prescricoes: [
+        { id: 'ruim', medicamentos: [{ molecula: 'X', dose: '50mg' }] },
+        { id: 'vazia' },
+        prescricaoLocal,
+      ],
+    });
+    expect(r.prescricoes_migradas).toBe(1);
+    expect(r.erros).toHaveLength(2);
+    expect(prisma.prescricao.create.mock.calls[0][0]).toMatchObject({
+      data: { status: 'rascunho' },
+    });
+  });
+
+  it('G9-36: validação usa o CRM da conta, nunca o enviado, e entra pendente', async () => {
+    await service.migrarHistorico(USUARIO_ID, {
+      validacoes: [{ id: 'v1', crm_hash: 'crm-de-outro-medico' }],
+    });
+    expect(prisma.medicalValidation.create.mock.calls[0][0]).toMatchObject({
+      data: { crm_hash: 'hash-da-conta', status: 'pendente' },
+    });
   });
 });

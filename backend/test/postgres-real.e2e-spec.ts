@@ -93,7 +93,8 @@ describeOuSkip('Integridade contra PostgreSQL real (e2e)', () => {
       .send({
         email: emailUnico,
         senha: 'SenhaForte123!',
-        crm: `PG-${Date.now()}`,
+        nome: 'Médico de Teste',
+        crm: String(Math.floor(Math.random() * 9e8) + 1e8),
         especialidade: 'clinica_medica',
         uf: 'SP',
       });
@@ -221,7 +222,8 @@ describeOuSkip('Integridade contra PostgreSQL real (e2e)', () => {
       .send({
         email: emailOutro,
         senha: 'SenhaForte123!',
-        crm: `PGO${Date.now().toString(36)}`,
+        nome: 'Médico de Teste',
+        crm: String(Math.floor(Math.random() * 9e8) + 1e8),
         especialidade: 'clinica_medica',
         uf: 'SP',
       });

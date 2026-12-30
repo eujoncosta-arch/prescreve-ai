@@ -13,7 +13,7 @@
 // ============================================================
 
 import type { DoseEstruturada } from '../types';
-import { mapUnidadeParaContrato, type FullDoseResult } from '../dose-calculator';
+import { mapFrequenciaParaContrato, mapUnidadeParaContrato, type FullDoseResult } from '../dose-calculator';
 import { ROTULO_ESTADO_AVALIACAO, type EstadoAvaliacaoDose, type LimitacaoDose } from '../dose-estados';
 import type { AprovacaoFormal, DoseResult } from './types';
 import { aprovacaoCompleta } from './governance';
@@ -219,13 +219,15 @@ export function registroDeFullDoseResult(r: FullDoseResult, ctx: { via: string }
   const motivos: string[] = [];
   let dose: DoseEstruturada | null = null;
   if (criticos) motivos.push('resultado com bloqueio de segurança (🚨) no motor C');
-  if (r.frequencia_indeterminada || !(r.tomadas_dia > 0)) motivos.push('frequência indeterminada');
+  // RM-108: semanal/mensal/dose única têm `tomadas_dia = 0` de propósito e vão ao contrato com a periodicidade real — nunca como "1x/dia".
+  const semTomadaDiaria = r.periodicidade === 'nao_diaria' || r.periodicidade === 'unica';
+  if (r.frequencia_indeterminada || (!(r.tomadas_dia > 0) && !semTomadaDiaria)) motivos.push('frequência indeterminada');
   const unidade = mapUnidadeParaContrato(String(r.dose_unidade ?? ''));
   if (!unidade) motivos.push(`unidade "${String(r.dose_unidade)}" sem equivalente em UnidadeDose`);
   if (!(typeof r.dose_por_tomada === 'number' && Number.isFinite(r.dose_por_tomada) && r.dose_por_tomada > 0)) motivos.push('dose por tomada ausente ou não positiva');
   if (!ctx.via || !ctx.via.trim()) motivos.push('via não informada');
   if (motivos.length === 0 && unidade) {
-    const f = frequenciaParaDto({ tipo: 'vezes_dia', vezes: r.tomadas_dia });
+    const f = semTomadaDiaria ? mapFrequenciaParaContrato(r.frequencia) : frequenciaParaDto({ tipo: 'vezes_dia', vezes: r.tomadas_dia });
     dose = { valor: r.dose_por_tomada, unidade, frequencia: f.frequencia, via: ctx.via, dose_por_tomada: r.dose_por_tomada, ...(f.frequencia_detalhe ? { frequencia_detalhe: f.frequencia_detalhe } : {}) };
   }
   const eq = MAPEAMENTO_ESTADOS_MOTOR_C[estado];

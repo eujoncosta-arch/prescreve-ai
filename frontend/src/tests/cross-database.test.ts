@@ -41,9 +41,55 @@ describe('RM-24 · Cross Database Validator', () => {
   // canonicalização (nome farmacopêutico completo vs. abreviado),
   // corrigido em `pharmaAliasKeys`/`SALT_QUALIFIERS`. Nenhuma delas deve
   // continuar aparecendo como achado 'medium'.
-  it('RM-54: nenhum achado medium de medicamento_ausente permanece (as 12 moléculas foram fechadas)', () => {
-    const mediumAusentes = report.findings.filter((f) => f.tipo === 'medicamento_ausente' && f.gravidade === 'medium');
-    expect(mediumAusentes, JSON.stringify(mediumAusentes)).toHaveLength(0);
+  // RM-108: o catálogo comercial ganhou os medicamentos Eurofarma que tinham bula no acervo e faltavam nele. As moléculas abaixo ainda NÃO têm
+  // ficha clínica no PHARMA_DB (não são prescritíveis no motor). Ausência fora da lista reprova; quando a ficha for criada,
+  // retire a molécula daqui.
+  const SEM_FICHA_CLINICA = [
+    'mol:acebrofilina',
+    'mol:acido-zoledronico',
+    'mol:agua-para-injecao',
+    'mol:ampicilina',
+    'mol:anastrozol',
+    'mol:axetilcefuroxima',
+    'mol:benzidamina',
+    'mol:benzilpenicilina-benzatina',
+    'mol:bortezomibe',
+    'mol:cabazitaxel',
+    'mol:citrato-sodio',
+    'mol:cloreto-sodio-0-9',
+    'mol:daptomicina',
+    'mol:decitabina',
+    'mol:exemestano',
+    'mol:finasterida',
+    'mol:fulvestranto',
+    'mol:ganciclovir',
+    'mol:glicose-5',
+    'mol:heparina',
+    'mol:letrozol',
+    'mol:levofloxacino',
+    'mol:parecoxibe',
+    'mol:pitavastatina',
+    'mol:propafenona',
+    'mol:tigeciclina',
+    'mol:triancinolona-acetonida',
+  ];
+  const COMBINACOES_SEM_FICHA = [
+    'mol:algestona-acetofenida-enantato-estradiol',
+    'mol:atenolol-clortalidona',
+    'mol:betametasona-gentamicina-tolnaftato-clioquinol',
+    'mol:cafeina-carisoprodol-diclofenaco-paracetamol',
+    'mol:cloreto-citrato-sodio-cloreto-sodio-glicose',
+    'mol:cloreto-sodio-magnesio',
+    'mol:dexametasona-tiamina-piridoxina-cianocobalamina',
+    'mol:drospirenona-etinilestradiol',
+    'mol:glicosamina-condroitina',
+    'mol:glicose-5-cloreto-sodio-0-9',
+    'mol:paracetamol-codeina',
+  ];
+
+  it('RM-54/RM-108: só faltam no PHARMA_DB as moléculas pendentes já listadas', () => {
+    const chaves = new Set(report.findings.filter((f) => f.tipo === 'medicamento_ausente' && f.gravidade === 'medium').map((f) => f.chave));
+    expect([...chaves].filter((c) => !SEM_FICHA_CLINICA.includes(c))).toEqual([]);
   });
 
   // RM-54: achado #2 (baixo) — o mecanismo `aceito: true` (combinação
@@ -68,8 +114,10 @@ describe('RM-24 · Cross Database Validator', () => {
   // completos — todas foram promovidas ao PHARMA_DB
   // (`pharma-database-rm69-combos.ts`). Nenhuma "aceitação" automática
   // deve permanecer sem revisão individual documentada.
-  it('RM-69: as 13 combinações antes aceitas automaticamente foram revisadas e promovidas — nenhuma pendência de revisão restante', () => {
-    expect(report.aceitos).toBe(0);
+  it('RM-69/RM-108: as 13 combinações antigas seguem promovidas; só as combinações novas listadas estão sem ficha', () => {
+    const chaves = new Set(report.findings.filter((f) => f.tipo === 'medicamento_ausente' && f.gravidade === 'low').map((f) => f.chave));
+    expect([...chaves].sort()).toEqual(COMBINACOES_SEM_FICHA);
+    expect(report.aceitos).toBe(COMBINACOES_SEM_FICHA.length);
   });
 
   it('cada achado traz tipo, gravidade, chave, fontes e correção sugerida', () => {

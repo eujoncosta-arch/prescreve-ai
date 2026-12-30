@@ -19,10 +19,10 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  anamnese: 'bg-yellow-100 text-yellow-700',
+  anamnese: 'bg-slate-100 text-slate-700',
   diagnostico: 'bg-blue-100 text-blue-700',
-  terapeutico: 'bg-purple-100 text-purple-700',
-  prescricao: 'bg-orange-100 text-orange-700',
+  terapeutico: 'bg-blue-100 text-blue-700',
+  prescricao: 'bg-blue-100 text-blue-700',
   concluida: 'bg-green-100 text-green-700',
 };
 
@@ -59,22 +59,20 @@ export default function Historico() {
 
   return (
     <AppShell>
-      <div className="p-8">
-        <div className="flex items-center justify-between mb-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Histórico de Consultas</h1>
+            <h1 className="text-2xl font-semibold text-foreground">Pacientes e histórico</h1>
             <p className="text-slate-500 text-sm mt-1">
               {paginacaoAtiva && total !== null
                 ? `${total} consulta${total === 1 ? '' : 's'} registrada${total === 1 ? '' : 's'} no total`
-                : `${state.consultations.length} consultas registradas`}
+                : `${state.consultations.length} consulta${state.consultations.length === 1 ? '' : 's'} registrada${state.consultations.length === 1 ? '' : 's'}`}
             </p>
           </div>
-          <Link href="/consulta/nova">
-            <Button className="bg-blue-600 hover:bg-blue-700 gap-2">
+          <Button size="lg" className="gap-2" nativeButton={false} render={<Link href="/consulta/nova" />}>
               <FilePlus2 className="w-4 h-4" />
-              Nova Consulta
+              Nova consulta
             </Button>
-          </Link>
         </div>
 
         {/* Search */}
@@ -82,7 +80,8 @@ export default function Historico() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             className="pl-10"
-            placeholder="Buscar por nome do paciente..."
+            aria-label="Buscar por nome do paciente"
+            placeholder="Buscar por nome do paciente"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -114,9 +113,9 @@ export default function Historico() {
               return (
                 <Card key={c.id} className="hover:shadow-sm transition-shadow">
                   <CardContent className="pt-0 pb-0">
-                    <div className="flex items-center justify-between py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 py-4">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                        <div className="w-10 h-10 flex-shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
                           <span className="text-sm font-bold text-blue-700">
                             {c.paciente_nome.charAt(0)}
                           </span>

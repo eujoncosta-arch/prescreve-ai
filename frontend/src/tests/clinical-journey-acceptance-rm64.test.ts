@@ -589,14 +589,15 @@ describe('CJ-012 — exames laboratoriais como dado clínico de decisão (diagn�
 describe('CJ-013 — gestante/lactante: contraindicação farmacológica real (defesa em profundidade)', () => {
   const ctxGestante = eligibilityContextFromAnamnesis(baseAnamnesis({ gestante: true }));
 
-  it('ação: gestante com HAS → o protocolo CURADO (PROTOCOLOS.has) ainda inclui Enalapril — a expansão por classe não re-filtra a âncora, só as moléculas descobertas por classe (comportamento atual do software, não regra clínica ideal)', () => {
+  it('ação: gestante com HAS → o protocolo CURADO (PROTOCOLOS.has) NÃO oferece Enalapril; a molécula vai para opcoes_excluidas com o motivo', () => {
     const plano = getTherapeuticForCondition('has', 'Hipertensão Arterial Sistêmica', ctxGestante);
     expect(plano).not.toBeNull();
-    // Comportamento confirmado (não endossado como ideal): a âncora curada
-    // do protocolo não passa por `isEligible` — só as moléculas descobertas
-    // pela expansão de classe passam. A camada real de proteção para a
-    // âncora é `runSafetyCheck` em tempo de prescrição (ver 3º teste).
-    expect(plano!.farmacologico.some((s) => s.molecula === 'Enalapril')).toBe(true);
+    // RM-108 (G9-04): este teste fixava o comportamento perigoso ("ainda inclui
+    // Enalapril"). O item entrava pronto na prescrição de uma gestante. Agora a
+    // âncora curada passa pela mesma elegibilidade da expansão; o `runSafetyCheck`
+    // (3º teste) continua como segunda camada.
+    expect(plano!.farmacologico.some((s) => s.molecula === 'Enalapril')).toBe(false);
+    expect(plano!.opcoes_excluidas?.find((o) => o.molecula === 'Enalapril')?.motivo.toLowerCase()).toContain('gesta');
   });
 
   it('ação: expansão por classe (BRA, mesma classe do Enalapril) exclui Losartana com motivo real de contraindicação em gestação — rastreável em opcoes_excluidas', () => {

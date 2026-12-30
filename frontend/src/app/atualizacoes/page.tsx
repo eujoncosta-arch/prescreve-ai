@@ -86,21 +86,20 @@ export default function AtualizacoesPage() {
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-blue-600" />
-          Guideline Update Center
+        <h1 className="text-2xl font-semibold text-foreground">
+          Mudanças em diretrizes
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          O que mudou · Impacto clínico · Nova recomendação · Evidência
+          O que mudou em cada diretriz e o que isso altera na conduta. Lista curada, atualizada a cada versão do sistema; não há monitoramento automático.
         </p>
       </div>
 
       {/* Stats rápidas */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Diretrizes atualizadas" value={GUIDELINE_UPDATES.length} color="blue" icon={BookOpen} />
         <StatCard label="Total de mudanças" value={totalMudancas} color="indigo" icon={Zap} />
-        <StatCard label="Prática mudada" value={praticaMudada} color="red" icon={AlertTriangle} />
-        <StatCard label="Alto impacto" value={altoImpacto} color="orange" icon={TrendingUp} />
+        <StatCard label="Prática mudada" value={praticaMudada} color="blue" icon={AlertTriangle} />
+        <StatCard label="Alto impacto" value={altoImpacto} color="blue" icon={TrendingUp} />
       </div>
 
       {/* Filtros */}

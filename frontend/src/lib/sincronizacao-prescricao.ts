@@ -5,6 +5,10 @@
 
 import type { Consultation } from './types';
 
+/** RM-108: receita emitida cuja página recarregou antes da confirmação do servidor. */
+export const MSG_DOCUMENTO_NAO_RETIDO =
+  'Esta receita foi emitida, mas a página foi recarregada antes de o servidor confirmar o registro. Por privacidade, CPF e endereço não ficam guardados neste aparelho, então a cópia completa não pode ser reenviada. Confira em Prescrições se ela já foi registrada; se não estiver lá, emita novamente.';
+
 export type EstadoSincronizacaoPrescricao =
   | 'sem_prescricao_local'
   | 'somente_no_dispositivo'        // sem backend (local/demonstração): nunca será enviada neste modo
@@ -50,6 +54,12 @@ export function classificarSincronizacaoPrescricao(
     return {
       estado: 'bloqueada_por_integridade', rotulo: 'Bloqueada por integridade — não enviada',
       detalhe: 'A dose estruturada de ao menos um medicamento não corresponde ao texto editado e não foi reutilizada pelo prescritor. Nada foi enviado ao servidor; a prescrição existe somente neste dispositivo. Falha de rede não remove este bloqueio.',
+      somente_no_dispositivo: true, exige_revisao: true, pode_reenviar: false,
+    };
+  }
+  if (contexto.backendMode && c.prescricao?.documento_nao_retido) {
+    return {
+      estado: 'bloqueada_por_integridade', rotulo: 'Emissão não confirmada — confira', detalhe: MSG_DOCUMENTO_NAO_RETIDO,
       somente_no_dispositivo: true, exige_revisao: true, pode_reenviar: false,
     };
   }

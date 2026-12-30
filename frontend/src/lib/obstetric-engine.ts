@@ -763,42 +763,65 @@ export function screenObstetricSafety(
   teratogenicidade?: TeratogenicityData;
   lactacao?: LactationData;
   alertas: string[];
+  /** false também quando NÃO há dado cadastrado: ausência de registro nunca é segurança. */
   seguro: boolean;
+  /** false = o fármaco não tem registro na base para a situação da paciente. */
+  avaliado: boolean;
 } {
   const alertas: string[] = [];
-  const terato = TERATOGENICITY_DB.find(d => d.drugId === drugId);
-  const lacto = LACTATION_DB.find(d => d.drugId === drugId);
+  const id = drugId.trim().toLowerCase();
+  const terato = TERATOGENICITY_DB.find(d => d.drugId === id);
+  const lacto = LACTATION_DB.find(d => d.drugId === id);
+  const restrito = (t?: string) => /CONTRAINDICAD|EVITAR/i.test(t ?? '');
   let seguro = true;
+  let avaliado = true;
 
+  if (profile.statusGestacional === 'gestante' && !terato) {
+    alertas.push(`⛔ GESTAÇÃO: "${drugId}" sem registro nesta base — segurança NÃO AVALIADA. Consultar a bula antes de prescrever.`);
+    seguro = false;
+    avaliado = false;
+  }
   if (profile.statusGestacional === 'gestante' && terato) {
     const catRisco = ['D', 'X'];
     if (catRisco.includes(terato.categoriaFDA)) {
       alertas.push(`⛔ GESTAÇÃO [FDA ${terato.categoriaFDA}]: ${terato.drugName} — ${terato.categoriaFDA === 'X' ? 'CONTRAINDICADO' : 'Risco fetal documentado'}`);
-      if (terato.alternativaSegura) alertas.push(`Alternativa: ${terato.alternativaSegura}`);
       seguro = false;
-    } else if (terato.categoriaFDA === 'C') {
-      alertas.push(`⚠ GESTAÇÃO [FDA C]: ${terato.drugName} — avaliar risco/benefício`);
+    } else if (terato.categoriaFDA === 'C' || terato.categoriaFDA === 'N/A') {
+      alertas.push(`⚠ GESTAÇÃO [FDA ${terato.categoriaFDA}]: ${terato.drugName} — avaliar risco/benefício`);
     }
-    if (profile.trimestre) {
-      const riscoTrimestre = [terato.riscoTrimestre1, terato.riscoTrimestre2, terato.riscoTrimestre3][profile.trimestre - 1];
-      if (riscoTrimestre) alertas.push(`${profile.trimestre}T: ${riscoTrimestre}`);
-    }
+    // Trimestre não informado: vale a restrição de qualquer um deles.
+    const textos = [terato.riscoTrimestre1, terato.riscoTrimestre2, terato.riscoTrimestre3];
+    textos.forEach((texto, i) => {
+      if (!texto || (profile.trimestre && profile.trimestre !== i + 1)) return;
+      alertas.push(`${restrito(texto) ? '⛔ ' : ''}${i + 1}T: ${texto}`);
+      if (restrito(texto)) seguro = false;
+    });
+    if (!seguro && terato.alternativaSegura) alertas.push(`Alternativa: ${terato.alternativaSegura}`);
   }
 
-  if (profile.amamentando && lacto) {
-    if (lacto.seguranca === 'contraindicado') {
-      alertas.push(`⛔ LACTAÇÃO: ${lacto.drugName} — CONTRAINDICADO durante amamentação`);
-      if (lacto.alternativaSegura) alertas.push(`Alternativa: ${lacto.alternativaSegura}`);
+  if (profile.amamentando || profile.statusGestacional === 'lactante') {
+    if (!lacto) {
+      alertas.push(`⛔ LACTAÇÃO: "${drugId}" sem registro nesta base — segurança NÃO AVALIADA. Consultar a bula antes de prescrever.`);
       seguro = false;
-    } else if (lacto.seguranca === 'risco') {
-      alertas.push(`⚠ LACTAÇÃO [${lacto.categoriaHale}]: ${lacto.drugName} — ${lacto.recomendacao}`);
+      avaliado = false;
     } else {
-      alertas.push(`✓ LACTAÇÃO [${lacto.categoriaHale}]: ${lacto.recomendacao}`);
+      if (lacto.seguranca === 'contraindicado') {
+        alertas.push(`⛔ LACTAÇÃO: ${lacto.drugName} — CONTRAINDICADO durante amamentação`);
+        seguro = false;
+      } else if (lacto.seguranca === 'risco' || restrito(lacto.recomendacao)) {
+        alertas.push(`⛔ LACTAÇÃO [${lacto.categoriaHale}]: ${lacto.drugName} — ${lacto.recomendacao}`);
+        seguro = false;
+      } else if (lacto.seguranca === 'precaucao') {
+        alertas.push(`⚠ LACTAÇÃO [${lacto.categoriaHale}]: ${lacto.drugName} — ${lacto.recomendacao}`);
+      } else {
+        alertas.push(`✓ LACTAÇÃO [${lacto.categoriaHale}]: ${lacto.recomendacao}`);
+      }
+      if (lacto.seguranca === 'contraindicado' && lacto.alternativaSegura) alertas.push(`Alternativa: ${lacto.alternativaSegura}`);
+      if (lacto.monitoramento) alertas.push(`Monitorar: ${lacto.monitoramento}`);
     }
-    if (lacto.monitoramento) alertas.push(`Monitorar: ${lacto.monitoramento}`);
   }
 
-  return { teratogenicidade: terato, lactacao: lacto, alertas, seguro };
+  return { teratogenicidade: terato, lactacao: lacto, alertas, seguro, avaliado };
 }
 
 // ─── ÁCIDO FÓLICO E SUPLEMENTAÇÃO GESTACIONAL ─────────────────

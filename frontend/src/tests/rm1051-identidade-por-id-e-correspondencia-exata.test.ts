@@ -372,7 +372,7 @@ describe('RM-105.1 — prescrição sem ID (protocolos antigos)', () => {
 describe('RM-105.1 — preservação de alertas e de severidade', () => {
   const baseline = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures/rm105-baseline-rm104.json'), 'utf8')) as Record<string, string[]>;
 
-  it('as 382 moléculas, uma a uma COM ID: os mesmos alertas do baseline (exceção documentada: Celecoxibe)', () => {
+  it('todas as moléculas, uma a uma COM ID: os mesmos alertas do baseline (exceção documentada: Celecoxibe)', () => {
     const DOC: Record<string, string[]> = { Celecoxibe: ['critical-pair-bra-aine'] };
     let comparados = 0;
     for (const d of getAllDrugs()) {

@@ -54,15 +54,17 @@ describe('mapBackendConsultaToConsultation() — nunca fabrica dado clínico (RM
     expect(mapBackendConsultaToConsultation({ id: 'c', status: 'cancelada', criado_em: '2026-01-01' }).status).toBe('concluida');
   });
 
-  it('usa a descrição do diagnóstico selecionado como rótulo quando disponível (dado real, não fabricado)', () => {
+  // RM-108 (G9-14): antes a descrição do diagnóstico virava "nome do paciente" e a lista misturava doença com pessoa.
+  it('o diagnóstico nunca é usado como nome do paciente; o nome vem do servidor', () => {
     const r = mapBackendConsultaToConsultation({
       id: 'a',
       status: 'concluida',
       criado_em: '2026-01-01',
       diagnosticos: [{ cid: 'J45', descricao: 'Asma', selecionado: true }],
     });
-    expect(r.paciente_nome).toBe('Asma');
+    expect(r.paciente_nome).toBe('Paciente não identificado');
     expect(r.diagnostico_selecionado).toBe('J45');
+    expect(mapBackendConsultaToConsultation({ id: 'a', status: 'concluida', criado_em: '2026-01-01', paciente_nome: 'Maria Teste' }).paciente_nome).toBe('Maria Teste');
   });
 
   it('sem diagnóstico disponível, usa rótulo explícito "não identificado" — NUNCA um nome de pessoa inventado', () => {

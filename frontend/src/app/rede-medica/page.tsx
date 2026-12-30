@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DEMO_MODE } from '@/lib/app-mode';
 import { useEffect, useState } from 'react';
 import {
   type ConsensoRede, type MudancaPadrao,
@@ -20,7 +21,7 @@ export default function RedeMedicaPage() {
   const [mudancas, setMudancas] = useState<MudancaPadrao[]>([]);
 
   useEffect(() => {
-    seedPhysicianLearningNetworkDemo();
+    if (IS_DEMO_MODE) seedPhysicianLearningNetworkDemo();
     carregar('I10');
   }, []);
 

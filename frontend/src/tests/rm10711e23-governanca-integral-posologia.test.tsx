@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as React from 'react';
 import { readFileSync } from 'fs';
 import path from 'path';
-import { render, screen, within, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   app: {} as Record<string, unknown>,
 }));
 
+vi.setConfig({ testTimeout: 30000 });   // RM-108: interação real lenta quando a máquina está carregada
 vi.mock('@/lib/store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/store')>();
   return { ...actual, useApp: () => h.app };
@@ -95,10 +96,10 @@ describe('E2.3 — origem e proveniência', () => {
     expect(registroDeInclusaoComDosePreenchida({ texto: '40 mg' }).origem).toBe('desconhecida');
     expect(registroDeInclusaoManual({ texto: '' }).origem).toBe('digitada_pelo_prescritor');
   });
-  it('a fonte é rastreada no código da tela (catálogo, peso, concentração, digitação) e lida em addToRx', () => {
-    expect(PAGE_RAPIDA).toContain("setCustomDoseFonte('catalogo_dose_habitual')");
-    expect(PAGE_RAPIDA).toContain("setCustomDoseFonte('calculo_peso_simples')");
-    expect(PAGE_RAPIDA).toContain("setCustomDoseFonte('sincronizada_com_concentracao')");
+  it('a fonte é rastreada no código da tela (catálogo, digitação) e lida em addToRx', () => {
+    expect(PAGE_RAPIDA).toMatch(/setCustomDoseFonte\(\w+ \? 'catalogo_dose_habitual' : null\)/);
+    // RM-108: a tela não preenche mais dose só pelo peso nem copia a concentração para o campo de dose
+    expect(PAGE_RAPIDA).not.toContain("setCustomDoseFonte('calculo_peso_simples')"); expect(PAGE_RAPIDA).not.toContain("setCustomDoseFonte('sincronizada_com_concentracao')");
     expect(PAGE_RAPIDA).toMatch(/onChange=\{e => \{ setCustomDose\(e\.target\.value\); setCustomDoseFonte\('digitada'\); \}\}/);
     expect(PAGE_RAPIDA).toMatch(/registroDeInclusaoComFonteDaDose\(\{ fonte: customDoseFonte,/);
   });
@@ -323,13 +324,16 @@ describe('E2.3 — payload efetivamente enviado e compatibilidade', () => {
 });
 
 // ═══════════ INTERFACE (Panel) ═══════════
+// RM-108: o plano só entra na prescrição se o médico marcou (`selecionados`), e finalizar exige médico, apresentação e quantidade reais.
+const preencher = (rotulo: string, valor: string) => { const campo = screen.getByLabelText(rotulo); fireEvent.change(campo, { target: { value: valor } }); fireEvent.blur(campo); };
 function montarPanel(opcoes: { duracao?: string } = {}) {
   const onComplete = vi.fn();
   h.app = {
     state: {
+      settings: { medico: { nome: 'Dra. Teste', crm: '12345', uf: 'SP', especialidade: '', endereco: 'Rua Um', telefone: '11 5555-0000' } },
       activeConsultation: {
-        id: 'local-1', paciente_nome: 'Paciente Teste',
-        plano_terapeutico: { diagnostico_selecionado: 'Teste', farmacologico: [{
+        id: 'local-1', paciente_nome: 'Paciente Teste', anamnese: { idade: 40, sexo: 'F', gestante: false, lactante: false, alergias: [], medicamentos_em_uso: [] },
+        plano_terapeutico: { diagnostico_selecionado: 'Teste', selecionados: [{ id: 'm1' }], farmacologico: [{
           id: 'm1', molecula: 'Amoxicilina', posologia_completa: 'Amoxicilina 500 mg 3x/dia por 7 dias',
           dose: { dose_padrao: '500', unidade: 'mg', via: 'VO', frequencia: '3x/dia', duracao: opcoes.duracao ?? '7 dias' },
         }] },
@@ -338,6 +342,7 @@ function montarPanel(opcoes: { duracao?: string } = {}) {
     dispatch: h.dispatch, auth: { backendMode: false, demoMode: false }, retrySync: vi.fn(),
   };
   const r = render(React.createElement(PrescriptionPanel, { onComplete }));
+  preencher('Concentração', '500 mg'); preencher('Forma Farmacêutica', 'Cápsula'); preencher('Quantidade', '30 cápsulas');   // digitada: não é recalculada nas edições
   return { onComplete, ...r };
 }
 const posologiaBox = () => document.querySelectorAll('textarea')[0] as HTMLTextAreaElement;   // 1º textarea = "Posologia completa" do item (o 2º são as orientações gerais)

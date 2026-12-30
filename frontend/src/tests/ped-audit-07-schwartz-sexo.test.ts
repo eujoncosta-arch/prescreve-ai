@@ -55,9 +55,9 @@ describe('calcClCrSchwartz() — coeficiente k específico por sexo em adolescen
     }
   });
 
-  it('LACTENTE (<1 ano): k=0,33 UNISSEX — sexo não altera o resultado', () => {
-    const menino = calcClCrSchwartz(60, 0.3, 6, 'M');
-    const semSexo = calcClCrSchwartz(60, 0.3, 6, undefined);
+  it('LACTENTE (<1 ano) prematuro/baixo peso: k=0,33 UNISSEX (RM-108: a termo é 0,45; condição ao nascer obrigatória) — sexo não altera o resultado', () => {
+    const menino = calcClCrSchwartz(60, 0.3, 6, 'M', true);
+    const semSexo = calcClCrSchwartz(60, 0.3, 6, undefined, true);
     expect(menino.ok && semSexo.ok).toBe(true);
     if (menino.ok && semSexo.ok) {
       expect(menino.kUsado).toBe(0.33);

@@ -3,7 +3,7 @@
 export type Populacao = 'neonato' | 'lactente' | 'pediatrico' | 'adolescente' | 'adulto' | 'geriatrico';
 export type Unidade = 'mg/kg' | 'mcg/kg' | 'g/kg' | 'mg/m²' | 'mg/kg/dia' | 'mcg/kg/min' | 'UI/kg' | 'mg' | 'mL' | 'gotas' | 'UI' | 'mcg' | 'g';
 export type Via = 'oral' | 'iv' | 'im' | 'sc' | 'inalatorio' | 'topico' | 'retal';
-export type TipoForma = 'comprimido' | 'capsula' | 'suspensao' | 'solucao_oral' | 'gotas_oral' | 'injetavel' | 'inalatorio' | 'supositorio';
+export type TipoForma = 'comprimido' | 'capsula' | 'suspensao' | 'solucao_oral' | 'gotas_oral' | 'injetavel' | 'inalatorio' | 'supositorio' | 'sache';
 
 export interface FormulacaoMedicamento {
   id: string;
@@ -14,6 +14,10 @@ export interface FormulacaoMedicamento {
   volume_ref_mL?: number;    // mL da unidade de referência (ex: 5mL num sachê/colher)
   gotas_por_mL?: number;     // OBRIGATÓRIO para tipo 'gotas_oral' — fator do conta-gotas desta apresentação específica (varia por produto/fabricante; nunca assumir 20 como padrão)
   unidade_dispensa: string;  // "comprimido", "mL", "gotas", "dose"
+  /** RM-108: `false` = não pode ser partido (ex.: liberação prolongada). Cápsula e sachê nunca são fracionados. */
+  divisivel?: boolean;
+  /** RM-108: peso mínimo (kg) para usar esta apresentação em menores de 18 anos. */
+  peso_min_pediatrico_kg?: number;
 }
 
 export interface RegraDoagem {
@@ -46,6 +50,13 @@ export interface RegraDoagem {
    * ESTRITAMENTE MENOR que este valor, independentemente do bucket.
    */
   contraindicado_ate_dias?: number;
+  /** RM-108: idade máxima EXCLUSIVA (dias) da regra, quando a faixa da fonte termina dentro de um bucket. */
+  idade_max_dias?: number;
+  /** RM-108: faixa de peso da regra (kg, inclusiva). Fora dela a regra não é usada. */
+  peso_min_kg?: number;
+  peso_max_kg?: number;
+  /** RM-108: TFG/ClCr (mL/min) abaixo da qual a regra é contraindicada. */
+  tfg_minima?: number;
 }
 
 export interface MedicamentoDosagem {
@@ -124,6 +135,8 @@ export interface ResultadoDosagem {
   volume_por_dose_mL?: number;
   gotas_por_dose?: number;
   comprimidos_por_dose?: number;
+  /** RM-108: dose em mg calculada, mas não obtível com esta apresentação. Nenhuma quantidade é devolvida. */
+  apresentacao_incompativel?: string;
   unidade_resultado: string;
   // validation
   dose_maxima_por_dose_mg?: number;
@@ -135,31 +148,96 @@ export interface ResultadoDosagem {
   bsa?: number;
 }
 
+/** Texto de idade a partir de dias, para mensagens de bloqueio. */
+function textoIdade(dias: number): string {
+  if (dias >= 730 || (dias >= 365 && dias % 365 === 0)) return `${numeroPt(Math.floor((dias / 365) * 10) / 10, 1)} ano(s)`;
+  if (dias >= 91) return `${numeroPt(Math.floor((dias / 365) * 120) / 10, 1)} meses`;
+  return `${numeroPt(Math.floor(dias), 0)} dias`;
+}
+
+/**
+ * RM-108: limites de PLAUSIBILIDADE DE DIGITAÇÃO (não são critério clínico nem curva de crescimento). São
+ * folgados de propósito: só barram valor que indica troca de unidade ou de campo (ex.: 500 kg com 1 ano).
+ */
+const PESO_PLAUSIVEL_KG: ReadonlyArray<{ ate_dias: number; min: number; max: number }> = [
+  { ate_dias: 28, min: 0.3, max: 8 },
+  { ate_dias: 365, min: 1, max: 20 },
+  { ate_dias: 6 * 365, min: 4, max: 60 },
+  { ate_dias: 12 * 365, min: 9, max: 150 },
+  { ate_dias: 18 * 365, min: 15, max: 300 },
+  { ate_dias: Infinity, min: 20, max: 400 },
+];
+
+/** Devolve o motivo do bloqueio, ou null quando idade e peso são utilizáveis no cálculo. */
+export function validarEntradaDosagem(peso_kg: number, idade_dias: number): string | null {
+  if (!Number.isFinite(idade_dias) || idade_dias < 0) return 'Idade inválida: informe um valor maior ou igual a zero.';
+  if (idade_dias > 120 * 365) return 'Idade acima de 120 anos: confira o valor e a unidade.';
+  if (!Number.isFinite(peso_kg) || peso_kg <= 0) return 'Peso inválido: informe um valor em kg maior que zero.';
+  const faixa = PESO_PLAUSIVEL_KG.find(f => idade_dias < f.ate_dias)!;
+  if (peso_kg < faixa.min || peso_kg > faixa.max) {
+    return `Peso de ${numeroPt(peso_kg, 2)} kg implausível para a idade informada (${textoIdade(idade_dias)}). Confira peso, idade e unidades.`;
+  }
+  return null;
+}
+
+export interface OpcoesDosagem {
+  /** TFG ou ClCr em mL/min. `undefined` = não informada (nunca tratada como normal). */
+  tfg_ml_min?: number;
+}
+
 export function calcularDosagem(
   peso_kg: number,
   altura_cm: number | undefined,
   idade_dias: number,
   medicamento: MedicamentoDosagem,
   formulacao_id: string,
+  opcoes: OpcoesDosagem = {},
 ): ResultadoDosagem | null {
   const populacao = detectarPopulacao(idade_dias);
   const formulacao = medicamento.formulacoes.find(f => f.id === formulacao_id);
   if (!formulacao) return null;
 
+  const bloquear = (erro: string, regraRef: RegraDoagem = medicamento.regras[0]): ResultadoDosagem => ({
+    ok: false, erro, populacao, regra: regraRef, formulacao,
+    dose_por_dose_mg: 0, dose_total_dia_mg: 0, frequencia_horas: 0, doses_por_dia: 0,
+    excede_dose_maxima_dose: false, excede_dose_maxima_dia: false,
+    unidade_resultado: '', formula_texto: '',
+  });
+
+  const entradaInvalida = validarEntradaDosagem(peso_kg, idade_dias);
+  if (entradaInvalida) return bloquear(entradaInvalida);
+
+  if (formulacao.peso_min_pediatrico_kg !== undefined && idade_dias < 6570 && peso_kg < formulacao.peso_min_pediatrico_kg) {
+    return bloquear(`${formulacao.descricao}: esta apresentação só é usada em menores de 18 anos com ${numeroPt(formulacao.peso_min_pediatrico_kg, 1)} kg ou mais. Escolha outra forma farmacêutica.`);
+  }
+
+  // RM-108: regra de outra VIA nunca é aproveitada. Antes, `aplicaveis[0]` calculava volume intravenoso
+  // com a regra oral (dipirona em lactente, fenitoína em qualquer idade).
+  const daApresentacao = medicamento.regras.filter(r =>
+    r.via === formulacao.via && (!r.formulacao_ids || r.formulacao_ids.includes(formulacao_id)));
+  if (daApresentacao.length === 0) {
+    const viaTexto: Record<Via, string> = { oral: 'oral', iv: 'intravenosa', im: 'intramuscular', sc: 'subcutânea', inalatorio: 'inalatória', topico: 'tópica', retal: 'retal' };
+    return bloquear(`Não há posologia cadastrada para esta apresentação (via ${viaTexto[formulacao.via]}). O cálculo não usa a regra de outra via ou apresentação: consulte a bula.`);
+  }
+
   // find most specific rule for this population. RM-100: regras presas a uma
   // apresentação (`formulacao_ids`) só entram para ela, e têm prioridade sobre
   // as genéricas — antes, escolher 500/125 mg aplicava a regra de 875 mg 12/12h.
-  const aplicaveis = medicamento.regras.filter(r =>
-    r.populacoes.includes(populacao) && (!r.formulacao_ids || r.formulacao_ids.includes(formulacao_id))
-  );
-  const regra = aplicaveis.find(r => r.formulacao_ids && r.via === formulacao.via)
-    ?? aplicaveis.find(r => r.via === formulacao.via)
-    ?? aplicaveis[0];
+  const aplicaveis = daApresentacao.filter(r => r.populacoes.includes(populacao));
+  // RM-108: idade e peso da própria regra são condição de uso, não texto. Se nenhuma regra do bucket
+  // cobre o paciente, a primeira segue adiante só para que o bloqueio informe o motivo.
+  const cobre = (r: RegraDoagem) =>
+    (r.contraindicado_ate_dias === undefined || idade_dias >= r.contraindicado_ate_dias) &&
+    (r.idade_max_dias === undefined || idade_dias < r.idade_max_dias) &&
+    (r.peso_min_kg === undefined || peso_kg >= r.peso_min_kg) &&
+    (r.peso_max_kg === undefined || peso_kg <= r.peso_max_kg);
+  const cobertas = aplicaveis.filter(cobre);
+  const regra = cobertas.find(r => r.formulacao_ids) ?? cobertas[0] ?? aplicaveis[0];
 
   if (!regra) {
     return {
       ok: false,
-      erro: `Não há posologia definida para ${labelPopulacao(populacao)} neste medicamento.`,
+      erro: `Não há posologia definida para ${labelPopulacao(populacao)} nesta apresentação.`,
       populacao,
       regra: medicamento.regras[0],
       formulacao,
@@ -209,13 +287,46 @@ export function calcularDosagem(
   if (regra.contraindicado_ate_dias !== undefined && idade_dias < regra.contraindicado_ate_dias) {
     return {
       ok: false,
-      erro: `Este medicamento é CONTRAINDICADO em idade < ${regra.contraindicado_ate_dias} dias (paciente tem ${idade_dias} dias).`,
+      erro: `CONTRAINDICADO em idade < ${textoIdade(regra.contraindicado_ate_dias)}, ou sem regra segura para essa idade (paciente tem ${textoIdade(idade_dias)}). Nenhuma dose foi calculada.`,
       populacao, regra, formulacao,
       dose_por_dose_mg: 0, dose_total_dia_mg: 0,
       frequencia_horas: 0, doses_por_dia: 0,
       excede_dose_maxima_dose: false, excede_dose_maxima_dia: false,
       unidade_resultado: '', formula_texto: '',
     };
+  }
+
+  if (regra.idade_max_dias !== undefined && idade_dias >= regra.idade_max_dias) {
+    return bloquear(`A regra desta apresentação vale só até ${textoIdade(regra.idade_max_dias)} (exclusive); paciente tem ${textoIdade(idade_dias)}. Nenhuma dose foi calculada.`, regra);
+  }
+  if (regra.peso_min_kg !== undefined && peso_kg < regra.peso_min_kg) {
+    return bloquear(`CONTRAINDICADO ou sem regra segura para peso < ${numeroPt(regra.peso_min_kg, 1)} kg nesta apresentação. Nenhuma dose foi calculada.`, regra);
+  }
+  if (regra.peso_max_kg !== undefined && peso_kg > regra.peso_max_kg) {
+    return bloquear(`Não há regra cadastrada para peso > ${numeroPt(regra.peso_max_kg, 1)} kg nesta apresentação. Nenhuma dose foi calculada.`, regra);
+  }
+
+  // RM-108 (fiscalização): dose FIXA compartilhada com o adulto não vai para adolescente com menos de 40 kg (mesma trava de `calcFullDose`).
+  // Ex. medido: paracetamol 750 mg 6/6h em 32 kg = 94 mg/kg/dia, acima do limite de 75 da bula.
+  if (populacao === 'adolescente' && peso_kg < 40 && regra.peso_min_kg === undefined && regra.populacoes.includes('adulto') && (regra.unidade === 'mg' || regra.unidade === 'mcg')) {
+    return bloquear(`Adolescente com ${numeroPt(peso_kg, 1)} kg: a dose fixa de adulto não é aplicada abaixo de 40 kg. Calcule por peso pela bula ou referência pediátrica.`, regra);
+  }
+
+  // RM-108: função renal. Não informada nunca é tratada como normal; TFG < 30 em regra que exige ajuste
+  // sem parâmetro numérico bloqueia, em vez de mostrar a dose cheia.
+  const tfg = opcoes.tfg_ml_min;
+  const avisos: string[] = [];
+  if (tfg !== undefined && (!Number.isFinite(tfg) || tfg < 0 || tfg > 250)) return bloquear('TFG/ClCr inválida: informe um valor entre 0 e 250 mL/min.', regra);
+  if (tfg === undefined) {
+    if (regra.ajuste_renal || regra.tfg_minima !== undefined) avisos.push('TFG não informada: esta dose NÃO foi ajustada à função renal.');
+  } else if (regra.tfg_minima !== undefined && tfg < regra.tfg_minima) {
+    return bloquear(`CONTRAINDICADO com TFG < ${regra.tfg_minima} mL/min (informada: ${numeroPt(tfg, 1)} mL/min). ${regra.observacao ?? ''}`.trim(), regra);
+  } else if (regra.ajuste_renal && tfg < 30) {
+    return bloquear(`TFG ${numeroPt(tfg, 1)} mL/min: exige ajuste renal que esta calculadora não faz. ${regra.observacao ?? 'Consulte a bula.'}`, regra);
+  } else if (regra.ajuste_renal && tfg < 60) {
+    avisos.push(`TFG ${numeroPt(tfg, 1)} mL/min: esta dose NÃO foi ajustada à função renal; confira a bula.`);
+  } else if (tfg < 60) {
+    avisos.push('Não há dado de ajuste renal cadastrado nesta regra; confira a bula.');
   }
 
   const doses_por_dia = 24 / regra.frequencia_horas;
@@ -292,7 +403,7 @@ export function calcularDosagem(
   // Correção UNIT-AUDIT-02 (auditoria RM-36 — alto): `excede_dose_maxima_dia`/
   // `_dose` eram calculadas DEPOIS do clamp, comparando o valor JÁ LIMITADO
   // contra o mesmo limite (nunca `true`). `app/dosagem/page.tsx` usa esses
-  // booleanos para o selo "Dose validada". Comparam-se os valores BRUTOS.
+  // booleanos de teto atingido. Comparam-se os valores BRUTOS.
   const dose_total_dia_mg_bruta = dose_total_dia_mg;
   const excede_dose_maxima_dia = !!(regra.dose_maxima_por_dia_mg && dose_total_dia_mg_bruta > regra.dose_maxima_por_dia_mg * 1.01);
   const excede_dose_maxima_dose = !!(regra.dose_maxima_por_dose_mg && dose_por_dose_mg_bruta > regra.dose_maxima_por_dose_mg * 1.01);
@@ -321,11 +432,25 @@ export function calcularDosagem(
   let volume_por_dose_mL: number | undefined;
   let gotas_por_dose: number | undefined;
   let comprimidos_por_dose: number | undefined;
+  let apresentacao_incompativel: string | undefined;
   let unidade_resultado = 'mg';
 
-  if (formulacao.tipo === 'comprimido' || formulacao.tipo === 'capsula') {
-    comprimidos_por_dose = dose_por_dose_mg / formulacao.concentracao_mg;
-    unidade_resultado = formulacao.tipo === 'capsula' ? 'cápsula(s)' : 'comprimido(s)';
+  if (formulacao.tipo === 'comprimido' || formulacao.tipo === 'capsula' || formulacao.tipo === 'sache') {
+    const nome = formulacao.tipo === 'capsula' ? 'cápsula' : formulacao.tipo === 'sache' ? 'sachê' : 'comprimido';
+    unidade_resultado = `${nome}(s)`;
+    const quantidade = dose_por_dose_mg / formulacao.concentracao_mg;
+    const multiploDe = (passo: number) => quantidade > 0 && Math.abs(quantidade / passo - Math.round(quantidade / passo)) < 1e-6;
+    // RM-108: sem arredondar a fração. Forma indivisível bloqueia; comprimido comum aceita só inteiro ou metade.
+    if (formulacao.tipo !== 'comprimido' || formulacao.divisivel === false) {
+      if (!multiploDe(1)) {
+        return bloquear(`A dose calculada (${formatarDose(dose_por_dose_mg)}) exigiria ${numeroPt(quantidade, 2)} ${nome} de ${formatarDose(formulacao.concentracao_mg)}, que não pode ser partido(a). Escolha outra apresentação.`, regra);
+      }
+      comprimidos_por_dose = Math.round(quantidade);
+    } else if (multiploDe(0.5)) {
+      comprimidos_por_dose = Math.round(quantidade * 2) / 2;
+    } else {
+      apresentacao_incompativel = `A dose calculada (${formatarDose(dose_por_dose_mg)}) corresponderia a ${numeroPt(quantidade, 2)} ${nome} de ${formatarDose(formulacao.concentracao_mg)}, fração que não se obtém com segurança. Escolha outra apresentação ou redefina a dose.`;
+    }
   } else if (formulacao.tipo === 'suspensao' || formulacao.tipo === 'solucao_oral' || formulacao.tipo === 'injetavel') {
     const conc_por_mL = formulacao.concentracao_mg / (formulacao.volume_ref_mL ?? 1);
     volume_por_dose_mL = dose_por_dose_mg / conc_por_mL;
@@ -336,8 +461,10 @@ export function calcularDosagem(
     const gotas_por_mL = formulacao.gotas_por_mL;
     const conc_por_gota = formulacao.concentracao_mg / (gotas_por_mL * (formulacao.volume_ref_mL ?? 1));
     const gotas_float = dose_por_dose_mg / conc_por_gota;
-    gotas_por_dose = Math.round(gotas_float);
-    volume_por_dose_mL = gotas_float / gotas_por_mL;
+    // RM-108: arredonda para BAIXO (nunca acima da dose calculada) e o volume exibido corresponde às gotas exibidas.
+    gotas_por_dose = Math.floor(gotas_float + 1e-6);
+    if (gotas_por_dose < 1) return bloquear('A dose calculada é menor que 1 gota desta apresentação. Escolha outra forma farmacêutica.', regra);
+    volume_por_dose_mL = gotas_por_dose / gotas_por_mL;
     unidade_resultado = 'gotas';
   } else if (formulacao.tipo === 'inalatorio') {
     if (formulacao.unidade_dispensa === 'dose') {
@@ -348,6 +475,8 @@ export function calcularDosagem(
 
   return {
     ok: true,
+    aviso: avisos.length ? avisos.join(' ') : undefined,
+    apresentacao_incompativel,
     populacao, regra, formulacao, bsa,
     dose_por_dose_mg,
     dose_total_dia_mg,
@@ -395,9 +524,11 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { id: 'amox-cap-875',  descricao: 'Cápsula 875 mg',        tipo: 'capsula',   via: 'oral', concentracao_mg: 875, unidade_dispensa: 'cápsula' },
     ],
     regras: [
-      { populacoes: ['neonato', 'lactente', 'pediatrico'], dose: 50, unidade: 'mg/kg/dia', frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 3000, indicacao: 'Infecções leves a moderadas', observacao: 'Dose máxima 3g/dia. Otite: 90 mg/kg/dia' },
-      { populacoes: ['adolescente', 'adulto'],             dose: 500, unidade: 'mg',       frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 3000, indicacao: 'Infecções leves a moderadas' },
-      { populacoes: ['geriatrico'],                        dose: 500, unidade: 'mg',       frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, observacao: 'Reduzir frequência se TFGe < 30', ajuste_renal: true },
+      // RM-108: rótulo FDA (DailyMed 8bac30bb-1dbc-41de-ad50-0a1883f96198): até 12 semanas (≤ 3 meses), no máximo 30 mg/kg/dia de 12/12h.
+      { populacoes: ['neonato', 'lactente'], idade_max_dias: 92, dose: 30, unidade: 'mg/kg/dia', frequencia_horas: 12, via: 'oral', ajuste_renal: true, indicacao: 'Neonato e lactente até 3 meses', observacao: '30 mg/kg/dia é o TETO nesta idade (função renal imatura), de 12/12h (rótulo FDA). Sem posologia para esta idade com função renal alterada.' },
+      { populacoes: ['lactente', 'pediatrico'], contraindicado_ate_dias: 92, dose: 50, unidade: 'mg/kg/dia', frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 3000, ajuste_renal: true, indicacao: 'Infecções leves a moderadas', observacao: 'Dose máxima 3 g/dia. Otite: 80–90 mg/kg/dia. ClCr 10–30 mL/min: 15 mg/kg 2x/dia (máx 500 mg 2x/dia); < 10: 15 mg/kg 1x/dia (máx 500 mg) (bula Eurofarma, crianças < 40 kg).' },
+      { populacoes: ['adolescente', 'adulto'],             dose: 500, unidade: 'mg',       frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 3000, ajuste_renal: true, indicacao: 'Infecções leves a moderadas', observacao: 'ClCr 10–30 mL/min: no máximo 500 mg 2x/dia; < 10 mL/min: no máximo 500 mg 1x/dia (bula Eurofarma).' },
+      { populacoes: ['geriatrico'],                        dose: 500, unidade: 'mg',       frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, observacao: 'ClCr 10–30 mL/min: no máximo 500 mg 2x/dia; < 10 mL/min: no máximo 500 mg 1x/dia (bula Eurofarma).', ajuste_renal: true },
     ],
     diretriz: 'IDSA 2022 — Diretrizes de antibioticoterapia ambulatorial',
     evidencia: 'Nível I-A para infecções do trato respiratório superior e ITU não complicada',
@@ -419,7 +550,7 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { populacoes: ['lactente', 'pediatrico'], formulacao_ids: ['amoxiclav-susp-400'], dose: 45, unidade: 'mg/kg/dia', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, contraindicado_ate_dias: 60, indicacao: 'Infecções por germes beta-lactamase+', observacao: 'Dose baixa 25–45 mg/kg/dia; dose alta (otite média, sinusite, ITU, broncopneumonia) 45–70 mg/kg/dia, em 2 doses (bula Eurofarma). Acima de 70 mg/kg/dia (ex.: 90 mg/kg/dia da AAP) exige a formulação ES 14:1, não a 400/57 mg/5 mL. Sem posologia em < 2 meses.' },
       // RM-100: a posologia depende da apresentação do comprimido (875/125 mg de 12/12h; 500/125 mg de 8/8h).
       // Unidade 'mg' = POR TOMADA (RM-103).
-      { populacoes: ['adolescente', 'adulto', 'geriatrico'], formulacao_ids: ['amoxiclav-comp-875'], dose: 875, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 1750, ajuste_renal: true, observacao: '875/125 mg de 12/12h. TFG < 30 mL/min: não usar o comprimido de 875 mg (bula Eurofarma e rótulo FDA).' },
+      { populacoes: ['adolescente', 'adulto', 'geriatrico'], formulacao_ids: ['amoxiclav-comp-875'], dose: 875, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 1750, ajuste_renal: true, tfg_minima: 30, observacao: '875/125 mg de 12/12h. TFG < 30 mL/min: não usar o comprimido de 875 mg (bula Eurofarma e rótulo FDA).' },
       { populacoes: ['adolescente', 'adulto', 'geriatrico'], formulacao_ids: ['amoxiclav-comp-500'], dose: 500, unidade: 'mg', frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 1500, ajuste_renal: true, observacao: '500/125 mg de 8/8h. TFG 10–30 mL/min: 500 mg de 12/12h; TFG < 10 mL/min: 500 mg de 24/24h (rótulo FDA; a bula Eurofarma da suspensão considera TFG < 30 "não recomendável").' },
     ],
     diretriz: 'IDSA / SBI 2022',
@@ -433,7 +564,7 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
     cids: ['J01', 'J06', 'J18', 'A70'],
     formulacoes: [
       { id: 'azitro-susp-200', descricao: 'Suspensão 200 mg/5 mL', tipo: 'suspensao', via: 'oral', concentracao_mg: 200, volume_ref_mL: 5, unidade_dispensa: 'mL' },
-      { id: 'azitro-comp-500', descricao: 'Comprimido 500 mg',      tipo: 'comprimido', via: 'oral', concentracao_mg: 500, unidade_dispensa: 'comprimido' },
+      { id: 'azitro-comp-500', descricao: 'Comprimido 500 mg',      tipo: 'comprimido', via: 'oral', concentracao_mg: 500, unidade_dispensa: 'comprimido', peso_min_pediatrico_kg: 45 }, // bula Eurofarma: comprimido só em crianças com mais de 45 kg
     ],
     regras: [
       { populacoes: ['lactente', 'pediatrico'], dose: 10, unidade: 'mg/kg',  frequencia_horas: 24, via: 'oral', dose_maxima_por_dose_mg: 500, dose_maxima_por_dia_mg: 500, indicacao: '5 dias (dose única diária)' },
@@ -488,13 +619,15 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
     classe: 'Analgésico / Antipirético',
     cids: ['R50', 'R51', 'M79.3'],
     formulacoes: [
-      { id: 'parac-gotas', descricao: 'Gotas 200 mg/mL', tipo: 'gotas_oral', via: 'oral', concentracao_mg: 200, volume_ref_mL: 1, gotas_por_mL: 20, unidade_dispensa: 'gotas' },
+      // RM-108: bulas brasileiras de 200 mg/mL trazem 14–16 gotas/mL (13,3 mg/gota); 75 gotas = 1000 mg na bula Aché/Biosintética. O antigo 20 gotas/mL dava ~33% a mais.
+      { id: 'parac-gotas', descricao: 'Gotas 200 mg/mL (15 gotas/mL; confira o frasco)', tipo: 'gotas_oral', via: 'oral', concentracao_mg: 200, volume_ref_mL: 1, gotas_por_mL: 15, unidade_dispensa: 'gotas' },
       { id: 'parac-susp',  descricao: 'Suspensão 160 mg/5 mL', tipo: 'suspensao', via: 'oral', concentracao_mg: 160, volume_ref_mL: 5, unidade_dispensa: 'mL' },
       { id: 'parac-comp-500',  descricao: 'Comprimido 500 mg',    tipo: 'comprimido', via: 'oral', concentracao_mg: 500, unidade_dispensa: 'comprimido' },
       { id: 'parac-comp-750',  descricao: 'Comprimido 750 mg',    tipo: 'comprimido', via: 'oral', concentracao_mg: 750, unidade_dispensa: 'comprimido' },
     ],
     regras: [
       { populacoes: ['neonato'],                            dose: 10, unidade: 'mg/kg', frequencia_horas: 6,  via: 'oral', observacao: 'Máx 40 mg/kg/dia em neonatos (10 mg/kg 6/6h já é o teto; sem teto absoluto em mg — a unidade do campo é mg/dia, não mg/kg/dia)' },
+      { populacoes: ['lactente', 'pediatrico'], formulacao_ids: ['parac-gotas'], dose: 15, unidade: 'mg/kg', frequencia_horas: 6, via: 'oral', dose_maxima_por_dose_mg: 35 * 200 / 15, dose_maxima_por_dia_mg: 4000, observacao: 'Bula das gotas (< 12 anos): 10–15 mg/kg/dose, máximo 35 gotas por dose. Gotas por mL variam por fabricante (14–16 na maioria): confira o frasco.' },
       { populacoes: ['lactente', 'pediatrico'],             dose: 15, unidade: 'mg/kg', frequencia_horas: 6,  via: 'oral', dose_maxima_por_dose_mg: 1000, dose_maxima_por_dia_mg: 4000, observacao: 'Máx 60 mg/kg/dia ou 4g/dia' },
       { populacoes: ['adolescente', 'adulto'],              dose: 750, unidade: 'mg',   frequencia_horas: 6,  via: 'oral', dose_maxima_por_dose_mg: 1000, dose_maxima_por_dia_mg: 4000 },
       { populacoes: ['geriatrico'],                         dose: 500, unidade: 'mg',   frequencia_horas: 8,  via: 'oral', dose_maxima_por_dia_mg: 2000, observacao: 'Reduzir dose máxima em hepatopatas e idosos frágeis' },
@@ -535,12 +668,12 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { id: 'dip-inj-500',  descricao: 'Solução injetável 500 mg/mL', tipo: 'injetavel', via: 'iv', concentracao_mg: 500, volume_ref_mL: 1, unidade_dispensa: 'mL' },
     ],
     regras: [
-      { populacoes: ['lactente', 'pediatrico'], dose: 15, unidade: 'mg/kg', frequencia_horas: 6, via: 'oral', dose_maxima_por_dose_mg: 1000, dose_maxima_por_dia_mg: 4000, contraindicado_em: ['neonato'], contraindicado_ate_dias: 90, observacao: '> 3 meses (90 dias). Contraindicado < 3 meses ou < 5 kg. 1 gota = 25 mg (500mg/mL, 20 gotas/mL)' },
+      { populacoes: ['lactente', 'pediatrico'], dose: 15, unidade: 'mg/kg', frequencia_horas: 6, via: 'oral', dose_maxima_por_dose_mg: 1000, dose_maxima_por_dia_mg: 4000, contraindicado_em: ['neonato'], contraindicado_ate_dias: 90, peso_min_kg: 5, observacao: '> 3 meses (90 dias). Contraindicado < 3 meses ou < 5 kg. 1 gota = 25 mg (500mg/mL, 20 gotas/mL)' },
       { populacoes: ['adolescente', 'adulto'],  dose: 500, unidade: 'mg',   frequencia_horas: 6, via: 'oral', dose_maxima_por_dose_mg: 1000, dose_maxima_por_dia_mg: 4000 },
       { populacoes: ['geriatrico'],             dose: 500, unidade: 'mg',   frequencia_horas: 8, via: 'oral', dose_maxima_por_dia_mg: 2000 },
       { populacoes: ['adolescente', 'adulto'],  dose: 1000, unidade: 'mg',  frequencia_horas: 8, via: 'iv', dose_maxima_por_dose_mg: 2500, dose_maxima_por_dia_mg: 5000, indicacao: 'Dor intensa hospitalar / IV lento (> 15 min)' },
     ],
-    observacao_geral: 'Administrar IV lentamente (> 15 min) para evitar hipotensão. Contraindicado < 3 meses ou < 5 kg. Agranulocitose (raro, ~1:1 milhão).',
+    observacao_geral: 'Administrar IV lentamente (> 15 min) para evitar hipotensão. Injetável em crianças de 3 a 11 meses ou < 9 kg: NÃO usar IV, somente IM (bula Hipolabor); sem regra pediátrica injetável nesta calculadora. Contraindicado < 3 meses ou < 5 kg. Agranulocitose (raro, ~1:1 milhão).',
     alerta_especial: 'Agranulocitose (rara). Interromper imediatamente se febre + neutropenia. IV rápido causa hipotensão grave.',
   },
 
@@ -579,7 +712,7 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { populacoes: ['adolescente', 'adulto'],  dose: 2.5, unidade: 'mg',     frequencia_horas: 6, via: 'inalatorio', formulacao_ids: ['salb-susp-neb'], dose_maxima_por_dia_mg: 20, indicacao: 'Resgate em crise (nebulização)' },
       { populacoes: ['geriatrico'],             dose: 2.5, unidade: 'mg',     frequencia_horas: 8, via: 'inalatorio', formulacao_ids: ['salb-susp-neb'], dose_maxima_por_dia_mg: 12, observacao: 'Risco de taquicardia e hipopotassemia' },
       // Aerossol dosimetrado 100 mcg/jato (RM-103): bula Ventolin Evohaler (emc) — 1 jato (100 mcg) a 2 jatos (200 mcg) sob demanda, máx 8 jatos/24 h (0,8 mg/dia); crianças 4–11 anos: 1 jato.
-      { populacoes: ['pediatrico'],             dose: 0.1, unidade: 'mg',     frequencia_horas: 6, via: 'inalatorio', formulacao_ids: ['salb-aerossol'], dose_maxima_por_dia_mg: 0.8, indicacao: 'Resgate (aerossol, com espaçador)', observacao: 'Bula: crianças de 4 a 11 anos; 1 jato (100 mcg) sob demanda, máx 8 jatos/24 h. Não há regra de aerossol para < 4 anos. Na crise aguda em PS, ver alerta do fármaco (mais jatos sob supervisão).' },
+      { populacoes: ['pediatrico'],             dose: 0.1, unidade: 'mg',     frequencia_horas: 6, via: 'inalatorio', contraindicado_ate_dias: 4 * 365, formulacao_ids: ['salb-aerossol'], dose_maxima_por_dia_mg: 0.8, indicacao: 'Resgate (aerossol, com espaçador)', observacao: 'Bula: crianças de 4 a 11 anos; 1 jato (100 mcg) sob demanda, máx 8 jatos/24 h. Não há regra de aerossol para < 4 anos. Na crise aguda em PS, ver alerta do fármaco (mais jatos sob supervisão).' },
       { populacoes: ['adolescente', 'adulto', 'geriatrico'], dose: 0.2, unidade: 'mg', frequencia_horas: 6, via: 'inalatorio', formulacao_ids: ['salb-aerossol'], dose_maxima_por_dia_mg: 0.8, indicacao: 'Resgate (aerossol)', observacao: '1 jato (100 mcg), aumentável a 2 jatos (200 mcg) se necessário; máx 8 jatos/24 h em uso sob demanda. Na crise aguda em PS, ver alerta do fármaco (mais jatos sob supervisão).' },
     ],
     observacao_geral: 'Aerossol: 1–2 jatos por dose com espaçador (máx 8 jatos/24 h na bula do aerossol dosimetrado, uso sob demanda). Nebulização: diluir em SF 0,9% até 3 mL. Monitorar FC e K+ em altas doses.',
@@ -591,13 +724,13 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
     classe: 'Antileucotrieno — Antagonista do receptor CysLT1',
     cids: ['J45', 'J30'],
     formulacoes: [
-      { id: 'mont-sache-4', descricao: 'Sachê 4 mg (PIEMONTE® Sachê)', tipo: 'suspensao', via: 'oral', concentracao_mg: 4, volume_ref_mL: 1, unidade_dispensa: 'sachê' },
+      { id: 'mont-sache-4', descricao: 'Sachê 4 mg (PIEMONTE® Sachê)', tipo: 'sache', via: 'oral', concentracao_mg: 4, unidade_dispensa: 'sachê' },
       { id: 'mont-comp-10', descricao: 'Comprimido 10 mg (PIEMONTE®)', tipo: 'comprimido', via: 'oral', concentracao_mg: 10, unidade_dispensa: 'comprimido' },
     ],
     regras: [
-      { populacoes: ['lactente'],               dose: 4,  unidade: 'mg', frequencia_horas: 24, via: 'oral', indicacao: '6 meses–5 anos — sachê 4mg', observacao: 'Administrar ao entardecer ou ao deitar' },
-      { populacoes: ['pediatrico'],             dose: 5,  unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 5,  indicacao: '6–14 anos — comprimido mastigável 5mg' },
-      { populacoes: ['adolescente', 'adulto', 'geriatrico'], dose: 10, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 10, indicacao: '≥ 15 anos — comprimido 10mg' },
+      // RM-108: faixas da bula PIEMONTE Sachê. A faixa de 6 a 14 anos (mastigável 5 mg) fica bloqueada: não há essa apresentação cadastrada aqui.
+      { populacoes: ['lactente', 'pediatrico'], formulacao_ids: ['mont-sache-4'], contraindicado_ate_dias: 182.5, idade_max_dias: 6 * 365, dose: 4,  unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 4, indicacao: '6 meses a 5 anos — 1 sachê de 4 mg', observacao: 'Usar o sachê inteiro. De 6 meses a 2 anos a bula indica só para asma. De 6 a 14 anos a dose é 5 mg (comprimido mastigável, não cadastrado aqui).' },
+      { populacoes: ['adolescente', 'adulto', 'geriatrico'], formulacao_ids: ['mont-comp-10'], contraindicado_ate_dias: 15 * 365, dose: 10, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 10, indicacao: '≥ 15 anos — comprimido 10mg' },
     ],
     diretriz: 'GINA 2023 (adjuvante ICS); ARIA 2021 (rinite alérgica)',
     observacao_geral: 'Administrar à noite. Não usar como monoterapia em asma moderada-grave. FDA Black Box Warning (2020): avaliar neuropsiquiátrico.',
@@ -633,7 +766,7 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { id: 'los-comp-100', descricao: 'Comprimido 100 mg', tipo: 'comprimido', via: 'oral', concentracao_mg: 100, unidade_dispensa: 'comprimido' },
     ],
     regras: [
-      { populacoes: ['pediatrico'],             dose: 0.7, unidade: 'mg/kg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 50, indicacao: '> 6 anos. HAS + nefropatia.' },
+      { populacoes: ['pediatrico'],             dose: 0.7, unidade: 'mg/kg', frequencia_horas: 24, via: 'oral', contraindicado_ate_dias: 6 * 365, tfg_minima: 30, dose_maxima_por_dia_mg: 50, indicacao: '≥ 6 anos, hipertensão', observacao: 'Rótulo FDA: 0,7 mg/kg 1x/dia (até 50 mg) a partir de 6 anos; não recomendado < 6 anos nem com TFG < 30. A bula brasileira (Eurofarma) declara que segurança e eficácia em crianças não foram estabelecidas: uso fora de bula no Brasil.' },
       { populacoes: ['adolescente', 'adulto'],  dose: 50,  unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 100 },
       { populacoes: ['geriatrico'],             dose: 25,  unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 100, ajuste_renal: true, observacao: 'Monitorar K+ e creatinina nas primeiras semanas.' },
     ],
@@ -653,9 +786,10 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { id: 'met-comp-1000', descricao: 'Comprimido 1000 mg', tipo: 'comprimido', via: 'oral', concentracao_mg: 1000, unidade_dispensa: 'comprimido' },
     ],
     regras: [
-      { populacoes: ['pediatrico'],             dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, indicacao: '> 10 anos com DM2' },
-      { populacoes: ['adolescente', 'adulto'],  dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2550, indicacao: 'Iniciar 500 mg 12/12h; titular a cada 1–2 semanas até 2550 mg/dia' },
-      { populacoes: ['geriatrico'],             dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, ajuste_renal: true, observacao: 'Suspender se TFGe < 30. Reduzir se TFGe 30–45. Risco de acidose lática.' },
+      // RM-108: rótulo FDA (DailyMed 8cd5555c-f6b2-28d8-e053-2a95a90a5f1e): ≥ 10 anos, 500 mg 2x/dia, máx 2000 mg/dia; contraindicada com TFG < 30.
+      { populacoes: ['pediatrico', 'adolescente'], contraindicado_ate_dias: 10 * 365, tfg_minima: 30, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, indicacao: '10 a 17 anos com DM2 — dose inicial, máx 2000 mg/dia' },
+      { populacoes: ['adulto'],                 tfg_minima: 30, ajuste_renal: true, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2550, indicacao: 'Iniciar 500 mg 12/12h; titular a cada 1–2 semanas até 2550 mg/dia' },
+      { populacoes: ['geriatrico'],             dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, ajuste_renal: true, tfg_minima: 30, observacao: 'Suspender se TFGe < 30. Reduzir se TFGe 30–45. Risco de acidose lática.' },
     ],
     diretriz: 'ADA Standards of Care 2024; SBD 2023',
     observacao_geral: 'Tomar com refeições para reduzir efeitos GI. Suspender 48h antes de contraste iodado. Contraindicado TFGe < 30.',
@@ -673,7 +807,9 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { id: 'ome-caps-40', descricao: 'Cápsula 40 mg', tipo: 'capsula', via: 'oral', concentracao_mg: 40, unidade_dispensa: 'cápsula' },
     ],
     regras: [
-      { populacoes: ['lactente', 'pediatrico'], dose: 1, unidade: 'mg/kg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 40, indicacao: 'DRGE / esofagite péptica' },
+      // RM-108: bula Losec MUPS — esofagite de refluxo grave a partir de 1 ano: 10–20 kg, 10 mg/dia; > 20 kg, 20 mg/dia. Não recomendado < 1 ano.
+      { populacoes: ['pediatrico'], peso_min_kg: 10, peso_max_kg: 20, dose: 10, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 10, indicacao: 'Esofagite de refluxo grave, ≥ 1 ano, 10–20 kg' },
+      { populacoes: ['pediatrico'], peso_min_kg: 20, dose: 20, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 20, indicacao: 'Esofagite de refluxo grave, ≥ 1 ano, > 20 kg' },
       { populacoes: ['adolescente', 'adulto'],  dose: 20, unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 40, indicacao: 'Profilaxia GI com AINE/AAS; DRGE' },
       { populacoes: ['geriatrico'],             dose: 20, unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 40, observacao: 'Risco de hipomagnesemia, fraturas e infecção por C. difficile em uso > 1 ano.' },
     ],
@@ -688,13 +824,14 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
     cids: ['G20', 'G25.81'],
     formulacoes: [
       { id: 'prami-comp-ir-0125', descricao: 'Comprimido IR 0,125 mg',  tipo: 'comprimido', via: 'oral', concentracao_mg: 0.125, unidade_dispensa: 'comprimido' },
-      { id: 'prami-comp-lp-0375', descricao: 'Comprimido LP 0,375 mg (PISA® LP)', tipo: 'comprimido', via: 'oral', concentracao_mg: 0.375, unidade_dispensa: 'comprimido' },
-      { id: 'prami-comp-lp-075',  descricao: 'Comprimido LP 0,75 mg (PISA® LP)',  tipo: 'comprimido', via: 'oral', concentracao_mg: 0.75,  unidade_dispensa: 'comprimido' },
-      { id: 'prami-comp-lp-1125', descricao: 'Comprimido LP 1,125 mg (PISA® LP)', tipo: 'comprimido', via: 'oral', concentracao_mg: 1.125, unidade_dispensa: 'comprimido' },
+      { id: 'prami-comp-lp-0375', descricao: 'Comprimido LP 0,375 mg (PISA® LP)', tipo: 'comprimido', via: 'oral', concentracao_mg: 0.375, unidade_dispensa: 'comprimido', divisivel: false },
+      { id: 'prami-comp-lp-075',  descricao: 'Comprimido LP 0,75 mg (PISA® LP)',  tipo: 'comprimido', via: 'oral', concentracao_mg: 0.75,  unidade_dispensa: 'comprimido', divisivel: false },
+      { id: 'prami-comp-lp-1125', descricao: 'Comprimido LP 1,125 mg (PISA® LP)', tipo: 'comprimido', via: 'oral', concentracao_mg: 1.125, unidade_dispensa: 'comprimido', divisivel: false },
     ],
     regras: [
-      { populacoes: ['adulto'], dose: 0.375, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 4.5, indicacao: 'Parkinson inicial (LP). Iniciar 0,375 mg/dia; titular a cada 5–7 dias.', observacao: 'SPI: 0,125–0,5 mg 2–3h antes de dormir' },
-      { populacoes: ['geriatrico'], dose: 0.375, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 2.25, ajuste_renal: true, observacao: 'Titular mais lentamente. Risco de hipotensão ortostática e alucinações aumentado.' },
+      // RM-108: posologia 1x/dia é só do comprimido LP (bula PISA). A formulação IR não tem regra própria e por isso é bloqueada.
+      { populacoes: ['adulto'], formulacao_ids: ['prami-comp-lp-0375', 'prami-comp-lp-075', 'prami-comp-lp-1125'], dose: 0.375, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 4.5, ajuste_renal: true, indicacao: 'Parkinson inicial (LP). Iniciar 0,375 mg/dia; titular a cada 5–7 dias.', observacao: 'Engolir inteiro. ClCr 30–50 mL/min: iniciar 0,375 mg em dias alternados (bula PISA).' },
+      { populacoes: ['geriatrico'], formulacao_ids: ['prami-comp-lp-0375', 'prami-comp-lp-075', 'prami-comp-lp-1125'], dose: 0.375, unidade: 'mg', frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 2.25, ajuste_renal: true, observacao: 'Engolir inteiro. ClCr 30–50 mL/min: iniciar 0,375 mg em dias alternados (bula PISA). Titular mais lentamente. Risco de hipotensão ortostática e alucinações aumentado.' },
     ],
     diretriz: 'MDS Evidence-Based Medicine Review 2023; ABN Consenso Parkinson 2022',
     observacao_geral: 'Início: 0,375 mg/dia (LP) → aumentar 0,375 mg a cada 5–7 dias conforme tolerância. Dose terapêutica usual: 1,5–4,5 mg/dia. Reduzir em TFGe < 50.',
@@ -756,15 +893,20 @@ export function getMedicamentoById(id: string): MedicamentoDosagem | undefined {
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
 
-export function formatarVolume(mL: number): string {
-  if (mL < 1) return `${(mL * 1000).toFixed(0)} μL`;
-  return `${mL % 1 === 0 ? mL.toFixed(0) : mL.toFixed(1)} mL`;
+/** Número em português (vírgula), sem zeros à direita e sem separador de milhar. */
+export function numeroPt(n: number, casas: number): string {
+  return String(Number(n.toFixed(casas))).replace('.', ',');
 }
 
+/** Sempre em mL (seringa oral não mede microlitros), com até 2 casas. */
+export function formatarVolume(mL: number): string {
+  return `${numeroPt(mL, mL < 0.1 ? 3 : 2)} mL`;
+}
+
+/** Sempre em mg; abaixo de 1 mg acrescenta o equivalente em mcg. */
 export function formatarDose(mg: number): string {
-  if (mg >= 1000) return `${(mg / 1000).toFixed(mg % 1000 === 0 ? 0 : 1)} g`;
-  if (mg < 1)     return `${(mg * 1000).toFixed(0)} mcg`;
-  return `${mg % 1 === 0 ? mg.toFixed(0) : mg.toFixed(1)} mg`;
+  const texto = `${numeroPt(mg, mg < 10 ? 3 : 1)} mg`;
+  return mg > 0 && mg < 1 ? `${texto} (${numeroPt(mg * 1000, 1)} mcg)` : texto;
 }
 
 /**

@@ -10,7 +10,7 @@ import { Throttle } from '@nestjs/throttler';
 import { MfaService } from './mfa.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
-import { AtivarMfaDto, DesativarMfaDto } from './dto/mfa.dto';
+import { AtivarMfaDto, DesativarMfaDto, IniciarMfaDto } from './dto/mfa.dto';
 
 // Rate limit próprio, mais restritivo que o padrão global — mitiga força
 // bruta de código TOTP (espaço de 6 dígitos) diretamente na camada HTTP,
@@ -24,8 +24,11 @@ export class MfaController {
 
   @Post('setup')
   @Throttle(MFA_THROTTLE)
-  iniciarAtivacao(@CurrentUser() user: { id: string }) {
-    return this.mfa.iniciarAtivacao(user.id);
+  iniciarAtivacao(
+    @Body() dto: IniciarMfaDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.mfa.iniciarAtivacao(user.id, dto.senha);
   }
 
   @Post('ativar')

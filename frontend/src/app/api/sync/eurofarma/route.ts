@@ -1,12 +1,11 @@
 // ============================================================
 // PRESCREVE-AI — API Route: Sync Eurofarma
-// Endpoint para trigger e verificação de sincronização
-// Chamado por cron job (diário, 03:00 BRT)
+// Informa a versão do catálogo; não há sincronização automática.
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { SYNC_STATUS, AUDIT_TRAIL, EUROFARMA_CATALOG } from '@/lib/eurofarma-sync';
+import { SYNC_STATUS, EUROFARMA_CATALOG } from '@/lib/eurofarma-sync';
 
 export const dynamic = 'force-static';
 
@@ -30,41 +29,25 @@ function autorizado(request: NextRequest): boolean {
   return crypto.timingSafeEqual(fornecido, esperado);
 }
 
-// GET /api/sync/eurofarma — retorna status atual do sync
+// GET /api/sync/eurofarma — versão e tamanho do catálogo embarcado
 export async function GET() {
   return NextResponse.json({
-    status: SYNC_STATUS,
+    sincronizacao_automatica: false,
+    versao_catalogo: SYNC_STATUS.versao_catalogo,
     total_produtos: EUROFARMA_CATALOG.length,
-    audit_recente: AUDIT_TRAIL.slice(0, 5),
-    timestamp: new Date().toISOString(),
   });
 }
 
-// POST /api/sync/eurofarma — dispara sincronização manual
-// Em produção: scrape do portal Eurofarma + diff + persist no DB
+// POST /api/sync/eurofarma — reservado; responde 501
 export async function POST(request: NextRequest) {
   if (!autorizado(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // TODO: Em produção, esta função faria:
-  // 1. Fetch de https://eurofarma.com.br/produtos (scrape controlado)
-  // 2. Parse de cada produto (playwright ou cheerio)
-  // 3. Diff com versão atual (hash de conteúdo)
-  // 4. Atualização no banco de dados (Supabase/PlanetScale)
-  // 5. Notificação de mudanças relevantes
-
-  // Por agora retorna o status atual como simulação de sync bem-sucedido
-  const resultado = {
-    sync_iniciado: new Date().toISOString(),
-    sync_concluido: new Date().toISOString(),
-    produtos_verificados: EUROFARMA_CATALOG.length,
-    produtos_novos: 0,
-    produtos_atualizados: 0,
-    erros: [],
-    proxima_sync_agendada: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    nota: 'Sync simulado — integração real requer backend com acesso ao portal Eurofarma',
-  };
-
-  return NextResponse.json(resultado, { status: 200 });
+  // RM-108 (G9-49): antes devolvia "sync_concluido" sem consultar nada. Não
+  // existe sincronização implementada — a base muda só por versão publicada.
+  return NextResponse.json(
+    { error: 'Sincronização automática não implementada. O catálogo é atualizado apenas em novas versões do sistema.' },
+    { status: 501 },
+  );
 }

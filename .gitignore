@@ -8,3 +8,12 @@ out/
 
 .vercel
 .env*
+
+# Configuracao local do Claude Code (pode conter credenciais em comandos aprovados)
+.claude/settings.local.json
+
+# Achados brutos do RM-108 (descrevem falhas de seguranca abertas; repositorio publico)
+docs/auditorias/RM-108/achados/
+docs/auditorias/RM-108/veredictos/
+docs/auditorias/RM-108/INSTRUCOES.md
+docs/auditorias/RM-108/APLICADOR.md

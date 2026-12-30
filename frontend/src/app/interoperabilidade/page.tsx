@@ -257,7 +257,7 @@ export default function InteroperabilidadePage() {
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4">
               <p className="text-xs font-bold text-gray-500 uppercase mb-3">Transações TISS Suportadas</p>
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                 {['Consultas','Procedimentos','Exames','Internações','Prescrições'].map(t => (
                   <div key={t} className="bg-emerald-50 border border-emerald-100 rounded-lg p-2 text-center">
                     <p className="text-xs font-bold text-emerald-700">{t}</p>

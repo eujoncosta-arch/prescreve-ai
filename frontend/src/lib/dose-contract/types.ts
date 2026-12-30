@@ -83,7 +83,7 @@ export interface FaixaDoseFixa { eixo: 'kg' | 'meses' | 'anos'; min_exclusivo: n
 
 export interface AjusteTexto { estado: 'texto_informativo' | 'flag_sem_parametros'; texto?: string }
 
-export interface Restricao { tipo: 'contraindicacao' | 'idade_minima' | 'texto_informativo'; mensagem: string; bloqueia: boolean; idade_dias_exclusivo?: number; populacoes?: string[] }
+export interface Restricao { tipo: 'contraindicacao' | 'idade_minima' | 'texto_informativo'; mensagem: string; bloqueia: boolean; idade_dias_exclusivo?: number; idade_max_dias_exclusivo?: number; peso_min_kg?: number; peso_max_kg?: number; tfg_minima?: number; populacoes?: string[] }
 
 export interface DoseRule {
   regra_id: string;

@@ -144,6 +144,12 @@ export function avaliarDose(req: DoseRequest, regras: readonly DoseRule[], opcoe
   const bloqueios: AlertaDose[] = [];
   for (const rs of regra.restricoes) {
     if (rs.bloqueia && rs.idade_dias_exclusivo !== undefined && idadeDias !== undefined && idadeDias < rs.idade_dias_exclusivo) bloqueios.push(inv('restricao_etaria', rs.mensagem));
+    if (!rs.bloqueia) continue;
+    const peso = req.peso_atual_kg, tfg = req.funcao_renal?.tfg_ml_min;
+    if (rs.idade_max_dias_exclusivo !== undefined && idadeDias !== undefined && idadeDias >= rs.idade_max_dias_exclusivo) bloqueios.push(inv('restricao_etaria', rs.mensagem));
+    // Peso é obrigatório para aplicar o limite: sem ele, não há como afirmar que a regra serve.
+    if ((rs.peso_min_kg !== undefined || rs.peso_max_kg !== undefined) && (peso === undefined || peso < (rs.peso_min_kg ?? 0) || peso > (rs.peso_max_kg ?? Infinity))) bloqueios.push(inv('restricao_peso', rs.mensagem));
+    if (rs.tfg_minima !== undefined && tfg !== undefined && tfg < rs.tfg_minima) bloqueios.push(inv('restricao_renal', rs.mensagem));
   }
   if (bloqueios.length) return resultadoBase('calculo_bloqueado', { ...comum, bloqueios, alertas: bloqueios });
 

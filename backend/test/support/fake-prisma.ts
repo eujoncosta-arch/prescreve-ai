@@ -196,7 +196,12 @@ export function criarFakePrismaService(db: FakeDb) {
           return {
             ...rec,
             usuario: usuario
-              ? { id: usuario.id, email: usuario.email, perfil: usuario.perfil }
+              ? {
+                  id: usuario.id,
+                  email: usuario.email,
+                  perfil: usuario.perfil,
+                  ativo: usuario.ativo,
+                }
               : null,
           };
         },
@@ -236,9 +241,19 @@ export function criarFakePrismaService(db: FakeDb) {
           db.auditorias.push(rec);
           return rec;
         },
+        findFirst: ({ where }: { where: { cadeia: string } }) =>
+          db.auditorias.filter((a) => a.cadeia === where.cadeia).at(-1) ?? null,
         count: () => db.auditorias.length,
         findMany: () => db.auditorias,
       },
+
+      tentativaLogin: {
+        findUnique: () => null,
+        deleteMany: () => ({ count: 0 }),
+        upsert: () => ({ falhas: 1 }),
+      },
+
+      $executeRaw: () => 1,
 
       consulta: {
         create: ({ data }: { data: Record<string, unknown> }) => {

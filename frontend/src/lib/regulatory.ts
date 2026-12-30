@@ -506,7 +506,7 @@ export function avaliarCompliance(): ComplianceReport {
 export function seedLogsDemo(): void {
   if (listarLogs({ limit: 1 }).length > 0) return;
   const eventos: LogInput[] = [
-    { tipo: 'login',             descricao: 'Médico autenticado — CRM-SP 123456', resultado: 'sucesso' },
+    { tipo: 'login',             descricao: 'Médico autenticado (exemplo)', resultado: 'sucesso' },
     { tipo: 'prescricao_gerada', descricao: 'Prescrição gerada — paciente anon. HAS+DM2', resultado: 'sucesso', recurso: '/prescricao-rapida' },
     { tipo: 'dado_acessado',     descricao: 'Acesso ao módulo de auditoria', resultado: 'sucesso', recurso: '/auditoria' },
     { tipo: 'consentimento_registrado', descricao: 'Consentimento LGPD registrado — finalidade: assistencia_medica', resultado: 'sucesso' },

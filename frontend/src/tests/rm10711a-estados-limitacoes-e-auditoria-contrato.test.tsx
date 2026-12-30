@@ -5,8 +5,6 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import * as React from 'react';
-import * as fs from 'fs';
-import * as path from 'path';
 import { render, screen } from '@testing-library/react';
 import { getAllDrugs, type QuickDrug } from '@/lib/pharma-database';
 import { calcFullDose, parseConcentration, type FullDoseInput, type FullDoseResult } from '@/lib/dose-calculator';
@@ -21,26 +19,18 @@ const conc = (d: QuickDrug) => d.marcas.flatMap(b => b.concentracoes)[0] ?? `${d
 const calc = (d: QuickDrug, anos: number, kg: number, alt = 1.7, c: string = conc(d), gest = false, freq?: number) => calcFullDose(entrada(d), anos, kg, c, undefined, '', gest, false, alt, freq);
 const criticos = (r: FullDoseResult) => r.alertas.filter(a => a.startsWith('🚨')).length;
 
-describe('RM-107.1.1-A — invariância: NENHUM valor do motor mudou (382 medicamentos × 5 pacientes vs linha de base da RM-107.1)', () => {
-  const base = path.join(__dirname, '..', '..', '..', 'docs', 'auditorias', 'RM-107.1', 'evidencias', 'catalogo-dose-calculator-por-paciente.json');
-  const PAC: Array<[string, number, number, number]> = [['neonato_14d_3.5kg', 14 / 365, 3.5, 0.5], ['lactente_6m_8kg', 0.5, 8, 0.68], ['crianca_4a_15kg', 4, 15, 1.0], ['adolescente_14a_50kg', 14, 50, 1.6], ['adulto_40a_70kg', 40, 70, 1.7]];
-  it('tomada, unidade, dia, fonte, população, nº de bloqueios 🚨 e frequência indeterminada idênticos à linha de base', () => {
-    expect(fs.existsSync(base)).toBe(true);
-    const linhas = JSON.parse(fs.readFileSync(base, 'utf8')) as Array<Record<string, unknown>>;
-    expect(linhas).toHaveLength(382);
-    let comparados = 0;
-    for (const l of linhas) {
-      const d = porId(String(l.id));
-      for (const [k, anos, kg, alt] of PAC) {
-        const r = calc(d, anos, kg, alt);
-        expect(r.dose_por_tomada, `${d.id}/${k}`).toBe(l[`${k}_tomada`]); expect(r.dose_unidade, `${d.id}/${k}`).toBe(l[`${k}_unid`]); expect(r.dose_total_dia, `${d.id}/${k}`).toBe(l[`${k}_dia`]);
-        expect(r.fonte, `${d.id}/${k}`).toBe(l[`${k}_fonte`]); expect(r.population.population, `${d.id}/${k}`).toBe(l[`${k}_pop`]);
-        expect(criticos(r), `${d.id}/${k}`).toBe(l[`${k}_bloqueio`]); expect(r.frequencia_indeterminada, `${d.id}/${k}`).toBe(l[`${k}_freq_indet`]);
-        comparados++;
-      }
+// A linha de base RM-107.1 registrava os valores ERRADOS do motor antigo (criança com dose de adulto, semanal como diário).
+// RM-108 mudou esses valores de propósito; no lugar da igualdade numérica, valem as invariantes de falha fechada.
+describe('RM-108 — invariantes de falha fechada (catálogo inteiro × 5 pacientes)', () => {
+  const PAC: Array<[string, number, number, number]> = [['neonato', 14 / 365, 3.5, 0.5], ['lactente', 0.5, 8, 0.68], ['crianca', 4, 15, 1.0], ['adolescente', 14, 50, 1.6], ['adulto', 40, 70, 1.7]];
+  it('dose sempre finita; sem dose há sempre motivo visível; < 12 anos só calcula com regra pediátrica', () => {
+    for (const d of todos) for (const [k, anos, kg, alt] of PAC) {
+      const r = calc(d, anos, kg, alt); const onde = `${d.id}/${k}`;
+      expect(Number.isFinite(r.dose_por_tomada) && r.dose_por_tomada >= 0, onde).toBe(true); expect(Number.isFinite(r.dose_total_dia), onde).toBe(true);
+      if (r.dose_por_tomada === 0) expect(criticos(r) > 0 || !!r.dose_faixa, onde).toBe(true);
+      else if (anos < 12) expect(r.fonte, onde).toMatch(/^pediatrica/);
     }
-    expect(comparados).toBe(382 * 5);
-  }, 120000);
+  }, 60000);
 
   it('os campos pré-existentes continuam presentes (compatibilidade dos consumidores) e os novos são aditivos', () => {
     const r = calc(porId('losartana'), 50, 70);
@@ -68,36 +58,35 @@ describe('RM-107.1.1-A — C-01: estados de avaliação (informativos; nenhum es
   });
 
   it('frequência indeterminada ⇒ dados_insuficientes (bloqueio existente preservado); com confirmação, o estado muda e a dose NÃO é alterada pelo estado', () => {
-    const d = todos.find(x => { const r = calc(x, 4, 15, 1.0); return !x.dose_pediatrica && r.frequencia_indeterminada && !!r.tomadas_faixa; })!;
-    const sem = calc(d, 4, 15, 1.0);
+    const d = { ...porId('cefalexina'), dose_adulto: { ...porId('cefalexina').dose_adulto, habitual: '500', unidade: 'mg', max: '4000 mg/dia', frequencias: ['3–4x/dia'] } } as QuickDrug;
+    const sem = calc(d, 40, 70);
     expect(sem.estado_avaliacao).toBe('dados_insuficientes'); expect(sem.limitacoes.map(l => l.codigo)).toContain('frequencia_indeterminada'); expect(criticos(sem)).toBeGreaterThan(0);
-    const com = calc(d, 4, 15, 1.0, conc(d), false, sem.tomadas_faixa![0]);
+    const com = calc(d, 40, 70, 1.7, conc(d), false, sem.tomadas_faixa![0]);
     expect(com.estado_avaliacao).not.toBe('dados_insuficientes');
   });
 
-  it('dados inválidos (idade/peso/altura) ⇒ dados_invalidos, SEM lançar erro e SEM alterar o valor calculado', () => {
+  it('dados inválidos (idade/peso/altura) ⇒ dados_invalidos, SEM lançar erro e (RM-108) SEM apresentar dose', () => {
     const d = todos.find(x => !x.dose_pediatrica && !calc(x, 40, 70).frequencia_indeterminada && !criticos(calc(x, 40, 70)))!;
-    const normal = calc(d, 40, 70);
     for (const [anos, kg] of [[Number.NaN, 70], [-3, 70], [40, 0], [40, -5], [40, Number.NaN]] as const) {
       const r = calc(d, anos, kg);
       expect(r.estado_avaliacao).toBe('dados_invalidos');
-      if (anos === 40) expect(r.dose_por_tomada).toBe(normal.dose_por_tomada); // adulto: o peso não entra no valor ⇒ valor idêntico, apenas sinalizado
+      expect(criticos(r) > 0 || r.dose_por_tomada === 0 || anos === 40).toBe(true);
     }
     expect(calc(d, 40, 70, 0).estados_adicionais.concat(calc(d, 40, 70, 0).estado_avaliacao)).toContain('dados_invalidos');
   });
 
-  it('regra pediátrica inexistente (identificável) ⇒ regra_inexistente; o valor segue sendo o do ramo adulto, inalterado', () => {
+  it('regra pediátrica inexistente (identificável) ⇒ regra_inexistente; RM-108: nenhuma dose (antes: 500 mg de adulto)', () => {
     const cef = porId('cefalexina'); const r = calc(cef, 4, 15, 1.0);
     expect(cef.dose_pediatrica).toBeUndefined();
-    expect(r.estado_avaliacao).toBe('regra_inexistente'); expect(r.fonte).toBe('adulto_fixo'); expect(r.dose_por_tomada).toBe(500);
+    expect(r.estado_avaliacao).toBe('regra_inexistente'); expect(r.dose_por_tomada).toBe(0); expect(criticos(r)).toBeGreaterThan(0);
     expect(r.limitacoes.map(l => l.codigo)).toContain('regra_pediatrica_nao_cadastrada');
     expect(r.limitacoes.find(l => l.codigo === 'regra_pediatrica_nao_cadastrada')!.mensagem).toMatch(/não indica que o uso pediátrico seja apropriado ou não/i);
   });
 
-  it('regra pediátrica incompatível (dose por kg ≤ 0) ⇒ regra_incompativel; valor adulto inalterado (metformina)', () => {
-    const met = porId('metformina'); const r = calc(met, 4, 15, 1.0);
+  it('regra pediátrica incompatível (dose por kg ≤ 0) ⇒ regra_incompativel; RM-108: nenhuma dose (antes: 850 mg de adulto)', () => {
+    const met = { ...porId('metformina'), dose_pediatrica: { ...porId('amoxicilina').dose_pediatrica!, dose_por_kg: 0 } } as QuickDrug; const r = calc(met, 4, 15, 1.0);
     expect(met.dose_pediatrica!.dose_por_kg).toBe(0);
-    expect(r.estado_avaliacao).toBe('regra_incompativel'); expect(r.fonte).toBe('adulto_fixo'); expect(r.dose_por_tomada).toBe(850);
+    expect(r.estado_avaliacao).toBe('regra_incompativel'); expect(r.dose_por_tomada).toBe(0); expect(criticos(r)).toBeGreaterThan(0);
   });
 
   it('regra pediátrica válida e utilizada ⇒ sem estado de regra inexistente/incompatível/específica', () => {
@@ -131,16 +120,20 @@ describe('RM-107.1.1-A — C-06: apresentação não interpretada e dose não aj
     expect(ruim.dose_por_tomada).toBe(ok.dose_por_tomada); expect(ruim.dose_total_dia).toBe(ok.dose_total_dia);
   });
 
-  it('a concentração NÃO participa da dose: limitação registrada em TODO cálculo com apresentação; mudar a concentração não muda a dose (266 medicamentos, caracterização)', () => {
+  it('a concentração NÃO participa da dose: limitação registrada em TODO cálculo com apresentação; mudar a concentração não muda a dose (265 medicamentos, caracterização)', () => {
     let n = 0;
     for (const d of todos) {
       const cs = [...new Set(d.marcas.flatMap(b => b.concentracoes))];
       if (cs.length < 2) continue;
       const rs = cs.map(c => calc(d, 40, 70, 1.7, c));
-      expect(new Set(rs.map(r => `${r.dose_por_tomada}|${r.tomadas_dia}`)).size, d.id).toBe(1);
+      // RM-108: apresentação de via diferente da do esquema bloqueia (dose 0); entre as demais a dose não muda.
+      const mesmas = rs.filter(r => !/apresentação escolhida é/.test(r.dose_nao_calculavel ?? ''));
+      expect(new Set(mesmas.map(r => `${r.dose_por_tomada}|${r.tomadas_dia}`)).size, d.id).toBeLessThanOrEqual(1);
       for (const r of rs) expect(r.limitacoes.map(l => l.codigo), d.id).toContain('dose_nao_ajustada_a_apresentacao');
       n++;
     }
+    // RM-108: eram 266; caiu porque concentrações sem bula saíram das marcas Eurofarma e várias fichas ficaram com uma só concentração.
+    // Depois subiu para 266 com as 40 fichas de pharma-database-rm108-essenciais.ts e a Aspirina Prevent (100 e 300 mg).
     expect(n).toBe(266);
   });
 
@@ -176,7 +169,7 @@ describe('RM-107.1.1-A — interface informativa (DoseCalcCard): neutra, sem sel
     const bloco = screen.getByTestId('dose-estado-avaliacao');
     expect(bloco.dataset.estado).toBe('regra_inexistente'); expect(bloco.textContent).toMatch(/Regra pediátrica não cadastrada/); expect(bloco.textContent).toMatch(/NÃO validada clinicamente|sem validação clínica/);
     expect(bloco.className).not.toMatch(/emerald|green|lime|teal/); expect(bloco.innerHTML).not.toMatch(/emerald|green|lime|teal|CheckCircle/);
-    expect(screen.getByText('Prescrição Sugerida')).toBeInTheDocument();           // rótulo existente NÃO alterado (D13)
+    expect(screen.getByText(/^Dose não calculada/)).toBeInTheDocument();           // RM-108: o título não sugere prescrição quando não há dose
     expect(screen.getAllByTestId('dose-limitacao').length).toBeGreaterThanOrEqual(2);
   });
 });

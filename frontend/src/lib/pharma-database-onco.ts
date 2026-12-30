@@ -28,6 +28,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       instrucoes: 'Hidratação obrigatória: SF 1–2 L antes e após. Mannitol 200 mL 20% antes da dose. Monitorar creatinina, eletrólitos (Mg, K), audiometria.',
     },
     contraindicacoes_rapidas: [
+      'Mielodepressão',
+      'Insuficiência renal pré-existente ou deficiência auditiva (bula: somente se o benefício superar o risco)',
       'ClCr < 45 mL/min (suspender)',
       'Neuropatia periférica grau ≥ 2 pré-existente',
       'Perda auditiva grave pré-existente',
@@ -78,7 +80,9 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     contraindicacoes_rapidas: [
       'Hipersensibilidade a platinas (cross-reatividade com cisplatina ~15%)',
       'Gravidez',
-      'ClCr < 15 mL/min',
+      'Insuficiência renal grave (contraindicação da bula brasileira)',
+      'Mielodepressão grave',
+      'Sangramento volumoso',
     ],
     interacoes_importantes: [
       { com: 'aminoglicosídeos', severidade: 'moderada', descricao: 'Potencializa nefrotoxicidade' },
@@ -120,7 +124,13 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['A cada 14 dias (FOLFOX)', 'A cada 21 dias (XELOX/CAPOX)'],
       instrucoes: 'Infundir em 2h em SG 5% (NÃO em SF — precipita). Não usar material contendo alumínio. ATENÇÃO: sensação ao frio nas primeiras 24h — orientar paciente.',
     },
+    esquemas: [
+      { rotulo: 'Câncer colorretal — com 5-FU e folinato', via: 'IV', habitual: '85 mg/m²', max: '85 mg/m² por ciclo', unidade: 'mg/m²', frequencias: ['A cada 14 dias'], instrucoes: 'Diluir somente em glicose 5%.', fonte: 'https://consultaremedios.com.br/eloxatin/bula' },
+      { rotulo: 'Câncer gástrico', via: 'IV', habitual: '130 mg/m²', max: '130 mg/m² por ciclo', unidade: 'mg/m²', frequencias: ['A cada 21 dias'], instrucoes: 'Diluir somente em glicose 5%.', fonte: 'https://consultaremedios.com.br/eloxatin/bula' },
+    ],
     contraindicacoes_rapidas: [
+      'Neutrófilos < 2 × 10⁹/L e/ou plaquetas < 100 × 10⁹/L antes do 1º ciclo',
+      'Amamentação',
       'Neuropatia periférica grau ≥ 2',
       'Gravidez',
       'Hipersensibilidade a compostos de platina',
@@ -145,7 +155,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
   {
     id: 'paclitaxel',
     ajuste_renal: { normal: 'Dose padrão', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste (metabolismo hepático)', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Reduzir', child_b: 'Reduzir', child_c: 'Contraindicado/reduzir muito' },
+    ajuste_hepatico: { child_a: 'Infusão de 3 h, TGO/TGP < 10× LSN e bilirrubina ≤ 1,25× LSN: 175 mg/m²', child_b: 'Bilirrubina 1,26–2× LSN: 135 mg/m²; 2,01–5× LSN: 90 mg/m²', child_c: 'Não administrar se TGO/TGP ≥ 10× LSN ou bilirrubina > 5× LSN' },
     molecula: 'paclitaxel',
     nome_generico: 'Paclitaxel',
     sinonimos: ['Taxol', 'PTX', 'taxano'],
@@ -158,7 +168,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       unidade: 'mg/m²',
       via: 'IV',
       frequencias: ['A cada 21 dias', 'Semanal'],
-      instrucoes: 'PRÉ-MEDICAÇÃO OBRIGATÓRIA 30 min antes: dexametasona 20 mg IV + difenidramina 50 mg IV + ranitidina 50 mg IV (previne reação de hipersensibilidade). Infundir em 3h (q3w) ou 1h (semanal). Usar equipo não PVC (paclitaxel absorve PVC).',
+      instrucoes: 'PRÉ-MEDICAÇÃO OBRIGATÓRIA: dexametasona 20 mg VO cerca de 12 h E 6 h antes; difenidramina 50 mg IV e anti-H2 IV 30–60 min antes (previne reação de hipersensibilidade). Infundir em 3h (q3w) ou 1h (semanal). Usar equipo não PVC (paclitaxel absorve PVC).',
     },
     contraindicacoes_rapidas: [
       'Neutropenia de base < 1500/mm³',
@@ -174,14 +184,14 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       '⚠ REAÇÃO HIPERSENSIBILIDADE: até 3% com pré-medicação (anafilaxia nos primeiros 10 min) — ter epinefrina disponível',
       '⚠ NEUROPATIA: principal toxicidade dose-limitante cumulativa — parestesias, dor neuropática',
       'Alopecia: universal (100%)',
-      'Cremophor EL (veículo): causa hipersensibilidade — nab-paclitaxel (Abraxane) dispensa pré-medicação',
+      '⚠ NÃO INTERCAMBIÁVEL com nab-paclitaxel (Abraxane): doses próprias, não usar as deste cadastro',
+      'Cremophor EL (veículo): causa hipersensibilidade',
       'Neutropenia nadir: D8–D10 (q3w) — monitorar hemograma',
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
     marcas: [
-      { nome: 'Taxol', laboratorio: 'BMS', concentracoes: ['6 mg/mL'], formas: ['Concentrado IV'] },
-      { nome: 'Abraxane (nab-paclitaxel)', laboratorio: 'ABI/BMS', concentracoes: ['5 mg/mL reconstituído'], formas: ['Pó liofilizado IV — sem Cremophor'] },
+      { nome: 'Taxol', laboratorio: 'Biopas', concentracoes: ['6 mg/mL'], formas: ['Concentrado IV'] },
     ],
   },
   {
@@ -201,7 +211,11 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['A cada 21 dias'],
       instrucoes: 'PRÉ-MEDICAÇÃO: dexametasona 8 mg VO 12/12h × 3 dias iniciando D-1 (previne retenção hídrica e hipersensibilidade). Infundir em 1h.',
     },
-    contraindicacoes_rapidas: ['ANC < 1500/mm³', 'TGO/TGP > 3,5× + FA > 6× LSN (falência hepática)', 'Gravidez', 'Hipersensibilidade a polissorbato 80'],
+    esquemas: [
+      { rotulo: 'Câncer de mama — agente único', via: 'IV', habitual: '60–100 mg/m²', max: '100 mg/m² por ciclo', unidade: 'mg/m²', frequencias: ['A cada 21 dias'], instrucoes: 'Infundir em 1 h. Pré-medicar com dexametasona.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=654319ae-e5f9-4a6a-b566-201923153b6e' },
+      { rotulo: 'CPNPC ou câncer de próstata (com prednisona)', via: 'IV', habitual: '75 mg/m²', max: '75 mg/m² por ciclo', unidade: 'mg/m²', frequencias: ['A cada 21 dias'], instrucoes: 'Infundir em 1 h. Pré-medicar com dexametasona.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=654319ae-e5f9-4a6a-b566-201923153b6e' },
+    ],
+    contraindicacoes_rapidas: ['ANC < 1500/mm³', 'Bilirrubina > LSN', 'TGO e/ou TGP > 1,5× LSN com FA > 2,5× LSN', 'Gravidez', 'Hipersensibilidade a polissorbato 80'],
     interacoes_importantes: [
       { com: 'inibidores CYP3A4', severidade: 'moderada', descricao: 'Cetoconazol, eritromicina: aumentam toxicidade do docetaxel' },
     ],
@@ -214,7 +228,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
-    ajuste_hepatico: { child_a: 'Reduzir dose 25%', child_b: 'Reduzir 50%; bilirrubina > 1,5× LSN: reduzir 25%', child_c: 'CONTRAINDICADO' },
+    ajuste_hepatico: { child_a: 'Avaliar antes de cada ciclo: só tratar se bilirrubina ≤ LSN e sem a combinação TGO/TGP > 1,5× LSN com FA > 2,5× LSN', child_b: 'Não administrar se bilirrubina > LSN, ou TGO/TGP > 1,5× LSN com FA > 2,5× LSN', child_c: 'CONTRAINDICADO' },
     marcas: [{ nome: 'Taxotere', laboratorio: 'Sanofi', concentracoes: ['10 mg/mL', '20 mg/mL'], formas: ['Concentrado IV'] }],
   },
 
@@ -240,11 +254,15 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       instrucoes: 'Infusão contínua (IC) tem menos toxicidade GI que bolus. Proteger da luz. Não misturar com carboplatina/oxaliplatina na mesma linha. Flebite: usar cateter central.',
     },
     contraindicacoes_rapidas: [
+      'Uso com brivudina, sorivudina ou análogos (interação potencialmente fatal)',
+      'Mielodepressão',
+      'Desnutrição / estado nutricional ruim',
       'Deficiência de DPD (diidropirimidina desidrogenase) — toxicidade grave e fatal',
       'Estado geral grave (ECOG ≥ 3)',
       'Gravidez',
     ],
     interacoes_importantes: [
+      { com: 'brivudina / sorivudina', severidade: 'contraindicado', descricao: 'Associação contraindicada em bula — toxicidade potencialmente fatal do 5-FU' },
       { com: 'leucovorin', severidade: 'leve', descricao: 'Potencializa eficácia do 5-FU (sinergia intencional em protocolos)' },
       { com: 'metronidazol', severidade: 'moderada', descricao: 'Inibe metabolismo de 5-FU → ↑ toxicidade' },
       { com: 'varfarina', severidade: 'grave', descricao: '↑ INR significativo — monitorar INR semanalmente' },
@@ -276,6 +294,10 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['2×/dia (12/12h) × 14 dias → 7 dias pausa'],
       instrucoes: 'Tomar APÓS as refeições (30 min) com água. Arredondar para comprimidos disponíveis (150 mg e 500 mg). Calcular dose total diária → dividir por 2 (manhã e noite).',
     },
+    esquemas: [
+      { rotulo: 'Monoterapia — mama e colorretal', via: 'VO', habitual: '1250 mg/m²', max: '2500 mg/m² por dia', unidade: 'mg/m²', frequencias: ['2x/dia'], instrucoes: 'Dias 1 a 14, seguidos de 7 dias de PAUSA (ciclo de 21 dias). Após as refeições.', fonte: 'https://consultaremedios.com.br/xeloda/bula' },
+      { rotulo: 'Colorretal adjuvante — com oxaliplatina', via: 'VO', habitual: '1000 mg/m²', max: '2000 mg/m² por dia', unidade: 'mg/m²', frequencias: ['2x/dia'], instrucoes: 'Dias 1 a 14, seguidos de 7 dias de PAUSA (ciclo de 21 dias).', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=e702d84d-7162-4751-bf37-d724cc7e45a5' },
+    ],
     contraindicacoes_rapidas: [
       'ClCr < 30 mL/min (CONTRAINDICADO)',
       'Deficiência de DPD',
@@ -303,7 +325,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       tfg_lt_15: 'CONTRAINDICADO',
       dialisavel: false,
     },
-    marcas: [{ nome: 'Xeloda', laboratorio: 'Roche', concentracoes: ['150 mg', '500 mg'], formas: ['Comprimido revestido'] }],
+    marcas: [{ nome: 'Xeloda', laboratorio: 'Biopas', concentracoes: ['150 mg', '500 mg'], formas: ['Comprimido revestido'] }],
   },
   {
     id: 'gencitabina',
@@ -323,6 +345,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['D1 e D8 a cada 21 dias (GemCis)', 'D1, D8, D15 a cada 28 dias (monoterapia pâncreas)'],
       instrucoes: 'Infundir em 30 min (velocidade afeta eficácia). Infusão prolongada > 60 min: ↑ toxicidade hematológica.',
     },
+    esquemas: [
+      { rotulo: 'Bexiga — monoterapia', via: 'IV', habitual: '1250 mg/m²', max: '1250 mg/m² por dose', unidade: 'mg/m²', frequencias: ['D1, D8 e D15 a cada 28 dias'], instrucoes: 'Infundir em 30 min.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-gencitabina-profissional.txt' },
+      { rotulo: 'Bexiga — com cisplatina', via: 'IV', habitual: '1000 mg/m²', max: '1000 mg/m² por dose', unidade: 'mg/m²', frequencias: ['D1, D8 e D15 a cada 28 dias'], instrucoes: 'Infundir em 30 min.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-gencitabina-profissional.txt' },
+      { rotulo: 'CPNPC — com cisplatina (esquema de 3 semanas)', via: 'IV', habitual: '1250 mg/m²', max: '1250 mg/m² por dose', unidade: 'mg/m²', frequencias: ['D1 e D8 a cada 21 dias'], instrucoes: 'Infundir em 30 min.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-gencitabina-profissional.txt' },
+      { rotulo: 'Mama — com paclitaxel', via: 'IV', habitual: '1250 mg/m²', max: '1250 mg/m² por dose', unidade: 'mg/m²', frequencias: ['D1 e D8 a cada 21 dias'], instrucoes: 'Infundir em 30 min, após o paclitaxel.', fonte: 'Genéricos Eurofarma__bula-cloridrato-de-gencitabina-profissional.txt' },
+    ],
     contraindicacoes_rapidas: ['Gravidez', 'Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'cisplatina', severidade: 'leve', descricao: 'Combinação GemCis — sinergia intencional' },
@@ -348,7 +376,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Antimetabólito — inibidor multialvo de folato',
     indicacoes_principais: ['CPNPC não escamoso (1ª linha com cisplatina, manutenção)', 'Mesotelioma pleural maligno'],
     dose_adulto: {
-      habitual: '500 mg/m² IV a cada 21 dias',
+      habitual: '500 mg/m²',
       max: '500 mg/m²/ciclo',
       unidade: 'mg/m²',
       via: 'IV',
@@ -357,8 +385,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     },
     contraindicacoes_rapidas: ['ClCr < 45 mL/min', 'Gravidez', 'Hipersensibilidade'],
     ajuste_renal: {
-      normal: 'Dose plena se ClCr ≥ 45 mL/min', tfg_60_30: 'ClCr ≥ 45 sem ajuste; ClCr 30–45 apenas com cautela + profilaxia com ácido folínico',
-      tfg_30_15: 'Contraindicado (ClCr < 30 — toxicidade hematológica potencialmente fatal)', tfg_lt_15: 'Contraindicado',
+      normal: 'Dose plena se ClCr ≥ 45 mL/min', tfg_60_30: 'ClCr ≥ 45 mL/min: sem ajuste. ClCr < 45 mL/min: NÃO administrar',
+      tfg_30_15: 'Contraindicado (ClCr < 45 — toxicidade hematológica potencialmente fatal)', tfg_lt_15: 'Contraindicado',
       dialisavel: false,
     },
     interacoes_importantes: [
@@ -375,24 +403,29 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
   },
   {
     id: 'metotrexato-onco',
+    indicacao_contexto: 'Quimioterapia em alta dose (oncologia)',
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir', child_c: 'Contraindicado (hepatotoxicidade)' },
     molecula: 'metotrexato',
-    nome_generico: 'Metotrexato (Alta Dose)',
+    nome_generico: 'Metotrexato (ONCOLÓGICO — Alta Dose)',
     sinonimos: ['MTX-AD', 'MTX alta dose', 'metotrexato HD', 'leucovorin resgate'],
     categoria: 'oncologia',
     classe: 'Antimetabólito — inibidor de DHFR',
     indicacoes_principais: ['Linfoma de SNC / Linfoma de Burkitt', 'Leucemia linfoblástica aguda (LLA)', 'Osteossarcoma (protocolo MAP)', 'Linfoma difuso de grandes células B (RCHOP + MTX-AD)'],
     dose_adulto: {
       habitual: 'Alta dose: 1000–8000 mg/m² IV em infusão de 4–24h (protocolo-dependente)',
-      max: '8000 mg/m²/ciclo',
+      max: 'Osteossarcoma: 12 g/m² (máximo 20 g por dose), em 4 h; demais conforme protocolo',
       unidade: 'mg/m²',
       via: 'IV',
       frequencias: ['A cada 14–21 dias (protocolo-dependente)'],
       instrucoes: 'LEUCOVORIN RESGATE OBRIGATÓRIO: 15 mg IV/VO 6/6h a partir de 24h do início de MTX. Alcalinização urinária (bicarbonato IV): pH urinário > 7 antes e durante infusão. Hidratação: 3 L/m²/dia. Monitorar nível sérico de MTX às 24h, 48h, 72h.',
     },
-    contraindicacoes_rapidas: ['Derrame pleural / ascite significativa (third space — retarda eliminação)', 'ClCr < 60 mL/min', 'Gravidez', 'Disfunção hepática grave'],
+    esquemas: [
+      { rotulo: 'NÃO ONCOLÓGICO — psoríase grave: dose baixa, UMA VEZ POR SEMANA', via: 'IM', habitual: '10–25 mg', max: '25 mg por semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'DOSE ÚNICA SEMANAL, nunca diária (uso diário por engano é fatal). Definir e escrever o dia da semana na receita.', fonte: 'https://consultaremedios.com.br/metotrexato/bula' },
+      { rotulo: 'NÃO ONCOLÓGICO — artrite reumatoide: dose inicial, UMA VEZ POR SEMANA', via: 'IM', habitual: '7,5 mg', max: '20 mg por semana', unidade: 'mg', frequencias: ['1x/semana'], instrucoes: 'DOSE ÚNICA SEMANAL, nunca diária (uso diário por engano é fatal). Acima de 20 mg por semana aumentam as reações graves.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=80bf0ef0-819d-478d-a846-cfa689a575bc' },
+    ],
+    contraindicacoes_rapidas: ['Formulação COM CONSERVANTE (álcool benzílico) em alta dose ou por via intratecal', 'Derrame pleural / ascite significativa (third space — retarda eliminação)', 'ClCr < 60 mL/min', 'Gravidez', 'Disfunção hepática grave'],
     ajuste_renal: {
-      normal: 'Dose plena (ClCr ≥ 60 mL/min)', tfg_60_30: 'Reduzir dose e monitorar nível sérico de MTX + hidratação/alcalinização',
+      normal: 'Dose plena (ClCr ≥ 60 mL/min)', tfg_60_30: 'Alta dose CONTRAINDICADA neste cadastro se ClCr < 60 mL/min; qualquer exceção é decisão do especialista',
       tfg_30_15: 'Contraindicado — eliminação renal, risco de toxicidade grave (mielo/mucosite)', tfg_lt_15: 'Contraindicado (antídoto: glucarpidase)',
       dialisavel: false,
     },
@@ -403,6 +436,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'cisplatina', severidade: 'moderada', descricao: 'Nefrotóxica → reduz eliminação de MTX → toxicidade' },
     ],
     alertas_especiais: [
+      '🚨 CADASTRO ONCOLÓGICO: as doses em g/m² são só de quimioterapia. Em artrite reumatoide e psoríase a dose é BAIXA e 1 VEZ POR SEMANA; uso DIÁRIO por engano já causou toxicidade FATAL',
+      '⚠ Alta dose e via intratecal exigem formulação SEM conservante',
       '⚠ PROTOCOLO ESTRITO: MTX-AD requer leucovorin resgate + alcalinização + níveis séricos seriados',
       '⚠ THIRD-SPACE: derrame pleural ou ascite retarda eliminação — drenar antes se volumosos',
       'Mucosites graves: tratar com morfina + leucovorin reforçado',
@@ -433,10 +468,17 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['A cada 21 dias'],
       instrucoes: 'Administrar em veia calibrosa ou cateter central (vesicante grave). Urina avermelhada nas primeiras 24–48h — normal. ECG e ecocardiograma pré-tratamento.',
     },
+    esquemas: [
+      { rotulo: 'Mama adjuvante — com ciclofosfamida (4 ciclos)', via: 'IV', habitual: '60 mg/m²', max: 'Cumulativa: 450–550 mg/m²', unidade: 'mg/m²', frequencias: ['A cada 21 dias'], instrucoes: 'Vesicante: acesso seguro. Conferir a dose cumulativa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ae80bd3a-b99a-4e01-a444-b9d05687f00e' },
+      { rotulo: 'Agente único', via: 'IV', habitual: '60–75 mg/m²', max: 'Cumulativa: 450–550 mg/m²', unidade: 'mg/m²', frequencias: ['A cada 21 dias'], instrucoes: 'Vesicante: acesso seguro. Conferir a dose cumulativa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ae80bd3a-b99a-4e01-a444-b9d05687f00e' },
+    ],
     contraindicacoes_rapidas: [
+      'Insuficiência miocárdica grave',
+      'Mielossupressão grave persistente',
+      'Insuficiência hepática grave (Child-Pugh C ou bilirrubina > 5 mg/dL)',
       'Dose cumulativa > 550 mg/m² (risco de cardiomiopatia irreversível)',
       'Fração de ejeção < 45%',
-      'IAM recente (< 1 mês)',
+      'IAM nas últimas 4–6 semanas',
       'Irradiação cardíaca prévia significativa',
     ],
     interacoes_importantes: [
@@ -446,16 +488,15 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     ],
     alertas_especiais: [
       '⚠ CARDIOTOXICIDADE: cumulativa e potencialmente irreversível. Dose total máx: 450–550 mg/m². ECO antes e durante.',
-      '⚠ VESICANTE GRAVE: extravasamento causa necrose tecidual — usar cateter central. Antídoto: dexrazoxano tópico.',
+      '⚠ VESICANTE GRAVE: extravasamento causa necrose tecidual — usar cateter central. No extravasamento: parar, aspirar pelo acesso, elevar o membro, gelo 15 min 4×/dia por 3 dias e, em adultos, considerar dexrazoxano (sistêmico, NÃO tópico).',
       'Alopecia: universal',
-      'DOXIL (lipossomal): dose máx diferente (500 mg/m²); menos cardiotóxica; SMP frequente',
+      '⚠ NÃO INTERCAMBIÁVEL com doxorrubicina LIPOSSOMAL (Caelyx/Doxil): doses próprias, não usar as deste cadastro',
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
     ajuste_hepatico: { child_a: 'Bilirrubina 1,2–3 mg/dL: reduzir 50%', child_b: 'Bilirrubina 3–5 mg/dL: reduzir 75%', child_c: 'Bilirrubina > 5 mg/dL: CONTRAINDICADO' },
     marcas: [
       { nome: 'Adriamicina (genérico)', laboratorio: 'Várias', concentracoes: ['2 mg/mL'], formas: ['Solução injetável IV'] },
-      { nome: 'Doxil / Caelyx', laboratorio: 'Janssen', concentracoes: ['2 mg/mL (lipossomal)'], formas: ['Concentrado IV lipossomal'] },
     ],
   },
 
@@ -489,6 +530,10 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['A cada 21 dias (200 mg)', 'A cada 42 dias (400 mg)'],
       instrucoes: 'Dose plana (não por peso/m²). Infundir em 30 min com filtro 0,2–5 µm. Pré-medicar apenas se reação de infusão prévia. Monitorar irAE após cada ciclo.',
     },
+    esquemas: [
+      { rotulo: 'Adulto — a cada 3 semanas', via: 'IV', habitual: '200 mg', max: '200 mg por dose', unidade: 'mg', frequencias: ['A cada 21 dias'], instrucoes: 'Dose fixa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=9333c79b-d487-4538-a9f0-71b91a02b287' },
+      { rotulo: 'Adulto — a cada 6 semanas', via: 'IV', habitual: '400 mg', max: '400 mg por dose', unidade: 'mg', frequencias: ['A cada 42 dias'], instrucoes: 'Dose fixa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=9333c79b-d487-4538-a9f0-71b91a02b287' },
+    ],
     contraindicacoes_rapidas: [
       'Doença autoimune ativa grave (lúpus ativo, colite ulcerativa ativa, esclerose múltipla)',
       'Transplante de órgão sólido (risco de rejeição)',
@@ -526,13 +571,20 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       unidade: 'mg',
       via: 'IV',
       frequencias: ['A cada 14 dias', 'A cada 28 dias'],
-      instrucoes: 'Dose plana. Infundir em 30–60 min com filtro. Combinação com ipilimumabe: nivolumabe 1 mg/kg + ipilimumabe 3 mg/kg q3w × 4 → nivolumabe 480 mg q4w.',
+      instrucoes: 'Dose plana. Infundir em 30–60 min com filtro. Combinação com ipilimumabe DEPENDE DO TUMOR: MELANOMA nivolumabe 1 mg/kg + ipilimumabe 3 mg/kg; CARCINOMA RENAL nivolumabe 3 mg/kg + ipilimumabe 1 mg/kg (ambos a cada 3 semanas × 4), depois nivolumabe 240 mg a cada 2 semanas ou 480 mg a cada 4 semanas.',
     },
+    esquemas: [
+      { rotulo: 'Monoterapia ou manutenção — a cada 2 semanas', via: 'IV', habitual: '240 mg', max: '240 mg por dose', unidade: 'mg', frequencias: ['A cada 14 dias'], instrucoes: 'Dose fixa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f570b9c4-6846-4de2-abfa-4d0a4ae4e394' },
+      { rotulo: 'Monoterapia ou manutenção — a cada 4 semanas', via: 'IV', habitual: '480 mg', max: '480 mg por dose', unidade: 'mg', frequencias: ['A cada 28 dias'], instrucoes: 'Dose fixa.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f570b9c4-6846-4de2-abfa-4d0a4ae4e394' },
+      { rotulo: 'MELANOMA — indução com ipilimumabe 3 mg/kg', via: 'IV', habitual: '1 mg/kg', max: '4 doses', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], instrucoes: '4 doses, no mesmo dia do ipilimumabe; depois, manutenção.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f570b9c4-6846-4de2-abfa-4d0a4ae4e394' },
+      { rotulo: 'CARCINOMA RENAL — indução com ipilimumabe 1 mg/kg', via: 'IV', habitual: '3 mg/kg', max: '4 doses', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], instrucoes: '4 doses, no mesmo dia do ipilimumabe; depois, manutenção.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f570b9c4-6846-4de2-abfa-4d0a4ae4e394' },
+    ],
     contraindicacoes_rapidas: ['Doença autoimune ativa', 'Gravidez', 'Transplante de órgão sólido'],
     interacoes_importantes: [
       { com: 'ipilimumabe', severidade: 'moderada', descricao: 'Combinação: ↑↑ eficácia e ↑↑ irAE (23% grau 3–4 vs 7% monoterapia)' },
     ],
     alertas_especiais: [
+      '⚠ COM IPILIMUMABE: as doses se INVERTEM entre melanoma (nivo 1 + ipi 3 mg/kg) e carcinoma renal (nivo 3 + ipi 1 mg/kg)',
       '⚠ irAE: mesmo perfil que pembrolizumabe — monitorar em cada ciclo',
       'Combinação nivolumabe + ipilimumabe: toxicidade imune mais frequente e grave',
       'Hiperprogessão: raro, mais descrito em pacientes MDM2/MDM4 amplificado, EGFR mutado',
@@ -550,21 +602,27 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     sinonimos: ['Yervoy', 'anti-CTLA-4', 'ipi'],
     categoria: 'oncologia',
     classe: 'Inibidor de checkpoint imune — anti-CTLA-4 (IgG1 humano)',
-    indicacoes_principais: ['Melanoma avançado (1ª linha, combinado com nivolumabe)', 'CCR (+ nivolumabe)', 'CPNPC (+ nivolumabe)'],
+    indicacoes_principais: ['Melanoma avançado (1ª linha, combinado com nivolumabe)', 'Carcinoma de células renais (+ nivolumabe)', 'Câncer colorretal MSI-H/dMMR (+ nivolumabe)', 'CPNPC (+ nivolumabe)'],
     dose_adulto: {
-      habitual: '3 mg/kg IV q3w × 4 (melanoma) | 1 mg/kg IV q6w (manutenção com nivolumabe)',
+      habitual: 'Melanoma: 3 mg/kg a cada 21 dias × 4 | Carcinoma renal: 1 mg/kg a cada 21 dias × 4 | CPNPC: 1 mg/kg a cada 6 semanas',
       max: '3 mg/kg/dose',
       unidade: 'mg/kg',
       via: 'IV',
       frequencias: ['A cada 21 dias × 4 doses (indução)'],
-      instrucoes: 'Infundir em 90 min. NÃO administrar em bolus. Combinação com nivolumabe: nivo 1 mg/kg + ipi 3 mg/kg q3w × 4 ciclos.',
+      instrucoes: 'Infundir em 90 min. NÃO administrar em bolus. Combinação DEPENDE DO TUMOR: MELANOMA ipilimumabe 3 mg/kg + nivolumabe 1 mg/kg; CARCINOMA RENAL ipilimumabe 1 mg/kg + nivolumabe 3 mg/kg (ambos a cada 3 semanas × 4).',
     },
+    esquemas: [
+      { rotulo: 'MELANOMA', via: 'IV', habitual: '3 mg/kg', max: '4 doses', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], instrucoes: '4 doses. Com nivolumabe 1 mg/kg quando em combinação.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2265ef30-253e-11df-8a39-0800200c9a66' },
+      { rotulo: 'CARCINOMA RENAL — com nivolumabe 3 mg/kg', via: 'IV', habitual: '1 mg/kg', max: '4 doses', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], instrucoes: '4 doses, logo após o nivolumabe.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2265ef30-253e-11df-8a39-0800200c9a66' },
+      { rotulo: 'CPNPC — com nivolumabe 360 mg a cada 3 semanas', via: 'IV', habitual: '1 mg/kg', max: '1 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 42 dias'], instrucoes: 'Conferir a indicação e a quimioterapia associada.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2265ef30-253e-11df-8a39-0800200c9a66' },
+    ],
     contraindicacoes_rapidas: ['Doença autoimune ativa grave', 'Transplante de órgão', 'Gravidez'],
     interacoes_importantes: [
       { com: 'Corticosteroides sistêmicos / imunossupressores (basais)', severidade: 'moderada', descricao: 'Evitar ANTES de iniciar — podem reduzir a eficácia antitumoral (inibem ativação de linfócitos T). Após início, podem ser usados para tratar irAE sem prejuízo aparente da eficácia' },
       { com: 'Outros inibidores de checkpoint (ex.: nivolumabe)', severidade: 'grave', descricao: 'Combinação ↑ substancialmente a incidência e gravidade de eventos adversos imunomediados' },
     ],
     alertas_especiais: [
+      '⚠ DOSE POR TUMOR: 3 mg/kg no melanoma, 1 mg/kg no carcinoma renal — trocar triplica a dose',
       '⚠ irAE MAIS GRAVE que anti-PD-1: colite (30–40%), hepatite, hipofisit',
       '⚠ DOSE DEPENDENTE DE irAE: 10 mg/kg (não aprovado) tem toxicidade proibitiva',
       'Infliximabe para colite grau 3–4 (anti-TNF)',
@@ -583,15 +641,22 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     sinonimos: ['MabThera', 'Rituxan', 'anti-CD20', 'R-CHOP'],
     categoria: 'oncologia',
     classe: 'Anticorpo monoclonal — anti-CD20 (IgG1 quimérico)',
-    indicacoes_principais: ['Linfoma não-Hodgkin de células B (DLBCL, FL, MCL)', 'LLC', 'Artrite reumatoide refratária', 'Granulomatose com poliangiite (GPA)', 'Penfigoide bolhoso'],
+    indicacoes_principais: ['Linfoma não-Hodgkin de células B (DLBCL, FL, MCL)', 'LLC', 'Artrite reumatoide refratária', 'Granulomatose com poliangiite (GPA)', 'Pênfigo vulgar moderado a grave'],
     dose_adulto: {
-      habitual: '375 mg/m² IV (linfoma) | 500 mg IV (CLL, 2° ciclo em diante)',
-      max: '375 mg/m²/ciclo',
+      habitual: 'Linfoma: 375 mg/m² | LLC: 375 mg/m² no 1º ciclo e 500 mg/m² nos ciclos 2–6 | Artrite reumatoide e pênfigo vulgar: 1000 mg (dose fixa), 2 infusões com 14 dias de intervalo',
+      max: 'Linfoma: 375 mg/m² | LLC: 500 mg/m² (ciclos 2–6) | AR e pênfigo: 1000 mg por infusão',
       unidade: 'mg/m²',
       via: 'IV',
       frequencias: ['D1 de cada ciclo (R-CHOP: q21d)', 'Manutenção: 375 mg/m² q2–3 meses'],
       instrucoes: 'PRÉ-MEDICAÇÃO 30 min antes: paracetamol 1g + difenidramina 50 mg IV ± dexametasona 8 mg IV. Iniciar infusão lenta (50 mg/h) → aumentar 50 mg/h a cada 30 min (máx 400 mg/h). Monitorar reação de infusão.',
     },
+    esquemas: [
+      { rotulo: 'LLC — 1º ciclo', via: 'IV', habitual: '375 mg/m²', max: '375 mg/m²', unidade: 'mg/m²', frequencias: ['Dose única'], instrucoes: 'Somente no 1º ciclo, com quimioterapia.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b172773b-3905-4a1c-ad95-bab4b6126563' },
+      { rotulo: 'LLC — ciclos 2 a 6', via: 'IV', habitual: '500 mg/m²', max: '500 mg/m² por ciclo', unidade: 'mg/m²', frequencias: ['A cada 28 dias'], instrucoes: '500 mg por METRO QUADRADO, não 500 mg fixos.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b172773b-3905-4a1c-ad95-bab4b6126563' },
+      { rotulo: 'Granulomatose com poliangiite / poliangiite microscópica', via: 'IV', habitual: '375 mg/m²', max: '4 doses', unidade: 'mg/m²', frequencias: ['1x/semana'], instrucoes: '4 semanas, com glicocorticoide.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b172773b-3905-4a1c-ad95-bab4b6126563' },
+      { rotulo: 'Artrite reumatoide', via: 'IV', habitual: '1000 mg', max: '2 infusões por curso', unidade: 'mg', frequencias: ['A cada 14 dias'], instrucoes: 'SOMENTE 2 infusões por curso. Repetir curso não antes de 16 semanas.', fonte: 'https://consultaremedios.com.br/mabthera/bula' },
+      { rotulo: 'Pênfigo vulgar — início', via: 'IV', habitual: '1000 mg', max: '2 infusões', unidade: 'mg', frequencias: ['A cada 14 dias'], instrucoes: 'SOMENTE 2 infusões, com glicocorticoide.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b172773b-3905-4a1c-ad95-bab4b6126563' },
+    ],
     contraindicacoes_rapidas: [
       'HBsAg+ ou anti-HBc+ sem profilaxia com antiviral (reativação de HBV)',
       'Infecção ativa grave',
@@ -611,7 +676,11 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'MabThera', laboratorio: 'Roche', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
-      { nome: 'Riabni / Ruxience (biossimilar)', laboratorio: 'Pfizer/Amgen', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Ruxience (biossimilar)', laboratorio: 'Pfizer', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Riabni (biossimilar)', laboratorio: 'Amgen', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Truxima (biossimilar)', laboratorio: 'Celltrion', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Riximyo (biossimilar)', laboratorio: 'Sandoz', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Vivaxxia (biossimilar)', laboratorio: 'Libbs', concentracoes: ['10 mg/mL'], formas: ['Concentrado IV'] },
     ],
   },
 
@@ -620,8 +689,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
   // ══════════════════════════════════════════════════════════
   {
     id: 'imatinibe',
-    ajuste_renal: { normal: 'Dose padrão', tfg_60_30: 'ClCr 40–59: máx 600 mg/dia', tfg_30_15: 'ClCr 20–39: máx 400 mg/dia', tfg_lt_15: 'Cautela (exposição maior 1,5–2x)', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Reduzir', child_c: 'Reduzir (CYP3A4)' },
+    ajuste_renal: { normal: 'Dose padrão', tfg_60_30: 'ClCr 40–59: máx 600 mg/dia', tfg_30_15: 'ClCr 20–39: iniciar com 50% da dose; não exceder 400 mg/dia', tfg_lt_15: 'Cautela (exposição maior 1,5–2x)', dialisavel: false },
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: '400 mg/dia (leve a moderada)', child_c: '300 mg/dia' },
     molecula: 'imatinibe',
     nome_generico: 'Imatinibe',
     sinonimos: ['Gleevec', 'Glivec', 'STI571', 'inibidor BCR-ABL', 'GIST', 'LMC'],
@@ -634,8 +703,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       unidade: 'mg',
       via: 'VO',
       frequencias: ['1–2×/dia com refeição'],
-      instrucoes: 'Tomar com refeição e copo de água grande. 400 mg: dose única manhã. 600–800 mg: 400 mg manhã + restante à noite.',
+      instrucoes: 'Tomar com refeição e copo de água grande. 400 mg ou 600 mg: 1 vez ao dia. 800 mg: 400 mg 2 vezes ao dia.',
     },
+    esquemas: [
+      { rotulo: 'LMC fase crônica ou GIST', via: 'VO', habitual: '400 mg', max: '800 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com refeição e copo grande de água.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=211ef2da-2868-4a77-8055-1cb2cd78e24b' },
+      { rotulo: 'LMC fase acelerada ou blástica; LLA Ph+', via: 'VO', habitual: '600 mg', max: '800 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com refeição e copo grande de água.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=211ef2da-2868-4a77-8055-1cb2cd78e24b' },
+    ],
     contraindicacoes_rapidas: ['Gravidez (especialmente 1T)', 'Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'varfarina', severidade: 'grave', descricao: 'Inibe CYP2C9 → ↑↑ INR. Usar HBPM em vez de varfarina se anticoagulação necessária.' },
@@ -676,6 +749,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['A cada 21 dias (q3w)', 'A cada 7 dias (q1w): 4 mg/kg ataque → 2 mg/kg manutenção'],
       instrucoes: 'Dose de ataque: infundir em 90 min. Manutenção: 30 min se 1ª dose bem tolerada. Formulação SC (600 mg): 5 min em abdome — muito mais conveniente. Monitorar FEVE antes e a cada 3 meses.',
     },
+    esquemas: [
+      { rotulo: 'A cada 3 semanas — dose de ATAQUE', via: 'IV', habitual: '8 mg/kg', max: '8 mg/kg', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Infundir em 90 min.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=492dbdb2-077e-4064-bff3-372d6af0a7a2' },
+      { rotulo: 'A cada 3 semanas — manutenção', via: 'IV', habitual: '6 mg/kg', max: '6 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], instrucoes: 'Iniciar 3 semanas após o ataque.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=492dbdb2-077e-4064-bff3-372d6af0a7a2' },
+      { rotulo: 'Semanal — dose de ATAQUE (mama)', via: 'IV', habitual: '4 mg/kg', max: '4 mg/kg', unidade: 'mg/kg', frequencias: ['Dose única'], instrucoes: 'Infundir em 90 min.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=492dbdb2-077e-4064-bff3-372d6af0a7a2' },
+      { rotulo: 'Semanal — manutenção (mama)', via: 'IV', habitual: '2 mg/kg', max: '2 mg/kg por dose', unidade: 'mg/kg', frequencias: ['1x/semana'], instrucoes: 'Infundir em 30 min.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=492dbdb2-077e-4064-bff3-372d6af0a7a2' },
+    ],
     contraindicacoes_rapidas: [
       'FEVE < 45% ou sintomas de IC',
       'Uso concomitante com antraciclinas (cardiotoxicidade aditiva)',
@@ -685,6 +764,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'paclitaxel', severidade: 'leve', descricao: 'Combinação sinérgica — HP (pertuzumabe + trastuzumabe + taxano)' },
     ],
     alertas_especiais: [
+      '⚠ NÃO CONFUNDIR com trastuzumabe ENTANSINA nem DERUXTECANA: são outros fármacos, com doses muito diferentes',
+      '⚠ A formulação IV não pode ser aplicada SC nem em bolus; diluir só em SF 0,9% (NÃO usar glicose 5%)',
       '⚠ CARDIOTOXICIDADE: diferente da antraciclina — geralmente reversível. Monitorar FEVE q3m.',
       '⚠ Testar HER2 obrigatoriamente (IHQ 3+ ou FISH amplificado) antes de prescrever',
       'Reação de infusão: 1ª dose (40%) — quase inexistente com formulação SC',
@@ -695,6 +776,9 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'Herceptin IV', laboratorio: 'Roche', concentracoes: ['21 mg/mL reconst.'], formas: ['Pó liofilizado IV'] },
+      { nome: 'Hermab®', laboratorio: 'Eurofarma', concentracoes: ['21 mg/mL reconst.'], formas: ['Pó liofilizado IV 150 mg e 440 mg'], lab_id: 'eurofarma', verificado: true },
+      { nome: 'Zedora', laboratorio: 'Libbs', concentracoes: ['150 mg', '440 mg'], formas: ['Pó liofilizado IV'] },
+      { nome: 'Kanjinti', laboratorio: 'Amgen', concentracoes: ['150 mg', '440 mg'], formas: ['Pó liofilizado IV'] },
       { nome: 'Herceptin SC', laboratorio: 'Roche', concentracoes: ['120 mg/mL (5 mL)'], formas: ['Solução SC'] },
     ],
     guidelines_referencia: ['ASCO 2023', 'ESMO 2023'],
@@ -711,12 +795,19 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     indicacoes_principais: ['CCR metastático (FOLFOX/IFL + bevacizumabe)', 'CPNPC não escamoso', 'Câncer de ovário (1ª linha + platina)', 'Carcinoma renal (1ª linha + IFN)', 'Glioblastoma multiforme (2ª linha)'],
     dose_adulto: {
       habitual: '5–15 mg/kg IV a cada 14–21 dias (protocolo-dependente)',
-      max: '15 mg/kg/dose (CCR)',
+      max: 'CPNPC e ovário: 15 mg/kg a cada 3 semanas | CCR: 5–10 mg/kg a cada 2 semanas ou 7,5 mg/kg a cada 3 semanas',
       unidade: 'mg/kg',
       via: 'IV',
       frequencias: ['A cada 14 dias (biossemanal, CCR)', 'A cada 21 dias (q3w)'],
       instrucoes: '1ª dose: infundir em 90 min. 2ª dose se tolerada: 60 min. Doses seguintes: 30 min. NÃO sacudir o frasco. NÃO filtrar (perda de proteína).',
     },
+    esquemas: [
+      { rotulo: 'CCR metastático — com IFL', via: 'IV', habitual: '5 mg/kg', max: '5 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 14 dias'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=939b5d1f-9fb2-4499-80ef-0607aa6b114e' },
+      { rotulo: 'CCR metastático — com FOLFOX4', via: 'IV', habitual: '10 mg/kg', max: '10 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 14 dias'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=939b5d1f-9fb2-4499-80ef-0607aa6b114e' },
+      { rotulo: 'CPNPC — com carboplatina e paclitaxel', via: 'IV', habitual: '15 mg/kg', max: '15 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 21 dias'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=939b5d1f-9fb2-4499-80ef-0607aa6b114e' },
+      { rotulo: 'Glioblastoma recorrente', via: 'IV', habitual: '10 mg/kg', max: '10 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 14 dias'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=939b5d1f-9fb2-4499-80ef-0607aa6b114e' },
+      { rotulo: 'Carcinoma renal — com interferona alfa', via: 'IV', habitual: '10 mg/kg', max: '10 mg/kg por dose', unidade: 'mg/kg', frequencias: ['A cada 14 dias'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=939b5d1f-9fb2-4499-80ef-0607aa6b114e' },
+    ],
     contraindicacoes_rapidas: [
       'Cirurgia ≤ 28 dias antes ou planejada (comprometimento de cicatrização)',
       'Hemoptise grave recente',
@@ -739,7 +830,11 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'Avastin', laboratorio: 'Roche', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
-      { nome: 'Zirabev / Mvasi (biossimilar)', laboratorio: 'Pfizer / Amgen', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Zirabev (biossimilar)', laboratorio: 'Pfizer', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Mvasi (biossimilar)', laboratorio: 'Amgen', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Elovie (biossimilar)', laboratorio: 'Libbs', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Abevmy (biossimilar)', laboratorio: 'Mylan', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
+      { nome: 'Vegzelma (biossimilar)', laboratorio: 'Celltrion', concentracoes: ['25 mg/mL'], formas: ['Concentrado IV'] },
     ],
   },
   {
@@ -753,12 +848,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Inibidor de EGFR 3ª geração (ITK) — EGFR mutado e T790M',
     indicacoes_principais: ['CPNPC metastático com mutação EGFR exon 19 del ou L858R (1ª linha)', 'CPNPC após progressão em EGFR ITK 1ª/2ª geração com T790M (2ª linha)', 'CPNPC adjuvante com EGFR mutado (pós-ressecção)'],
     dose_adulto: {
-      habitual: '80 mg/dia VO | 40 mg/dia se toxicidade grau 3 inaceitável',
+      habitual: '80 mg',
       max: '80 mg/dia',
       unidade: 'mg',
       via: 'VO',
-      frequencias: ['1×/dia (com ou sem alimento)'],
-      instrucoes: 'Testar mutação EGFR (tissue ou ctDNA) antes. Pode diluir comprimido em água se disfagia. Monitorar ECG (QTc) em pacientes com HiQT de base.',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Com ou sem alimento. Reduzir para 40 mg/dia se toxicidade grau 3 inaceitável. Testar mutação EGFR (tissue ou ctDNA) antes. Pode diluir comprimido em água se disfagia. Monitorar ECG (QTc) em pacientes com HiQT de base.',
     },
     contraindicacoes_rapidas: ['Sem mutação EGFR ativante confirmada', 'QTc > 470 ms pré-tratamento', 'Gravidez'],
     interacoes_importantes: [
@@ -779,7 +874,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
   {
     id: 'palbociclibe',
     ajuste_renal: { normal: 'Dose padrão', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela (dados limitados)', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Reduzir (Child C)' },
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: '75 mg 1×/dia por 21 dias, seguidos de 7 dias de pausa' },
     molecula: 'palbociclibe',
     nome_generico: 'Palbociclibe',
     sinonimos: ['Ibrance', 'CDK4/6 inibidor', 'HR+ HER2- mama'],
@@ -787,12 +882,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Inibidor de CDK4/6',
     indicacoes_principais: ['Câncer de mama HR+ HER2- metastático (1ª linha + letrozol; 2ª linha + fulvestranto)'],
     dose_adulto: {
-      habitual: '125 mg/dia VO × 21 dias → 7 dias pausa (ciclo 28 dias)',
+      habitual: '125 mg',
       max: '125 mg/dia',
       unidade: 'mg',
       via: 'VO',
-      frequencias: ['1×/dia com alimento × 21 dias/ciclo'],
-      instrucoes: 'Tomar com alimento. Ciclo 28 dias: 21 ON + 7 OFF. Iniciar junto com inibidor de aromatase (letrozol ou anastrozol) ou fulvestranto.',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Tomar com alimento. POR 21 DIAS, seguidos de 7 dias de PAUSA (ciclo de 28 dias). Iniciar junto com inibidor de aromatase (letrozol ou anastrozol) ou fulvestranto.',
     },
     contraindicacoes_rapidas: ['Gravidez', 'Hipersensibilidade'],
     interacoes_importantes: [
@@ -824,12 +919,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Antagonista 5-HT3 de 2ª geração (meia-vida longa)',
     indicacoes_principais: ['Prevenção de náusea e vômito induzidos por quimioterapia (CINV) — fase aguda e tardia'],
     dose_adulto: {
-      habitual: '0,25 mg IV dose única (30 min antes da QT) ou 0,5 mg VO',
+      habitual: '0,25 mg',
       max: '0,25 mg/dose IV (não repetir em 7 dias)',
       unidade: 'mg',
       via: 'IV',
-      frequencias: ['Dose única por ciclo (meia-vida 40h — 2ª geração)'],
-      instrucoes: 'Administrar em bolus IV em 30 segundos. Única dose por ciclo (meia-vida 40h cobre fase tardia). Superior ao ondansetrona em controle tardio.',
+      frequencias: ['Dose única'],
+      instrucoes: 'Cerca de 30 min antes da QT, IV em 30 segundos. Única dose por ciclo (meia-vida 40h cobre fase tardia). Superior ao ondansetrona em controle tardio.',
     },
     contraindicacoes_rapidas: ['Hipersensibilidade a antagonistas 5-HT3'],
     interacoes_importantes: [
@@ -841,7 +936,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Aloxi', laboratorio: 'Eisai / Mundipharma', concentracoes: ['0,05 mg/mL (5 mL = 0,25 mg)'], formas: ['Solução injetável IV'] }],
+    marcas: [{ nome: 'Onicit®', laboratorio: 'MSD', concentracoes: ['0,05 mg/mL (5 mL = 0,25 mg)'], formas: ['Solução injetável IV'] }],
   },
   {
     id: 'aprepitanto',
@@ -861,6 +956,11 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['D1: 1h antes da QT | D2–D3: manhã'],
       instrucoes: 'Fosaprepitanto 150 mg IV é alternativa dose única D1 (dispensa comprimidos D2–D3). NEPA (netupitanto 300 mg + palonossetrona 0,5 mg): comprimido único antes da QT.',
     },
+    esquemas: [
+      { rotulo: 'ORAL — dia 1', via: 'VO', habitual: '125 mg', max: '125 mg/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: '1 h antes da QT.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=696f9e80-9cae-403b-de9e-078343ce4713' },
+      { rotulo: 'ORAL — dias 2 e 3', via: 'VO', habitual: '80 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Somente nos dias 2 e 3.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=696f9e80-9cae-403b-de9e-078343ce4713' },
+      { rotulo: 'FOSAPREPITANTO IV — dia 1', via: 'IV', habitual: '150 mg', max: '150 mg', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Substitui os 3 dias de via oral. Usar somente a apresentação injetável.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7375ab3f-a6fc-4601-9415-07b4f681cdef' },
+    ],
     contraindicacoes_rapidas: ['Uso com pimozida, cisaprida (inibição CYP3A4 → toxicidade cardíaca)'],
     interacoes_importantes: [
       { com: 'varfarina', severidade: 'grave', descricao: 'Inibe CYP3A4: ↑ varfarina e outros substratos — monitorar INR' },
@@ -868,7 +968,8 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'contraceptivos orais', severidade: 'moderada', descricao: 'Reduz eficácia de ACO — usar método de barreira adicional' },
     ],
     alertas_especiais: [
-      'Dexametasona com aprepitanto: reduzir dose da dex para 12 mg (D1) e 8 mg (D2–D4) — farmacocinética',
+      'Dexametasona com aprepitanto ORAL: 12 mg no D1 e 8 mg 1×/dia do D2 ao D4',
+      'Dexametasona com FOSAPREPITANTO 150 mg IV: 12 mg no D1, 8 mg no D2 e 8 mg 2×/dia no D3 e D4',
       'Fosaprepitanto: pró-fármaco IV — reações locais frequentes (dor no sítio de infusão)',
     ],
     uso_gestante: 'avaliar',
@@ -900,12 +1001,17 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['1×/dia até ANC > 10.000/mm³ ou pós-nadir'],
       instrucoes: 'Iniciar 24–72h após última dose de QT. NÃO administrar 24h antes ou no dia da QT. Continuar até nadir passado e ANC ≥ 2000/mm³ em recuperação. Refrigerar 2–8°C.',
     },
+    esquemas: [
+      { rotulo: 'Neutropenia após quimioterapia', via: 'SC', habitual: '5 mcg/kg', max: 'Conforme neutrófilos', unidade: 'mcg/kg', frequencias: ['1x/dia'], instrucoes: 'Não aplicar nas 24 h antes nem nas 24 h depois da QT.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=97cc73cc-b5b7-458a-a933-77b00523e193' },
+      { rotulo: 'Mobilização de células progenitoras', via: 'SC', habitual: '10 mcg/kg', max: '10 mcg/kg/dia', unidade: 'mcg/kg', frequencias: ['1x/dia'], instrucoes: 'Por 4 a 5 dias, conforme leucaférese.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=97cc73cc-b5b7-458a-a933-77b00523e193' },
+    ],
     contraindicacoes_rapidas: ['LMA/LMC em tratamento ativo (pode estimular células malignas)', 'Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'Quimioterápicos citotóxicos', severidade: 'grave', descricao: 'Não administrar nas 24h antes até 24h após a QT — precursores mieloides em proliferação ficam mais sensíveis à citotoxicidade (piora a neutropenia)' },
       { com: 'Lítio', severidade: 'moderada', descricao: 'Pode potencializar a liberação de neutrófilos — usar com cautela e monitorar leucograma' },
     ],
     alertas_especiais: [
+      '⚠ VOLUME: 300 mcg podem vir em 0,5 mL (seringa, 600 mcg/mL) ou em 1 mL (frasco, 300 mcg/mL). Conferir a concentração',
       'Dor óssea: tratamento com paracetamol ± loratadina',
       'Ruptura esplênica rara — dor abdominal esquerda nova: investigar',
       'Mobilização de stem cells: doses mais altas (10 mcg/kg/dia) por 4–5 dias',
@@ -914,8 +1020,10 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
     marcas: [
-      { nome: 'Neupogen', laboratorio: 'Amgen', concentracoes: ['300 mcg/mL (1 mL)', '480 mcg/1,6 mL'], formas: ['Solução SC'] },
-      { nome: 'Granulokine / Filgrastim (biossimilar)', laboratorio: 'Ratiopharm/Teva', concentracoes: ['300 mcg', '480 mcg'], formas: ['Solução SC'] },
+      { nome: 'Granulokine®', laboratorio: 'Amgen', concentracoes: ['300 mcg/mL', '300 mcg/0,5 mL'], formas: ['Frasco-ampola 1 mL', 'Seringa preenchida 0,5 mL'] },
+      { nome: 'Fiprima®', laboratorio: 'Eurofarma', concentracoes: ['300 mcg/mL', '300 mcg/0,5 mL'], formas: ['Frasco-ampola 1 mL (adulto e pediátrico)', 'Seringa preenchida 0,5 mL (somente adulto)'], lab_id: 'eurofarma', verificado: true },
+      { nome: 'Tevagrastim (biossimilar)', laboratorio: 'Teva', concentracoes: ['300 mcg/0,5 mL'], formas: ['Seringa preenchida 0,5 mL'] },
+      { nome: 'Filgrastine (biossimilar)', laboratorio: 'Blau', concentracoes: ['300 mcg/mL'], formas: ['Frasco-ampola 1 mL'] },
     ],
   },
   {
@@ -929,12 +1037,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Fator de crescimento de granulócitos peguilado (meia-vida prolongada)',
     indicacoes_principais: ['Profilaxia de neutropenia febril pós-QT (primária e secundária) em adultos'],
     dose_adulto: {
-      habitual: '6 mg SC — dose única por ciclo',
+      habitual: '6 mg',
       max: '6 mg/dose',
       unidade: 'mg',
       via: 'SC',
-      frequencias: ['Dose única 24–72h após última dose de QT por ciclo'],
-      instrucoes: 'Dose fixa (não depende do peso). 1 injeção por ciclo. NÃO usar em ciclos < 14 dias (overlap com próximo ciclo). Dispositivo On-Body Injector (OBI): injeção automática 27h após fixação — conveniência hospitalar/domiciliar.',
+      frequencias: ['Dose única'],
+      instrucoes: 'Uma dose POR CICLO, 24–72 h após a QT; não aplicar entre 14 dias antes e 24 h depois da QT. Dose fixa (não depende do peso). 1 injeção por ciclo. NÃO usar em ciclos < 14 dias (overlap com próximo ciclo). Dispositivo On-Body Injector (OBI): injeção automática 27h após fixação — conveniência hospitalar/domiciliar.',
     },
     contraindicacoes_rapidas: ['Ciclos de QT < 14 dias', 'Hipersensibilidade'],
     interacoes_importantes: [
@@ -949,7 +1057,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
     marcas: [
-      { nome: 'Neulasta', laboratorio: 'Amgen', concentracoes: ['10 mg/mL (0,6 mL = 6 mg)'], formas: ['Seringa pré-cheia SC'] },
+      { nome: 'Neulastim®', laboratorio: 'Amgen', concentracoes: ['10 mg/mL (0,6 mL = 6 mg)'], formas: ['Seringa pré-cheia SC'] },
       { nome: 'Fulphila / Ziextenzo (biossimilar)', laboratorio: 'Mylan / Sandoz', concentracoes: ['10 mg/mL'], formas: ['Seringa pré-cheia SC'] },
     ],
   },
@@ -973,7 +1081,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       unidade: 'mg',
       via: 'IV',
       frequencias: ['3 doses no dia da ifosfamida: 0h, 4h e 8h'],
-      instrucoes: 'Dose: 20% do peso de ifosfamida em cada bolus × 3. Exemplo: ifosfamida 2 g/m² → mesna 400 mg/m² em 3 × IV. Mesna VO disponível: 40% da dose IV (biodisponibilidade ~50%).',
+      instrucoes: 'Dose: 20% do peso de ifosfamida em cada bolus × 3. Exemplo: ifosfamida 2 g/m² → mesna 400 mg/m² em 3 × IV. Esquema IV + VO: bolus IV de 20% da dose de ifosfamida em 0 h; depois comprimidos, CADA dose oral = 40% da dose de IFOSFAMIDA (não da mesna IV), 2 h e 6 h após.',
     },
     contraindicacoes_rapidas: ['Hipersensibilidade'],
     interacoes_importantes: [
@@ -988,10 +1096,11 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    marcas: [{ nome: 'Uromitexan', laboratorio: 'Baxter', concentracoes: ['100 mg/mL (10 mL = 1 g)'], formas: ['Ampola IV'] }],
+    marcas: [{ nome: 'Mitexan®', laboratorio: 'Baxter', concentracoes: ['100 mg/mL (4 mL = 400 mg)', '400 mg', '600 mg'], formas: ['Ampola IV 4 mL', 'Comprimido revestido'] }],
   },
   {
     id: 'alopurinol-onco',
+    indicacao_contexto: 'Profilaxia da síndrome de lise tumoral (oncologia)',
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Reduzir/monitorar' },
     molecula: 'alopurinol',
     nome_generico: 'Alopurinol (Profilaxia SLT)',
@@ -1007,6 +1116,9 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       frequencias: ['1–3×/dia', 'Iniciar 24–48h antes da QT'],
       instrucoes: 'Iniciar 24–48h antes da QT. Beber ≥ 2 L/dia. Monitorar ácido úrico, creatinina, eletrólitos.',
     },
+    esquemas: [
+      { rotulo: 'Gota — dose inicial', via: 'VO', habitual: '100 mg', max: '900 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Após as refeições. Aumentar conforme o ácido úrico.', fonte: 'https://consultaremedios.com.br/zyloric/bula' },
+    ],
     contraindicacoes_rapidas: ['Hipersensibilidade (DRESS/SJS graves, principalmente em HLA-B*58:01 — populações asiáticas)'],
     ajuste_renal: {
       normal: '300 mg/dia', tfg_60_30: 'ClCr 30–60: iniciar 200 mg/dia',
@@ -1043,22 +1155,27 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       unidade: 'mg',
       via: 'IV',
       frequencias: ['6/6h (resgate padrão)', '3/3h (toxicidade grave)'],
-      instrucoes: 'Nível MTX ≤ 0,1 µmol/L às 48h: suspender leucovorin. Nível > 1 µmol/L às 48h: aumentar para 100–150 mg IV 3/3h. Potencialização de 5-FU: leucovorin 200–400 mg/m² IV antes do bolus de 5-FU (FOLFOX/FOLFIRI).',
+      instrucoes: 'Manter o resgate até MTX < 0,05 µmol/L. Escalonar para 150 mg IV 3/3h se MTX ≥ 50 µmol/L às 24 h, ≥ 5 µmol/L às 48 h, ou aumento de 100% da creatinina em 24 h. Velocidade IV máxima: 160 mg/min. Potencialização de 5-FU: leucovorin 200–400 mg/m² IV antes do bolus de 5-FU (FOLFOX/FOLFIRI).',
     },
-    contraindicacoes_rapidas: ['Anemia perniciosa (pode mascarar diagnóstico)'],
+    esquemas: [
+      { rotulo: 'Resgate de MTX em alta dose — eliminação normal', via: 'IV', habitual: '15 mg', max: 'Conforme nível de MTX', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'Iniciar 24 h após o INÍCIO da infusão de MTX; 10 doses (60 h) e até MTX < 0,05 µmol/L.', fonte: 'Genéricos Eurofarma__bula-folinato-de-calcio-profissional.txt' },
+      { rotulo: 'Resgate de MTX — eliminação muito retardada ou lesão renal aguda', via: 'IV', habitual: '150 mg', max: 'Conforme nível de MTX', unidade: 'mg', frequencias: ['3/3h'], instrucoes: 'Se MTX ≥ 50 µmol/L às 24 h, ≥ 5 µmol/L às 48 h ou creatinina +100% em 24 h. Quando MTX < 1 µmol/L, reduzir conforme a bula. Máximo 160 mg/min.', fonte: 'Genéricos Eurofarma__bula-folinato-de-calcio-profissional.txt' },
+    ],
+    contraindicacoes_rapidas: ['VIA INTRATECAL: PROIBIDA (potencialmente fatal)', 'Hipersensibilidade', 'Anemia perniciosa ou megaloblástica por deficiência de B12 (pode mascarar diagnóstico)'],
     interacoes_importantes: [
       { com: 'metotrexato', severidade: 'moderada', descricao: 'Antagonismo intencional (resgate); NÃO administrar junto ou antes (reduz eficácia do MTX)' },
       { com: 'fluorouracil', severidade: 'leve', descricao: 'Potencialização intencional em FOLFOX/FOLFIRI — sinergia' },
       { com: 'fenobarbital', severidade: 'moderada', descricao: 'Leucovorin pode reduzir eficácia do antiepiléptico' },
     ],
     alertas_especiais: [
+      '🚨 NUNCA administrar por via INTRATECAL',
       'RESGATE: iniciar EXATAMENTE 24h após início da infusão de MTX-AD — atraso aumenta toxicidade',
       'Monitorar nível sérico de MTX às 24, 48 e 72h',
       'Não confundir com ácido fólico (folato) — leucovorin é a forma reduzida ativa (não requer DHFR)',
     ],
     uso_gestante: 'seguro',
     uso_lactante: 'seguro',
-    marcas: [{ nome: 'Leucovorin (genérico)', laboratorio: 'Várias', concentracoes: ['10 mg/mL', '50 mg/mL'], formas: ['Ampola IV', 'Comprimido 15 mg'] }],
+    marcas: [{ nome: 'Folinato de Cálcio Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['10 mg/mL'], formas: ['Frasco-ampola 5 mL e 30 mL'], lab_id: 'eurofarma', verificado: true }, { nome: 'Leucovorin (genérico)', laboratorio: 'Várias', concentracoes: ['10 mg/mL', '50 mg/mL'], formas: ['Ampola IV', 'Comprimido 15 mg'] }],
   },
   {
     id: 'rasburicase',
@@ -1071,12 +1188,12 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     classe: 'Uricase recombinante — enzima degradadora de ácido úrico',
     indicacoes_principais: ['SLT estabelecida ou alto risco', 'Hiperuricemia > 7,5 mg/dL em leucemias/linfomas de alto risco'],
     dose_adulto: {
-      habitual: '0,2 mg/kg/dia IV em 30 min × 3–7 dias',
+      habitual: '0,2 mg/kg',
       max: '0,2 mg/kg/dia',
       unidade: 'mg/kg',
       via: 'IV',
-      frequencias: ['1×/dia'],
-      instrucoes: 'Diluir em SF 50 mL. Infundir em 30 min via linha separada (sem filtro). Coletar amostra de ácido úrico em gelo imediatamente — enzima degrada UA à temperatura ambiente.',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Infusão em 30 min (nunca em bolus). Duração: 4 a 7 dias pela bula brasileira; até 5 dias pela americana. Diluir em SF 50 mL. Infundir em 30 min via linha separada (sem filtro). Coletar amostra de ácido úrico em gelo imediatamente — enzima degrada UA à temperatura ambiente.',
     },
     contraindicacoes_rapidas: ['Deficiência de G6PD (hemólise grave / metahemoglobinemia)', 'Hipersensibilidade'],
     interacoes_importantes: [

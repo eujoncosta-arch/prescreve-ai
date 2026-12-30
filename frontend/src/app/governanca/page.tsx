@@ -118,7 +118,7 @@ export default function GovernancaPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Vigentes',           value: vigentes,       icon: CheckCircle2,  cls: 'text-green-600', bg: 'bg-green-50 border-green-200' },
           { label: 'Em revisão',         value: emRevisao,      icon: RefreshCw,     cls: 'text-amber-600', bg: 'bg-amber-50 border-amber-200' },
@@ -137,7 +137,7 @@ export default function GovernancaPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="diretrizes">
-        <TabsList className="grid grid-cols-5">
+        <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-5">
           <TabsTrigger value="diretrizes" className="text-xs">
             <BookOpen className="w-3.5 h-3.5 mr-1" /> Diretrizes
           </TabsTrigger>
@@ -303,7 +303,7 @@ export default function GovernancaPage() {
       </Tabs>
 
       {/* Princípios */}
-      <div className="grid grid-cols-5 gap-2 pt-2">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 pt-2">
         {[
           { icon: ShieldCheck,  label: 'Independência comercial' },
           { icon: User,         label: 'Revisão por especialistas' },

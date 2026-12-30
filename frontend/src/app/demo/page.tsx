@@ -98,7 +98,7 @@ export default function DemoPage() {
         </div>
 
         {/* Stats bar */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
             { icon: Stethoscope, label: 'Casos disponíveis', value: DEMO_CASES.length.toString() },
             { icon: BookOpen, label: 'Diretrizes integradas', value: '12+' },

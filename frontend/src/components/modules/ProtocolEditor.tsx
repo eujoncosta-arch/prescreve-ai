@@ -68,7 +68,7 @@ export function ProtocolEditor({ open, onClose, initial, onSave }: Props) {
       notas: notas.trim() || undefined,
       tags: tags.split(',').map(s => s.trim()).filter(Boolean),
       favorito,
-      autor: 'Dr. João Silva',
+      autor: initial?.autor,
     });
     onClose();
   };

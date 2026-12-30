@@ -62,17 +62,17 @@ describe('E2 — F3: motor C', () => {
     // a linha legada que monta o texto da dose segue literal na tela
     expect(PAGE).toContain('`${result.volume_por_tomada} mL (${result.dose_por_tomada} ${result.dose_unidade})`');
     expect(PAGE).toContain('`${result.dose_por_tomada} ${result.dose_unidade}`');
-    expect(PAGE).toContain("frequencia: freqMap[result.tomadas_dia] ?? `${result.tomadas_dia}x/dia`");
-    expect(PAGE).toContain('via: selectedDrug.dose_adulto.via,');
+    // RM-108: a frequência aplicada é a do motor (semanal/mensal preservadas), nunca reconstruída como "Nx/dia" a partir de tomadas_dia
+    expect(PAGE).toMatch(/frequencia: result\.tomadas_dia > 0 \?/); expect(PAGE).toContain(': result.frequencia,');
   });
   it('unidade incompatível não gera dose estruturada artificial; o motivo é registrado', () => {
-    const r = calc(porId('ibuprofeno'), 4, 15, 1.0); expect(r.dose_unidade).toBe('mg/kg/dose');
+    const r = { ...calc(porId('ibuprofeno'), 4, 15, 1.0), dose_unidade: 'mg/kg/dose' };   // RM-108: o motor não devolve mais esse rótulo; a barreira segue testada
     const reg = registroDeFullDoseResult(r, { via: 'VO' });
     expect(reg.dose).toBeNull(); expect(reg.motivo_sem_dose).toMatch(/sem equivalente em UnidadeDose/); expect(reg.texto_original).toBe(r.posologia_sugerida);
   });
   it('a tela aplica o registro do motor C SEM alterar os campos legados do item', () => {
     const trecho = PAGE.slice(PAGE.indexOf('const applyDoseCalc'), PAGE.indexOf('// ── Remove item'));
-    expect(trecho).toMatch(/item\.posologia_registrada = registroDeResultadoMotorC\(result, \{ via: selectedDrug\.dose_adulto\.via \}/);
+    expect(trecho).toMatch(/item\.posologia_registrada = registroDeResultadoMotorC\(result, \{ via: /);
     // nenhuma leitura do registro altera dose/frequência/via/duração do item
     expect(trecho).not.toMatch(/posologia_registrada\.(dose|avaliacao)/);
     expect(trecho).toContain('dose: doseTexto,');

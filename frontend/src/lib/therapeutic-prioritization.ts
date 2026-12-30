@@ -49,6 +49,10 @@ import type { EligibilityContext } from './therapeutic-class-expansion';
 import { classKeyOf, CONDITION_CLASS_KEYS } from './therapeutic-class-expansion';
 import { getValidatedClassRole, isRoleFirstLine } from './guideline-class-validation';
 
+/** RM-108: "Sem ajuste…" contém "ajust" e virava cautela — penalizava justamente quem dispensa ajuste. */
+const pedeCautela = (texto: string): boolean =>
+  /cautela|reduzir|monitor|ajust/i.test(texto.replace(/\bsem (?:necessidade de )?ajuste\b|\bn[ãa]o (?:requer|necessita|exige) (?:de )?ajuste\b/gi, ''));
+
 function normalize(s: string): string {
   return s
     .toLowerCase()
@@ -145,7 +149,7 @@ function collectSignals(entity: DrugEntity, conditionId: string, ctx?: Eligibili
     const renal = entity.dosageRules.find((r) => r.population === 'renal');
     const detail = renal?.detail as Record<string, string> | undefined;
     const bracket = ctx.tfg < 15 ? detail?.tfg_lt_15 : ctx.tfg < 30 ? detail?.tfg_30_15 : ctx.tfg < 60 ? detail?.tfg_60_30 : undefined;
-    if (bracket && /cautela|reduzir|monitor|ajust/i.test(bracket) && !/contraindicad/i.test(bracket)) {
+    if (bracket && pedeCautela(bracket) && !/contraindicad/i.test(bracket)) {
       cautionRenal = bracket;
     }
   }
@@ -156,7 +160,7 @@ function collectSignals(entity: DrugEntity, conditionId: string, ctx?: Eligibili
     const detail = hep?.detail as Record<string, string> | undefined;
     const key = ctx.childPugh === 'A' ? 'child_a' : ctx.childPugh === 'B' ? 'child_b' : 'child_c';
     const v = detail?.[key];
-    if (v && /cautela|reduzir|monitor|ajust/i.test(v) && !/contraindicad/i.test(v)) {
+    if (v && pedeCautela(v) && !/contraindicad/i.test(v)) {
       cautionHepatic = v;
     }
   }

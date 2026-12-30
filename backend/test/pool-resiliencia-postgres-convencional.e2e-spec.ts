@@ -316,7 +316,8 @@ describeOuSkip(
       const reg = await req(PORTA_APP, 'POST', '/auth/register', {
         email,
         senha: 'SenhaForte123!',
-        crm: `PL${Date.now().toString(36)}`,
+        nome: 'Médico de Teste',
+        crm: String(Math.floor(Math.random() * 9e8) + 1e8),
         especialidade: 'clinica_medica',
         uf: 'SP',
       });

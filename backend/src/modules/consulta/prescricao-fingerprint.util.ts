@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { canonicalizar } from '../../common/crypto/json-canonico.util';
 
 // ============================================================
 // RM-107.1.1-E2.5 — Fingerprint canônico do CONTEÚDO de uma operação de criação de prescrição.
@@ -20,36 +21,9 @@ import * as crypto from 'crypto';
 //   5. fingerprint = sha256_hex("v1\n" + JSON_canônico).
 // ============================================================
 
+export { canonicalizar };
 export const FINGERPRINT_VERSAO = 'v1';
 export const VALIDADE_DIAS_PADRAO = 30;
-
-/** JSON canônico determinístico. Valores não finitos (NaN/Infinity) não são serializáveis em JSON e são rejeitados (nunca "arredondados"). */
-export function canonicalizar(valor: unknown): string {
-  if (valor === null) return 'null';
-  switch (typeof valor) {
-    case 'string':
-    case 'boolean':
-      return JSON.stringify(valor);
-    case 'number':
-      if (!Number.isFinite(valor)) {
-        throw new TypeError('valor numérico não finito não é canonicalizável');
-      }
-      return JSON.stringify(valor);
-    case 'object': {
-      if (Array.isArray(valor)) {
-        // Elementos nulos/indefinidos de ARRAY são preservados como null (a posição faz parte do conteúdo).
-        return `[${valor.map((v) => (v === undefined ? 'null' : canonicalizar(v))).join(',')}]`;
-      }
-      const o = valor as Record<string, unknown>;
-      const chaves = Object.keys(o)
-        .filter((k) => o[k] !== undefined && o[k] !== null)
-        .sort();
-      return `{${chaves.map((k) => `${JSON.stringify(k)}:${canonicalizar(o[k])}`).join(',')}}`;
-    }
-    default:
-      throw new TypeError(`tipo não canonicalizável: ${typeof valor}`);
-  }
-}
 
 export interface ConteudoPrescricao {
   consulta_id: string;
@@ -57,6 +31,16 @@ export interface ConteudoPrescricao {
   medicamentos: unknown;
   orientacoes?: string | null;
   validade_dias?: number | null;
+  /**
+   * RM-108: campos novos da emissão. Ausentes são omitidos do JSON canônico, então o fingerprint de uma requisição antiga NÃO muda ("v1" preservado).
+   * O documento (que identifica o paciente) entra só como HMAC, nunca em claro.
+   */
+  emissao?: {
+    documento_hash?: string | null;
+    alertas_justificados?: unknown;
+    substitui_id?: string | null;
+    motivo_substituicao?: string | null;
+  } | null;
 }
 
 export function fingerprintPrescricao(c: ConteudoPrescricao): string {
@@ -70,6 +54,9 @@ export function fingerprintPrescricao(c: ConteudoPrescricao): string {
     medicamentos,
     orientacoes: c.orientacoes ?? null,
     validade_dias: c.validade_dias ?? VALIDADE_DIAS_PADRAO,
+    emissao: c.emissao
+      ? (JSON.parse(JSON.stringify(c.emissao)) as unknown)
+      : null,
   });
   return crypto
     .createHash('sha256')

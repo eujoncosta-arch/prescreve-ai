@@ -38,15 +38,21 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q6h (4h de infusão estendida — PK/PD)', 'q8h (infecções menos graves)'],
       instrucoes: 'Infusão estendida 4h (30 min em bolus NÃO otimiza %T>MIC): alvo PK/PD é >50% T>MIC. Para Pseudomonas suspeita: preferir infusão estendida. Reconstituir em SF 0,9% ou SG 5%.',
     },
+    esquemas: [
+      { rotulo: 'Infecção usual (> 12 anos)', via: 'IV', habitual: '4,5 g', max: '13,5 g/dia', unidade: 'g', frequencias: ['8/8h'], instrucoes: 'Infundir em 20–30 min.', fonte: 'Genéricos Eurofarma__bula-piperacilina-sodica-tazobactam-sodico-profissional.txt' },
+      { rotulo: 'Infecção grave (> 12 anos)', via: 'IV', habitual: '4,5 g', max: '18 g/dia', unidade: 'g', frequencias: ['6/6h'], instrucoes: 'Infundir em 20–30 min.', fonte: 'Genéricos Eurofarma__bula-piperacilina-sodica-tazobactam-sodico-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '4,5 g q6h (infusão 4h)',
-      tfg_60_30: '4,5 g q8h',
-      tfg_30_15: '4,5 g q12h',
-      tfg_lt_15: '2,25–4,5 g q12h. Hemodiálise: dose após cada sessão',
+      tfg_60_30: 'ClCr > 40: sem ajuste (4,5 g q6–8h); ClCr 20–40: 4,5 g q8h',
+      tfg_30_15: 'ClCr 20–40: 4,5 g q8h; ClCr < 20: 4,5 g q12h',
+      tfg_lt_15: '4,5 g q12h. Hemodiálise: máx. 8 g/1 g por dia + dose adicional de 2,25 g após cada sessão',
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste — excreção biliar/renal' },
-    contraindicacoes_rapidas: ['Hipersensibilidade a penicilinas (alergia documentada grave)', 'Histórico de anafilaxia a beta-lactâmicos'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade a qualquer betalactâmico (penicilinas ou cefalosporinas) ou a inibidores de betalactamase',
+    ],
     interacoes_importantes: [
       { com: 'Metotrexato', severidade: 'grave', descricao: 'Pip-tazo reduz excreção renal do metotrexato — toxicidade' },
       { com: 'Vancomicina', severidade: 'moderada', descricao: 'Associação controversa em nefrotoxicidade — monitorar creatinina' },
@@ -84,7 +90,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     marcas: [
       { nome: 'Tazocin®', laboratorio: 'Pfizer', concentracoes: ['2,25 g', '4,5 g'], formas: ['Pó para solução injetável'] },
-      { nome: 'Pip-Tazo EMS', laboratorio: 'EMS', concentracoes: ['2,25 g', '4,5 g'], formas: ['Pó injetável'] },
+      { nome: 'Piperacilina + Tazobactam Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['2,25 g', '4,5 g'], formas: ['Pó injetável'], lab_id: 'eurofarma', verificado: true },
     ],
   },
 
@@ -105,21 +111,29 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     dose_adulto: {
       habitual: '3 g IV q6h (1,5–3 g a cada 6h)',
       min: '1,5 g IV q6h',
-      max: '12 g/dia (ampicilina) + 4 g/dia (sulbactam)',
+      max: '12 g/dia do produto (8 g de ampicilina + 4 g de sulbactam)',
       unidade: 'g',
       via: 'IV',
       frequencias: ['q6h (IV)', 'q8h (infecções menos graves)'],
       instrucoes: 'Proporção 2:1 (ampicilina:sulbactam). 1,5 g = 1 g ampicilina + 0,5 g sulbactam; 3 g = 2 g + 1 g. Infundir em 15–30 min.',
     },
+    esquemas: [
+      { rotulo: 'Infecções em geral', via: 'IV', habitual: '1,5–3 g', max: '12 g/dia', unidade: 'g', frequencias: ['6/6h'], instrucoes: 'Dose do produto (ampicilina + sulbactam 2:1).', fonte: 'https://consultaremedios.com.br/unasyn-injetavel/bula' },
+      { rotulo: 'Gonorreia não complicada', via: 'IM', habitual: '1,5 g', max: '1,5 g', unidade: 'g', frequencias: ['Dose única'], instrucoes: 'Associar probenecida 1 g VO.', fonte: 'https://consultaremedios.com.br/unasyn-injetavel/bula' },
+      { rotulo: 'Profilaxia cirúrgica', via: 'IV', habitual: '1,5–3 g', max: '12 g/dia', unidade: 'g', frequencias: ['Dose única'], instrucoes: 'Na indução anestésica; pode repetir a cada 6–8 h e parar em 24 h.', fonte: 'https://consultaremedios.com.br/unasyn-injetavel/bula' },
+    ],
     ajuste_renal: {
       normal: '3 g q6h',
-      tfg_60_30: '3 g q8–12h',
-      tfg_30_15: '3 g q24h',
-      tfg_lt_15: '1,5 g q24h. Suplementar após hemodiálise',
+      tfg_60_30: 'Sem ajuste: 1,5–3 g q6–8h (ClCr ≥ 30)',
+      tfg_30_15: '1,5–3 g q12h (ClCr 15–29)',
+      tfg_lt_15: '1,5–3 g q24h (ClCr 5–14). Suplementar após hemodiálise',
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Cautela' },
-    contraindicacoes_rapidas: ['Hipersensibilidade a penicilinas'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade a penicilinas ou a outros betalactâmicos',
+      'Icterícia colestática ou disfunção hepática prévia associada ao produto',
+    ],
     interacoes_importantes: [
       { com: 'Alopurinol', severidade: 'moderada', descricao: 'Aumento da incidência de rash cutâneo' },
       { com: 'Metotrexato', severidade: 'grave', descricao: 'Reduz excreção renal do metotrexato' },
@@ -152,7 +166,6 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     marcas: [
       { nome: 'Unasyn®', laboratorio: 'Pfizer', concentracoes: ['1,5 g', '3 g'], formas: ['Pó para solução injetável'] },
-      { nome: 'Amp-Sul EMS', laboratorio: 'EMS', concentracoes: ['1,5 g', '3 g'], formas: ['Pó injetável'] },
     ],
   },
 
@@ -178,6 +191,11 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q4h (infecções graves — endocardite)', 'q6h (infecções moderadas)'],
       instrucoes: 'Endocardite por MSSA: oxacilina 2 g IV q4h por 4–6 semanas é padrão-ouro. Infundir em 30–60 min. Alto teor de sódio — cuidado em IC/DRC.',
     },
+    esquemas: [
+      { rotulo: 'Infecção leve a moderada', via: 'IV', habitual: '250–500 mg', max: '12 g/dia', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'A bula admite intervalo de 4 a 6 h.', fonte: 'https://consultaremedios.com.br/oxacilil/bula' },
+      { rotulo: 'Infecção grave', via: 'IV', habitual: '1 g', max: '12 g/dia', unidade: 'g', frequencias: ['6/6h'], instrucoes: '1 g ou mais a cada 4–6 h.', fonte: 'https://consultaremedios.com.br/oxacilil/bula' },
+      { rotulo: 'Endocardite por S. aureus sensível (MSSA)', via: 'IV', habitual: '12 g/dia', max: '12 g/dia', unidade: 'g', frequencias: ['4/4h'], instrucoes: 'Esquema da AHA citado na bula.', fonte: 'https://consultaremedios.com.br/oxacilil/bula' },
+    ],
     ajuste_renal: {
       normal: '2 g q4h',
       tfg_60_30: 'Sem ajuste (excreção biliar predominante)',
@@ -217,8 +235,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: SSTI Guidelines 2014 (updated 2019)',
     ],
     marcas: [
-      { nome: 'Oxacilina EMS', laboratorio: 'EMS', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'] },
-      { nome: 'Oxacilina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
+      { nome: 'Oxacilina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -248,6 +265,11 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q6h (padrão)', 'q8h (infecções leves)'],
       instrucoes: 'Pele/partes moles: 500 mg q6h por 5–7 dias. ITU gestante: 500 mg q6h por 7 dias. Pode tomar com alimento.',
     },
+    esquemas: [
+      { rotulo: 'Infecção usual', via: 'VO', habitual: '250 mg', max: '4 g/dia', unidade: 'mg', frequencias: ['6/6h'], fonte: 'https://consultaremedios.com.br/keflex/bula' },
+      { rotulo: 'Infecção respiratória', via: 'VO', habitual: '500 mg', max: '4 g/dia', unidade: 'mg', frequencias: ['6/6h'], fonte: 'https://consultaremedios.com.br/keflex/bula' },
+      { rotulo: 'Faringite estreptocócica, pele ou cistite não complicada (> 15 anos)', via: 'VO', habitual: '500 mg', max: '4 g/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Pode ser 1 g por dose. Cistite: 7 a 14 dias.', fonte: 'https://consultaremedios.com.br/keflex/bula' },
+    ],
     ajuste_renal: {
       normal: '500 mg q6h',
       tfg_60_30: '500 mg q8–12h',
@@ -285,7 +307,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: UTI Guidelines 2011 (gestante)',
     ],
     marcas: [
-      { nome: 'Keflex®', laboratorio: 'Pfizer', concentracoes: ['250 mg', '500 mg'], formas: ['Cápsula', 'Pó para suspensão'] },
+      { nome: 'Keflex®', laboratorio: 'Laboratórios Bagó do Brasil', concentracoes: ['500 mg', '1 g', '250 mg/5 mL suspensão', '100 mg/mL gotas'], formas: ['Drágea', 'Suspensão oral', 'Gotas (pó para suspensão)'] },
       { nome: 'Cefalexina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Cápsula'], lab_id: 'eurofarma' },
     ],
   },
@@ -294,7 +316,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     id: 'cefazolina',
     molecula: 'Cefazolina',
     nome_generico: 'Cefazolina Sódica',
-    sinonimos: ['kefzol', 'cefazolina', 'cefalosporina profilaxia', '1a geracao iv', 'profilaxia cirurgica'],
+    sinonimos: ['kefazol', 'kefzol', 'cefazolina', 'cefalosporina profilaxia', '1a geracao iv', 'profilaxia cirurgica'],
     categoria: 'antibiotico',
     classe: 'Cefalosporina',
     subclasse: '1ª Geração — IV — padrão-ouro para profilaxia cirúrgica',
@@ -312,11 +334,18 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['Profilaxia: dose única 30–60 min antes da incisão + repetir q3–4h em cirurgias longas', 'Tratamento: q8h'],
       instrucoes: 'Profilaxia: 2 g IV 30–60 min pré-incisão. Repetir 2 g IV q4h em cirurgias > 4h ou sangramento > 1,5 L. Paciente > 120 kg: 3 g. Infundir em 15–30 min.',
     },
+    esquemas: [
+      { rotulo: 'Infecção leve por cocos gram-positivos', via: 'IV', habitual: '250–500 mg', max: '6 g/dia', unidade: 'mg', frequencias: ['8/8h'], fonte: 'https://consultaremedios.com.br/kefazol/bula' },
+      { rotulo: 'Infecção moderada a grave', via: 'IV', habitual: '0,5–1 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], instrucoes: 'A bula admite intervalo de 6 a 8 h.', fonte: 'https://consultaremedios.com.br/kefazol/bula' },
+      { rotulo: 'ITU aguda não complicada', via: 'IV', habitual: '1 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], fonte: 'https://consultaremedios.com.br/kefazol/bula' },
+      { rotulo: 'Pneumonia pneumocócica', via: 'IV', habitual: '500 mg', max: '6 g/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'https://consultaremedios.com.br/kefazol/bula' },
+      { rotulo: 'Profilaxia cirúrgica (dose da bula)', via: 'IV', habitual: '1 g', max: '6 g/dia', unidade: 'g', frequencias: ['Dose única'], instrucoes: '30 a 60 min antes da incisão. A bula brasileira traz 1 g; a dose de 2 g do card segue prática de diretriz.', fonte: 'https://consultaremedios.com.br/kefazol/bula' },
+    ],
     ajuste_renal: {
       normal: '1–2 g q8h',
-      tfg_60_30: '1 g q12h',
-      tfg_30_15: '500 mg q12h',
-      tfg_lt_15: '500 mg q24h. Suplementar após hemodiálise',
+      tfg_60_30: 'ClCr ≥ 55: dose usual; 35–54: dose usual a cada 8–12 h',
+      tfg_30_15: 'ClCr 11–34: metade da dose usual a cada 12 h',
+      tfg_lt_15: 'ClCr ≤ 10: metade da dose usual a cada 18–24 h',
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste' },
@@ -349,8 +378,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'AHA: Endocardite Infecciosa 2023',
     ],
     marcas: [
-      { nome: 'Kefzol®', laboratorio: 'Abbott', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'] },
-      { nome: 'Cefazolina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['1 g', '2 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
+      { nome: 'Kefazol®', laboratorio: 'ABL Brasil (Antibióticos do Brasil)', concentracoes: ['1 g'], formas: ['Pó injetável'] },
     ],
   },
 
@@ -380,6 +408,11 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['1x/dia (PAC, ITU, gonorreia)', '2x/dia (meningite: 2 g q12h)'],
       instrucoes: 'Meningite: 2 g IV q12h (4 g/dia). PAC moderada-grave: 1–2 g IV 1x/dia. Gonorreia: 500 mg IM dose única. NÃO misturar com Ca2+ (neonatos: precipitação). Infundir em 30 min (IV).',
     },
+    esquemas: [
+      { rotulo: 'Infecções em geral', via: 'IV', habitual: '1–2 g', max: '4 g/dia', unidade: 'g', frequencias: ['1x/dia'], instrucoes: 'Casos graves: até 4 g 1x/dia.', fonte: 'https://consultaremedios.com.br/rocefin/bula' },
+      { rotulo: 'Profilaxia cirúrgica', via: 'IV', habitual: '1–2 g', max: '4 g/dia', unidade: 'g', frequencias: ['Dose única'], instrucoes: '30 a 90 min antes da cirurgia.', fonte: 'https://consultaremedios.com.br/rocefin/bula' },
+      { rotulo: 'Gonorreia urogenital ou retal não complicada', via: 'IM', habitual: '500 mg', max: '1 g', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Peso ≥ 150 kg: 1 g. Se clamídia não excluída, associar doxiciclina 100 mg 2x/dia por 7 dias. A bula brasileira traz 250 mg IM.', fonte: 'https://www.cdc.gov/std/treatment-guidelines/gonorrhea-adults.htm' },
+    ],
     ajuste_renal: {
       normal: '1–2 g 1x/dia',
       tfg_60_30: 'Sem ajuste (excreção biliar)',
@@ -387,10 +420,12 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       tfg_lt_15: 'Máximo 2 g/dia. Não suplementar após diálise',
       dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Máximo 2 g/dia', child_c: 'Máximo 2 g/dia + monitorar' },
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste se função renal preservada; monitorar se disfunção hepática e renal graves simultâneas', child_c: 'Máximo 2 g/dia + monitorar' },
     contraindicacoes_rapidas: [
       'Hipersensibilidade a cefalosporinas',
-      'Neonatos com hiperbilirrubinemia (compete com bilirrubina na albumina)',
+      'Prematuros com idade pós-menstrual de até 41 semanas',
+      'Recém-nascidos (≤ 28 dias) com icterícia ou hiperbilirrubinemia (compete com bilirrubina na albumina)',
+      'Recém-nascidos (≤ 28 dias) em uso ou previsão de uso de solução IV com cálcio',
       'NÃO usar com soluções de cálcio IV simultaneamente em qualquer faixa etária',
     ],
     interacoes_importantes: [
@@ -428,7 +463,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: Febre Tifoide 2004',
     ],
     marcas: [
-      { nome: 'Rocefin®', laboratorio: 'Roche', concentracoes: ['250 mg', '500 mg', '1 g', '2 g'], formas: ['Pó injetável'], lab_id: 'roche' },
+      { nome: 'Rocefin®', laboratorio: 'Roche', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'], lab_id: 'roche' },
       { nome: 'Ceftriaxona Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
       { nome: 'Ceftriaxona EMS', laboratorio: 'EMS', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'] },
     ],
@@ -438,7 +473,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     id: 'cefepima',
     molecula: 'Cefepima',
     nome_generico: 'Cloridrato de Cefepima',
-    sinonimos: ['maxipime', 'cefepime', '4a geracao', 'cefepima pseudomonas', 'cefalosporina antipseudomonal'],
+    sinonimos: ['maxcef', 'maxipime', 'cefepime', '4a geracao', 'cefepima pseudomonas', 'cefalosporina antipseudomonal'],
     categoria: 'antibiotico',
     classe: 'Cefalosporina',
     subclasse: '4ª Geração — atividade antipseudomonal + estabilidade a AmpC',
@@ -457,11 +492,20 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q8h (padrão — infecções graves/Pseudomonas)', 'q12h (infecções moderadas)', 'Infusão estendida 4h otimiza PK/PD'],
       instrucoes: 'Pseudomonas/neutropenia febril: 2 g IV q8h. Meningite: 2 g IV q8h. Infusão estendida (4h) recomendada para Pseudomonas. Infundir em 30 min (padrão) ou 4h (estendida).',
     },
+    esquemas: [
+      { rotulo: 'Neutropenia febril', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], instrucoes: 'Infundir em cerca de 30 min.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'Pneumonia moderada a grave por Pseudomonas', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], instrucoes: 'Por 10 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'Pneumonia moderada a grave', via: 'IV', habitual: '1–2 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], instrucoes: 'A cada 8–12 h, por 10 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'ITU leve a moderada', via: 'IV', habitual: '0,5–1 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'ITU grave', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'Pele e partes moles, moderada a grave', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+      { rotulo: 'Intra-abdominal complicada (com metronidazol)', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['12/12h'], instrucoes: 'A cada 8–12 h.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf' },
+    ],
     ajuste_renal: {
       normal: '2 g q8h',
       tfg_60_30: '2 g q12h',
-      tfg_30_15: '1 g q12h — monitorar neurotoxicidade',
-      tfg_lt_15: '500 mg q24h. Suplementar após diálise',
+      tfg_30_15: 'ClCr 11–29: 2 g q24h (para o regime de 2 g q8h) — monitorar neurotoxicidade',
+      tfg_lt_15: 'ClCr < 11: 1 g q24h (para o regime de 2 g q8h). Hemodiálise: 1 g no D1, depois 500 mg q24h (1 g q24h na neutropenia febril), após a sessão',
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste' },
@@ -497,8 +541,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: Management of Difficult-to-treat Infections 2022',
     ],
     marcas: [
-      { nome: 'Maxipime®', laboratorio: 'BMS', concentracoes: ['500 mg', '1 g', '2 g'], formas: ['Pó injetável'] },
-      { nome: 'Cefepima Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['1 g', '2 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
+      { nome: 'Maxcef®', laboratorio: 'BMS', concentracoes: ['1 g'], formas: ['Pó injetável'] },
     ],
   },
 
@@ -530,6 +573,10 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q12h (convencional)', '1x/dia (LP — liberação prolongada)'],
       instrucoes: 'PAC: 500 mg q12h por 5–7 dias. H. pylori: 500 mg q12h por 14 dias (tripla). MAC profilaxia: 500 mg q12h. LP 1000 mg: 1x/dia com refeição.',
     },
+    esquemas: [
+      { rotulo: 'Dose usual (comprimido LP, Klaricid UD)', via: 'VO', habitual: '500 mg', max: '1.000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com alimento, sem partir. 5 a 14 dias (PAC e sinusite: 6 a 14). ClCr 30–60: máx. 500 mg/dia; ClCr < 30: não usar o LP.', fonte: 'https://consultaremedios.com.br/klaricid-ud/bula' },
+      { rotulo: 'Infecção grave (comprimido LP, Klaricid UD)', via: 'VO', habitual: '1.000 mg', max: '1.000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com alimento, sem partir. ClCr < 30: não usar o LP.', fonte: 'https://consultaremedios.com.br/klaricid-ud/bula' },
+    ],
     ajuste_renal: {
       normal: '500 mg q12h',
       tfg_60_30: 'Sem ajuste',
@@ -539,16 +586,22 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela (metabolismo hepático)', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: [
-      'Prolongamento QT ou uso com outros QT-prolongadores',
+      'Prolongamento QT, arritmia ventricular ou uso com outros QT-prolongadores',
       'Hipersensibilidade a macrolídeos',
-      'Inibidores potentes de CYP3A4 contra-indicados: astemizol, cisaprida, pimozida (torsades)',
+      'Uso com astemizol, cisaprida, pimozida ou terfenadina (torsades)',
+      'Uso com sinvastatina ou lovastatina (rabdomiólise)',
+      'Uso com colchicina',
+      'Uso com ergotamina ou di-hidroergotamina (ergotismo)',
+      'Uso com midazolam oral, ticagrelor, ranolazina ou lomitapida',
+      'Hipocalemia ou hipomagnesemia',
+      'Insuficiência hepática grave com insuficiência renal',
     ],
     interacoes_importantes: [
-      { com: 'Estatinas (sinvastatina, lovastatina)', severidade: 'grave', descricao: 'Claritromicina inibe CYP3A4 — rabdomiólise. Suspender estatina por 5–7 dias durante o tratamento' },
+      { com: 'Estatinas (sinvastatina, lovastatina)', severidade: 'contraindicado', descricao: 'Claritromicina inibe CYP3A4 — rabdomiólise. Suspender estatina por 5–7 dias durante o tratamento' },
       { com: 'Varfarina', severidade: 'grave', descricao: 'Aumenta INR — monitorar intensamente' },
       { com: 'Digoxina', severidade: 'grave', descricao: 'Inibe P-gp — aumenta digoxinemia 2× — monitorar' },
       { com: 'Clopidogrel', severidade: 'moderada', descricao: 'Inibe CYP2C19 — reduz ativação do clopidogrel' },
-      { com: 'Colchicina', severidade: 'grave', descricao: 'Inibição CYP3A4 + P-gp — toxicidade por colchicina' },
+      { com: 'Colchicina', severidade: 'contraindicado', descricao: 'Inibição CYP3A4 + P-gp — toxicidade por colchicina' },
     ],
     alertas_especiais: [
       'Inibidor potente de CYP3A4 e P-gp — MÚLTIPLAS interações críticas: verificar sempre',
@@ -578,8 +631,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: MAC Guidelines 2020',
     ],
     marcas: [
-      { nome: 'Klaricid®', laboratorio: 'Abbott', concentracoes: ['250 mg', '500 mg', '500 mg LP'], formas: ['Comprimido', 'Pó para suspensão'] },
-      { nome: 'Claritromicina EMS', laboratorio: 'EMS', concentracoes: ['250 mg', '500 mg'], formas: ['Comprimido'] },
+      { nome: 'Klaricid®', laboratorio: 'Abbott', concentracoes: ['500 mg LP (Klaricid UD)', '25 mg/mL suspensão', '50 mg/mL suspensão'], formas: ['Comprimido de liberação prolongada', 'Granulado para suspensão oral'] },
+      { nome: 'Claritromicina EMS', laboratorio: 'EMS', concentracoes: ['500 mg', '25 mg/mL', '50 mg/mL'], formas: ['Comprimido', 'Suspensão oral'] },
     ],
   },
 
@@ -606,6 +659,13 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q6h (VO leve-moderado)', 'q8h (IV)', 'q6h (IV grave)'],
       instrucoes: 'Oral: tomar com água abundante (esofagite se tomado sem líquido). IV: infusão 20–45 min (não bolus — risco de hipotensão). Nunca IV direto.',
     },
+    esquemas: [
+      { rotulo: 'Infecções em geral', via: 'VO', habitual: '600–1.800 mg/dia', max: '1.800 mg/dia', unidade: 'mg/dia', frequencias: ['6/6h'], instrucoes: 'Dividir em 2, 3 ou 4 doses. Tomar com água.', fonte: 'https://consultaremedios.com.br/dalacin-c/bula' },
+      { rotulo: 'Faringite estreptocócica', via: 'VO', habitual: '300 mg', max: '1.800 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 10 dias.', fonte: 'https://consultaremedios.com.br/dalacin-c/bula' },
+      { rotulo: 'Doença inflamatória pélvica, após fase IV', via: 'VO', habitual: '450–600 mg', max: '2.400 mg/dia', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'Até completar 10 a 14 dias.', fonte: 'https://consultaremedios.com.br/dalacin-c/bula' },
+      { rotulo: 'Infecção moderada', via: 'IV', habitual: '1.200–1.800 mg/dia', max: '2.700 mg/dia', unidade: 'mg/dia', frequencias: ['8/8h'], instrucoes: 'Diluir; no máximo 1.200 mg por infusão de 1 h.', fonte: 'https://www.saudedireta.com.br/catinc/drugs/bulas/dalacincinj.pdf' },
+      { rotulo: 'Infecção grave', via: 'IV', habitual: '2.400–2.700 mg/dia', max: '2.700 mg/dia', unidade: 'mg/dia', frequencias: ['8/8h'], instrucoes: 'Diluir; no máximo 1.200 mg por infusão de 1 h.', fonte: 'https://www.saudedireta.com.br/catinc/drugs/bulas/dalacincinj.pdf' },
+    ],
     ajuste_renal: {
       normal: 'Sem ajuste (metabolismo hepático)',
       tfg_60_30: 'Sem ajuste',
@@ -613,8 +673,11 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       tfg_lt_15: 'Sem ajuste',
       dialisavel: false,
     },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Colite pseudomembranosa por C. difficile prévia por clindamicina'],
+    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Sem modificação rotineira; monitorar enzimas hepáticas', child_c: 'Sem contraindicação nem redução rotineira; monitorar enzimas hepáticas' },
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade à clindamicina ou à lincomicina',
+      'Colite pseudomembranosa prévia por antibiótico: evitar (cautela)',
+    ],
     interacoes_importantes: [
       { com: 'Bloqueadores neuromusculares', severidade: 'moderada', descricao: 'Clindamicina potencializa bloqueio neuromuscular' },
     ],
@@ -645,7 +708,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     marcas: [
       { nome: 'Dalacin C®', laboratorio: 'Pfizer', concentracoes: ['150 mg', '300 mg'], formas: ['Cápsula'] },
-      { nome: 'Dalacin T® IV', laboratorio: 'Pfizer', concentracoes: ['150 mg/mL'], formas: ['Solução injetável'] },
+      { nome: 'Dalacin C® Fosfato', laboratorio: 'Pfizer', concentracoes: ['150 mg/mL'], formas: ['Solução injetável'] },
       { nome: 'Clindamicina EMS', laboratorio: 'EMS', concentracoes: ['150 mg', '300 mg'], formas: ['Cápsula'] },
     ],
   },
@@ -677,9 +740,18 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       max: '2 g/dia',
       unidade: 'mg',
       via: 'VO',
-      frequencias: ['q8h (padrão)', '2 g dose única (vaginose/tricomoníase)', 'IV: 500 mg q8h'],
-      instrucoes: 'Vaginose/tricomoníase: 500 mg q12h × 7 dias OU 2 g dose única (tratar parceiro). Anaeróbios (IV): 500 mg q8h. CDI leve: 500 mg q8h × 10 dias (vancomicina preferida atualmente).',
+      frequencias: ['q8h (padrão)', '2 g dose única (tricomoníase)', 'IV: 500 mg q8h'],
+      instrucoes: 'Tricomoníase: 2 g dose única (tratar parceiro). Vaginose: 2 g no 1º e no 3º dias OU 400–500 mg q12h × 7 dias. Anaeróbios (IV): 500 mg q8h. CDI leve: 500 mg q8h × 10 dias (vancomicina preferida atualmente).',
     },
+    esquemas: [
+      { rotulo: 'Tricomoníase', via: 'VO', habitual: '2 g', max: '2 g/dia', unidade: 'g', frequencias: ['Dose única'], instrucoes: 'Tratar o parceiro.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Tricomoníase, alternativa', via: 'VO', habitual: '400 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 7 dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Vaginose bacteriana', via: 'VO', habitual: '400–500 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 7 dias. Alternativa: 2 g no 1º e no 3º dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Giardíase', via: 'VO', habitual: '250 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Por 5 dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Amebíase intestinal', via: 'VO', habitual: '500 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'Por 5 a 7 dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Amebíase hepática', via: 'VO', habitual: '500 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['6/6h'], instrucoes: 'Por 7 a 10 dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+      { rotulo: 'Infecção por anaeróbios', via: 'VO', habitual: '400 mg', max: '2 g/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Por 7 dias.', fonte: 'https://consultaremedios.com.br/flagyl/bula' },
+    ],
     ajuste_renal: {
       normal: '500 mg q8h',
       tfg_60_30: 'Sem ajuste',
@@ -687,8 +759,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       tfg_lt_15: 'Reduzir dose 50% ou espaçar intervalo',
       dialisavel: true,
     },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose 50%', child_c: 'Reduzir 75% — contraindicado em IH grave' },
-    contraindicacoes_rapidas: ['Uso com álcool (reação dissulfiram-símile)', '1º trimestre de gravidez (relativo)', 'Hipersensibilidade a nitroimidazóis'],
+    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose 50%', child_c: 'Individualizar — consultar bula (dados conflitantes)' },
+    contraindicacoes_rapidas: ['Uso com álcool (reação dissulfiram-símile)', '1º trimestre de gravidez (relativo)', 'Hipersensibilidade a nitroimidazóis', 'Aleitamento'],
     interacoes_importantes: [
       { com: 'Álcool (etanol)', severidade: 'grave', descricao: 'Reação dissulfiram-símile: flushing, náuseas, vômitos, taquicardia — EVITAR álcool durante e 48h após o tratamento' },
       { com: 'Varfarina', severidade: 'grave', descricao: 'Inibe CYP2C9 — dobra o INR — monitorar intensamente e reduzir varfarina' },
@@ -700,7 +772,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'CDI: vancomicina oral (125 mg q6h) é SUPERIOR ao metronidazol para CDI moderada-grave — metronidazol reservado para CDI leve quando vancomicina indisponível',
     ],
     uso_gestante: 'risco',
-    uso_lactante: 'risco',
+    uso_lactante: 'contraindicado',
     espectro: [
       'Anaeróbios: Bacteroides fragilis, Clostridium spp, C. difficile, Fusobacterium, Peptostreptococcus',
       'Protozoários: Trichomonas vaginalis, Entamoeba histolytica, Giardia intestinalis',
@@ -721,9 +793,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'ACG: H. pylori 2022',
     ],
     marcas: [
-      { nome: 'Flagyl®', laboratorio: 'Sanofi', concentracoes: ['250 mg', '400 mg', '500 mg'], formas: ['Comprimido', 'Solução injetável'] },
+      { nome: 'Flagyl®', laboratorio: 'Sanofi', concentracoes: ['250 mg', '400 mg', '100 mg/g gel vaginal'], formas: ['Comprimido revestido', 'Gel vaginal'] },
       { nome: 'Metronidazol EMS', laboratorio: 'EMS', concentracoes: ['250 mg', '400 mg'], formas: ['Comprimido'] },
-      { nome: 'Metronidazol Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['400 mg', '500 mg'], formas: ['Comprimido', 'Solução IV'], lab_id: 'eurofarma' },
     ],
   },
 
@@ -757,6 +828,10 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q12h (padrão)', '1x/dia (supressão malária)'],
       instrucoes: 'Tomar com água abundante na posição vertical (evitar esofagite). Pode ser tomado com alimento (melhora tolerabilidade — diferente de tetraciclina simples). Evitar laticínios e antiácidos na mesma hora. Febre Maculosa: iniciar IMEDIATAMENTE sem aguardar exames.',
     },
+    esquemas: [
+      { rotulo: 'Dose usual — manutenção', via: 'VO', habitual: '100 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'No 1º dia, 200 mg (dose única ou 100 mg de 12/12 h).', fonte: 'https://consultaremedios.com.br/vibramicina/bula' },
+      { rotulo: 'Infecção grave', via: 'VO', habitual: '100 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'https://consultaremedios.com.br/vibramicina/bula' },
+    ],
     ajuste_renal: {
       normal: '100 mg q12h (excreção biliar predominante)',
       tfg_60_30: 'Sem ajuste',
@@ -767,7 +842,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Contraindicado — excreção biliar prejudicada' },
     contraindicacoes_rapidas: [
       'Menores de 8 anos (deposição em dentes e ossos — manchas)',
-      'Gestação (2º e 3º trimestres — exceto Rickettsia grave)',
+      'Gestação e aleitamento (exceção clínica: riquetsiose grave)',
       'Hipersensibilidade a tetraciclinas',
     ],
     interacoes_importantes: [
@@ -781,8 +856,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'EXCEÇÃO PEDIÁTRICA: doxiciclina é a única tetraciclina aceitável em < 8 anos na febre maculosa (benefício > risco)',
       'Esofagite: tomar com 200 mL de água; sentar por 30 min após',
     ],
-    uso_gestante: 'risco',
-    uso_lactante: 'risco',
+    uso_gestante: 'contraindicado',
+    uso_lactante: 'contraindicado',
     espectro: [
       'Intracelulares: Rickettsia spp, Coxiella burnetii, Chlamydia spp, Ehrlichia',
       'Espiroquetas: Borrelia burgdorferi, Treponema pallidum',
@@ -806,8 +881,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'SVS/MS: Febre Maculosa Brasileira 2019',
     ],
     marcas: [
-      { nome: 'Vibramicina®', laboratorio: 'Pfizer', concentracoes: ['100 mg'], formas: ['Cápsula', 'Comprimido'] },
-      { nome: 'Doxiciclina EMS', laboratorio: 'EMS', concentracoes: ['100 mg'], formas: ['Cápsula'] },
+      { nome: 'Vibramicina®', laboratorio: 'Pfizer', concentracoes: ['100 mg'], formas: ['Comprimido revestido', 'Comprimido solúvel'] },
+      { nome: 'Doxiciclina EMS', laboratorio: 'EMS', concentracoes: ['100 mg'], formas: ['Comprimido'] },
     ],
   },
 
@@ -840,19 +915,30 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['q12h (ITU, MRSA pele)', 'PCP tratamento: q6–8h', 'Profilaxia: 1x/dia'],
       instrucoes: 'ITU/pele: 1 comprimido de 800/160 mg q12h × 7–14 dias. PCP profilaxia: 1 cp de 800/160 mg 1x/dia (ou 3x/semana). PCP tratamento: TMP 15–20 mg/kg/dia IV dividido q6–8h × 21 dias + prednisona se PaO2 < 70.',
     },
+    esquemas: [
+      { rotulo: 'ITU', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 10 a 14 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
+      { rotulo: 'Shigelose ou diarreia do viajante', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 5 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
+      { rotulo: 'Exacerbação de bronquite crônica', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 14 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
+      { rotulo: 'Profilaxia de pneumocistose', via: 'VO', habitual: '800/160 mg', max: '800/160 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
+    ],
     ajuste_renal: {
       normal: '800/160 mg q12h',
-      tfg_60_30: '800/160 mg q18–24h',
-      tfg_30_15: '800/160 mg q24h',
-      tfg_lt_15: 'Contraindicado ou uso com monitorização rigorosa',
+      tfg_60_30: 'Sem ajuste: 800/160 mg q12h (ClCr > 30)',
+      tfg_30_15: 'ClCr 15–30: metade do regime usual',
+      tfg_lt_15: 'Uso não recomendado',
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Não recomendado', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: [
       'Deficiência de G6PD (hemólise)',
-      'TFG < 15 (exceto em situações de urgência)',
+      'TFG < 15 (uso não recomendado)',
       '3º trimestre de gestação (competição com bilirrubina)',
-      'Hipersensibilidade a sulfonamidas',
+      'Hipersensibilidade a sulfonamidas ou trimetoprima',
+      'Menores de 2 meses (bula brasileira: 6 semanas)',
+      'Anemia megaloblástica por deficiência de folato',
+      'Dano hepático acentuado',
+      'Trombocitopenia imune prévia por sulfonamida ou trimetoprima',
+      'Uso com dofetilida',
     ],
     interacoes_importantes: [
       { com: 'Varfarina', severidade: 'grave', descricao: 'Inibe CYP2C9 — aumenta INR muito — reduzir warfarina e monitorar diariamente' },
@@ -919,9 +1005,14 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       max: '6 g/dia (meningite, Pseudomonas: 2 g q8h)',
       unidade: 'g',
       via: 'IV',
-      frequencias: ['q8h (padrão)', 'q6h (Pseudomonas/meningite — 2 g)', 'Infusão estendida 3–4h recomendada'],
+      frequencias: ['q8h (padrão)', 'q8h com 2 g por dose (meningite/fibrose cística; Pseudomonas: ao menos 1 g q8h)', 'Infusão estendida 3–4h (prática PK/PD; a bula prevê 15–30 min)'],
       instrucoes: 'Infusão estendida: meropenem 1–2 g em 3–4h (vs 30 min bolus) — aumenta %T>MIC em 15–25% — recomendado para Pseudomonas e KPC com sensibilidade intermediária. Meningite: 2 g IV q8h.',
     },
+    esquemas: [
+      { rotulo: 'Infecções em geral', via: 'IV', habitual: '0,5–1 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], instrucoes: 'Conforme gravidade. Pseudomonas: ao menos 1 g por dose.', fonte: 'Genéricos Eurofarma__bula-meropenem-profissional.txt' },
+      { rotulo: 'Neutropenia febril', via: 'IV', habitual: '1 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], fonte: 'Genéricos Eurofarma__bula-meropenem-profissional.txt' },
+      { rotulo: 'Meningite ou fibrose cística', via: 'IV', habitual: '2 g', max: '6 g/dia', unidade: 'g', frequencias: ['8/8h'], fonte: 'Genéricos Eurofarma__bula-meropenem-profissional.txt' },
+    ],
     ajuste_renal: {
       normal: '1–2 g q8h',
       tfg_60_30: '1 g q12h',
@@ -965,9 +1056,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: HAP/VAP Guidelines 2016',
     ],
     marcas: [
-      { nome: 'Meronem®', laboratorio: 'AstraZeneca', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'] },
-      { nome: 'Meropenem EMS', laboratorio: 'EMS', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'] },
-      { nome: 'Meropenem Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
+      { nome: 'Meronem®', laboratorio: 'Pfizer Brasil', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'] },
+      { nome: 'Meropenem Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'], lab_id: 'eurofarma', verificado: true },
     ],
   },
 
@@ -994,6 +1084,10 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       frequencias: ['1x/dia'],
       instrucoes: '1 g IV 1x/dia em 30 min. IM: reconstituir em lidocaína 1% (reduz dor). Vantagem: T½ longa permite uso ambulatorial.',
     },
+    esquemas: [
+      { rotulo: 'Dose usual (ClCr > 30)', via: 'IV', habitual: '1 g', max: '1 g/dia', unidade: 'g', clcr: [30.01, null], frequencias: ['1x/dia'], instrucoes: 'Infundir em 30 min.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=31bcf16f-e0c1-47d1-9852-de898a856f6e' },
+      { rotulo: 'ClCr ≤ 30 mL/min ou hemodiálise', via: 'IV', habitual: '500 mg', max: '500 mg/dia', unidade: 'mg', clcr: [0, 30.01], frequencias: ['1x/dia'], instrucoes: 'Se dada até 6 h antes da hemodiálise, suplementar 150 mg após a sessão.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=31bcf16f-e0c1-47d1-9852-de898a856f6e' },
+    ],
     ajuste_renal: {
       normal: '1 g 1x/dia',
       tfg_60_30: 'Sem ajuste (TFG > 30)',
@@ -1038,7 +1132,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     id: 'vancomicina',
     molecula: 'Vancomicina',
     nome_generico: 'Cloridrato de Vancomicina',
-    sinonimos: ['vancocin', 'vancomicina', 'mrsa tratamento', 'glicopeptideo', 'red man syndrome'],
+    sinonimos: ['vancocina', 'vancocin', 'vancomicina', 'mrsa tratamento', 'glicopeptideo', 'red man syndrome'],
     categoria: 'antibiotico',
     classe: 'Glicopeptídeo',
     subclasse: 'Inibe síntese de peptidoglicano (D-Ala-D-Ala). Bactericida dependente de tempo.',
@@ -1056,7 +1150,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       unidade: 'mg/kg',
       via: 'IV',
       frequencias: ['q8–12h (conforme função renal e AUC)', 'CDI: 125 mg VO q6h × 10 dias'],
-      instrucoes: 'ALVO PK/PD: AUC/MIC 400–600 mg·h/L (substituiu alvo de vale 15–20 mcg/mL). Infundir em mínimo 60 min/g (máx 500 mg/30 min) — síndrome do homem vermelho se infusão rápida. CDI: 125 mg VO (não IV — não absorvida).',
+      instrucoes: 'ALVO PK/PD: AUC/MIC 400–600 mg·h/L (substituiu alvo de vale 15–20 mcg/mL). Infundir em mínimo 60 min/g (máx 500 mg/30 min) — síndrome do homem vermelho se infusão rápida. CDI: 125 mg VO (não IV — não absorvida); sem cápsula no Brasil, preparar a dose oral a partir do injetável.',
     },
     ajuste_renal: {
       normal: '15–20 mg/kg q8–12h',
@@ -1066,7 +1160,9 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       dialisavel: true,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste (excreção renal)', child_b: 'Sem ajuste', child_c: 'Sem ajuste' },
-    contraindicacoes_rapidas: ['Hipersensibilidade à vancomicina'],
+    contraindicacoes_rapidas: [
+      'Hipersensibilidade à vancomicina ou a outro glicopeptídeo',
+    ],
     interacoes_importantes: [
       { com: 'Aminoglicosídeos (amicacina, gentamicina)', severidade: 'grave', descricao: 'Nefrotoxicidade aditiva sinérgica — monitorar creatinina diariamente' },
       { com: 'Piperacilina-tazobactam', severidade: 'moderada', descricao: 'Possível aumento de nefrotoxicidade — controverso; monitorar' },
@@ -1100,7 +1196,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'IDSA: CDI Guidelines 2021',
     ],
     marcas: [
-      { nome: 'Vancocin®', laboratorio: 'EMS', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável', 'Cápsula (oral CDI)'] },
+      { nome: 'Vancocina CP®', laboratorio: 'ABL Brasil (Antibióticos do Brasil)', concentracoes: ['500 mg', '1 g'], formas: ['Pó para solução injetável'] },
       { nome: 'Vancomicina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg', '1 g'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
     ],
   },
@@ -1124,14 +1220,18 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'Tuberculose MDR (como adjunto — off-label, SRTB)',
     ],
     dose_adulto: {
-      habitual: '600 mg VO ou IV q12h',
+      habitual: '600 mg',
       min: '600 mg q12h',
       max: '1200 mg/dia',
       unidade: 'mg',
       via: 'VO',
-      frequencias: ['q12h (VO e IV — biodisponibilidade oral ~100%)'],
+      frequencias: ['12/12h', '12/12h IV (mesma dose; biodisponibilidade oral ~100%)'],
       instrucoes: 'Biodisponibilidade oral 100% — pode iniciar IV e completar VO (step-down) sem perda de eficácia. Evitar alimentos ricos em tiramina (IMAO fraco). Máximo 28 dias (toxicidade hematológica).',
     },
+    esquemas: [
+      { rotulo: 'Infecção por gram-positivos resistentes', via: 'VO', habitual: '600 mg', max: '1.200 mg/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'https://consultaremedios.com.br/zyvox/bula' },
+      { rotulo: 'Infecção por gram-positivos resistentes', via: 'IV', habitual: '600 mg', max: '1.200 mg/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'https://consultaremedios.com.br/zyvox/bula' },
+    ],
     ajuste_renal: {
       normal: '600 mg q12h',
       tfg_60_30: 'Sem ajuste (metabolismo hepático)',
@@ -1143,6 +1243,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     contraindicacoes_rapidas: [
       'IMAO nas últimas 2 semanas ou concomitante (síndrome serotoninérgica)',
       'Hipersensibilidade',
+      'Sem monitorização: hipertensão não controlada, feocromocitoma, tireotoxicose ou síndrome carcinoide',
+      'Sem monitorização: uso com ISRS, tricíclicos, triptanos, simpatomiméticos, meperidina ou buspirona',
     ],
     interacoes_importantes: [
       { com: 'ISRS/IRSN (sertralina, venlafaxina, duloxetina)', severidade: 'grave', descricao: 'Síndrome serotoninérgica (agitação, mioclonias, hipertermia, diarreia) — IMAO fraco. Evitar ou usar com monitorização rigorosa' },
@@ -1177,7 +1279,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     marcas: [
       { nome: 'Zyvox®', laboratorio: 'Pfizer', concentracoes: ['600 mg', '600 mg/300 mL (IV)'], formas: ['Comprimido', 'Solução injetável'], lab_id: 'pfizer' },
-      { nome: 'Linezolida EMS', laboratorio: 'EMS', concentracoes: ['600 mg'], formas: ['Comprimido'] },
+      { nome: 'Adiloz®', laboratorio: 'EMS', concentracoes: ['600 mg'], formas: ['Comprimido'] },
     ],
   },
 

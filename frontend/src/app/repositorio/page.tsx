@@ -86,17 +86,17 @@ export default function Repositorio() {
               <BookMarked className="w-5 h-5 text-emerald-600" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Repositório Científico</h1>
+              <h1 className="text-2xl font-bold text-slate-900">Diretrizes por condição</h1>
               <p className="text-sm text-slate-500">
                 Diretrizes, meta-análises, RCTs e consensos — cobertura ampla por condição. Para análise em
                 profundidade (conflitos entre diretrizes, estudos completos) das 12 condições mais prevalentes,
-                veja <strong>Evidence Engine</strong>.
+                veja <strong>Evidências</strong>.
               </p>
             </div>
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-5 gap-3 mb-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
             {[
               { label: 'Total', value: stats.total, color: 'bg-slate-100 text-slate-700', icon: BookMarked },
               { label: 'Diretrizes', value: stats.diretrizes, color: 'bg-blue-100 text-blue-700', icon: CheckCircle2 },
@@ -108,7 +108,7 @@ export default function Repositorio() {
                 <Icon className="w-4 h-4 flex-shrink-0" />
                 <div>
                   <p className="text-lg font-bold leading-none">{value}</p>
-                  <p className="text-xs opacity-70">{label}</p>
+                  <p className="text-xs">{label}</p>
                 </div>
               </div>
             ))}

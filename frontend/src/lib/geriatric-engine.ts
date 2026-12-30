@@ -77,6 +77,57 @@ export interface DeprescribingPlan {
   reducaoGradual?: boolean;
 }
 
+// ─── RM-108: identificação de fármacos e classes ──────────────
+
+const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+const SINONIMOS: Record<string, string> = { aas: 'acido acetilsalicilico', aspirina: 'acido acetilsalicilico' };
+
+/** Medicamentos em uso, normalizados; textos vazios são descartados (antes casavam com tudo). */
+const medsDe = (profile: PatientProfile) => profile.medicamentosAtivos.map(m => { const n = norm(m); return SINONIMOS[n] ?? n; }).filter(m => m.length >= 3);
+
+/** Verdadeiro se o alvo aparece como palavra inteira no medicamento (nunca o contrário). */
+const contem = (med: string, alvo: string) => ` ${med.replace(/[/+,()]/g, ' ').replace(/\s+/g, ' ')} `.includes(` ${norm(alvo)} `);
+const usa = (meds: string[], lista: string[]) => meds.find(m => lista.some(a => contem(m, a)));
+
+const CLASSES: Record<string, string[]> = {
+  bzd: ['benzodiazepinico', 'diazepam', 'clonazepam', 'lorazepam', 'alprazolam', 'midazolam', 'triazolam', 'temazepam', 'clordiazepoxido', 'bromazepam', 'clobazam', 'flunitrazepam', 'nitrazepam', 'estazolam', 'flurazepam', 'cloxazolam'],
+  ibp: ['ibp', 'omeprazol', 'pantoprazol', 'lansoprazol', 'rabeprazol', 'esomeprazol', 'dexlansoprazol'],
+  estatina: ['estatina', 'sinvastatina', 'atorvastatina', 'rosuvastatina', 'pravastatina', 'pitavastatina', 'fluvastatina', 'lovastatina'],
+  sulfonilureia: ['sulfonilureia', 'glibenclamida', 'clorpropamida', 'glimepirida', 'gliclazida', 'glicazida', 'glipizida'],
+  antipsicotico: ['antipsicotico', 'haloperidol', 'quetiapina', 'risperidona', 'olanzapina', 'clorpromazina', 'tioridazina', 'levomepromazina', 'aripiprazol', 'ziprasidona', 'periciazina'],
+  antiHipertensivo: ['anti hipertensivo', 'losartana', 'valsartana', 'olmesartana', 'candesartana', 'telmisartana', 'irbesartana', 'enalapril', 'captopril', 'ramipril', 'lisinopril', 'perindopril', 'anlodipino', 'nifedipino', 'hidroclorotiazida', 'clortalidona', 'indapamida', 'atenolol', 'metoprolol', 'propranolol', 'nebivolol', 'clonidina', 'metildopa', 'hidralazina', 'doxazosina'],
+  opioide: ['morfina', 'codeina', 'tramadol', 'oxicodona', 'metadona', 'fentanil', 'hidromorfona', 'buprenorfina', 'tapentadol'],
+  anticoagulante: ['apixabana', 'rivaroxabana', 'dabigatrana', 'edoxabana', 'varfarina', 'enoxaparina'],
+};
+
+/** true/false = condição avaliada; undefined = falta dado no perfil (vira aviso, não alerta). */
+type Condicao = boolean | undefined;
+
+const temDiag = (p: PatientProfile, re: RegExp) => p.diagnosticos.some(d => re.test(norm(d)));
+const clcrAbaixo = (p: PatientProfile, limite: number): Condicao => (p.clcrMlMin === undefined ? undefined : p.clcrMlMin < limite);
+
+const CONDICAO_STOPP: Record<string, (p: PatientProfile, meds: string[]) => Condicao> = {
+  'stopp-a1': (p, m) => temDiag(p, /fibrilacao/) && !usa(m, CLASSES.anticoagulante),
+  'stopp-a2': p => clcrAbaixo(p, 50),
+  'stopp-a3': (_p, m) => !!usa(m, ['verapamil', 'diltiazem']),
+  'stopp-a4': (_p, m) => (m.some(x => x.includes('nifedipino') && /imediata|sublingual|comum/.test(x)) ? true : m.some(x => x.includes('nifedipino') && /retard|oros|xl|prolongada/.test(x)) ? false : undefined),
+  'stopp-b1': p => p.quedaUltimoAno,
+  'stopp-b2': p => temDiag(p, /parkinson/),
+  'stopp-b3': p => p.demencia || temDiag(p, /demencia|alzheimer/) || (p.demencia === undefined ? undefined : false),
+  'stopp-b4': p => temDiag(p, /constipacao/),
+  'stopp-c1': (p, m) => (temDiag(p, /drge|refluxo|esofagite|barrett|ulcera/) || !!usa(m, ['ibuprofeno', 'naproxeno', 'diclofenaco', 'acido acetilsalicilico']) ? false : undefined),
+  'stopp-d1': p => clcrAbaixo(p, 50),
+  'stopp-d2': p => p.sexo === 'M' && temDiag(p, /hiperplasia|\bhpb\b|retencao urinaria/),
+  'stopp-e1': p => p.idadeAnos >= 75,
+  'stopp-e2': p => p.demencia || (p.fragilidadeScore === undefined ? undefined : p.fragilidadeScore >= 6),
+  'stopp-f1': p => temDiag(p, /dpoc|pulmonar obstrutiva/),
+};
+
+const CONDICAO_BEERS: Record<string, (p: PatientProfile) => Condicao> = {
+  'beers-aines-renal-19': p => clcrAbaixo(p, 30),
+  'beers-metf-20': p => clcrAbaixo(p, 45),
+};
+
 // ─── BEERS CRITERIA 2023 (AGS — American Geriatrics Society) ──
 
 export const BEERS_2023: BeersItem[] = [
@@ -260,10 +311,10 @@ export const BEERS_2023: BeersItem[] = [
   {
     id: 'beers-sulfo-17',
     categoria: 'Endócrino — Sulfonilureias de longa ação',
-    medicamentos: ['glibenclamida', 'clorpropamida', 'glipizida'],
+    medicamentos: ['glibenclamida', 'clorpropamida', 'glimepirida'],
     risco: 'Hipoglicemia prolongada e grave. Clorpropamida: hiponatremia (SIADH). Glibenclamida: metabolismo ativo.',
     recomendacao: 'evitar',
-    excecoes: 'Glicazida (meia-vida menor) preferível se sulfonilureia for necessária.',
+    excecoes: 'Se sulfonilureia for necessária, preferir ação curta (ex.: glipizida) a glibenclamida/glimepirida.',
     evidencia: 'forte',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Endócrino/SNC',
@@ -504,10 +555,22 @@ export function generateDeprescribingPlan(
   profile: PatientProfile,
 ): DeprescribingPlan[] {
   const plans: DeprescribingPlan[] = [];
-  const meds = profile.medicamentosAtivos.map(m => m.toLowerCase());
+  const meds = medsDe(profile);
+  // RM-108: as chaves são nomes de CLASSE e eram comparadas com o nome do fármaco ("diazepam" nunca casava).
+  const fragil = profile.fragilidadeScore !== undefined && profile.fragilidadeScore >= 5;
+  const REGRAS: Record<string, { farmacos: string[]; aplica: boolean }> = {
+    'benzodiazepínico': { farmacos: CLASSES.bzd, aplica: true },
+    'ibp': { farmacos: CLASSES.ibp, aplica: true },
+    'sulfonilureia': { farmacos: CLASSES.sulfonilureia, aplica: true },
+    'antipsicótico': { farmacos: CLASSES.antipsicotico, aplica: !temDiag(profile, /esquizofrenia|bipolar/) },
+    // Só entram com o critério que o próprio texto do protocolo exige.
+    'estatina': { farmacos: CLASSES.estatina, aplica: fragil && profile.idadeAnos >= 75 },
+    'anti-hipertensivo': { farmacos: CLASSES.antiHipertensivo, aplica: fragil || !!profile.quedaUltimoAno },
+  };
 
   for (const [key, proto] of Object.entries(DEPRESCRIBING_PROTOCOLS)) {
-    const found = meds.find(m => m.includes(key) || key.includes(m));
+    const regra = REGRAS[key];
+    const found = regra?.aplica ? usa(meds, regra.farmacos) : undefined;
     if (found) {
       plans.push({
         medicamentoId: found,
@@ -550,62 +613,89 @@ export const GERIATRIC_DOSE_PRINCIPLES: GeriatricDoseAdjustment[] = [
 
 // ─── RASTREAMENTO DE PIM (Potentially Inappropriate Medications) ─
 
+/** Casa um item de Beers com os medicamentos em uso. "incerto" = a regra depende de dado que o texto não traz. */
+function casarBeers(beers: BeersItem, meds: string[]): { medicamento: string; incerto?: string } | null {
+  if (beers.id === 'beers-opios-13') {
+    const o = usa(meds, CLASSES.opioide), b = usa(meds, CLASSES.bzd);
+    return o && b ? { medicamento: `${o} + ${b}` } : null;
+  }
+  for (const bruto of beers.medicamentos) {
+    const alvo = norm(bruto);
+    const porDose = /^(.*?)\s*>\s*(\d+)\s*mg$/.exec(alvo);
+    if (porDose) {
+      const med = meds.find(m => contem(m, porDose[1]));
+      if (!med) continue;
+      const dose = /(\d+(?:[.,]\d+)?)\s*mg/.exec(med);
+      if (!dose) return { medicamento: med, incerto: `dose (a regra vale acima de ${porDose[2]} mg)` };
+      if (Number(dose[1].replace(',', '.')) > Number(porDose[2])) return { medicamento: med };
+      continue;
+    }
+    if (alvo.startsWith('nifedipino')) {
+      const med = meds.find(m => contem(m, 'nifedipino'));
+      if (!med || /retard|oros|\bxl\b|prolongada/.test(med)) continue;
+      return /comum|sublingual|imediata/.test(med) ? { medicamento: med } : { medicamento: med, incerto: 'apresentação (a regra vale para liberação imediata)' };
+    }
+    if (alvo.startsWith('insulina')) {
+      const med = meds.find(m => contem(m, 'insulina'));
+      if (med) return { medicamento: med, incerto: 'esquema de insulina (número de aplicações/dia)' };
+      continue;
+    }
+    const med = meds.find(m => contem(m, alvo));
+    if (med) return { medicamento: med };
+  }
+  return null;
+}
+
 export function screenPIMs(profile: PatientProfile): PIMResult[] {
   const results: PIMResult[] = [];
-  const meds = profile.medicamentosAtivos.map(m => m.toLowerCase());
+  const meds = medsDe(profile);
 
   // Beers screening
   for (const beers of BEERS_2023) {
-    for (const drug of beers.medicamentos) {
-      if (meds.some(m => m.includes(drug.toLowerCase()) || drug.toLowerCase().includes(m))) {
-        results.push({
-          tipo: 'beers',
-          id: beers.id,
-          medicamento: drug,
-          alerta: `[BEERS 2023] ${beers.risco}`,
-          severidade: beers.evidencia === 'forte' ? 'alta' : 'moderada',
-          recomendacao: beers.excecoes
-            ? `${beers.recomendacao.toUpperCase()} — exceto: ${beers.excecoes}`
-            : beers.recomendacao.toUpperCase(),
-        });
-        break;
-      }
-    }
+    const achado = casarBeers(beers, meds);
+    if (!achado) continue;
+    const condicao = achado.incerto ? undefined : CONDICAO_BEERS[beers.id] ? CONDICAO_BEERS[beers.id](profile) : true;
+    if (condicao === false) continue;
+    results.push({
+      tipo: 'beers',
+      id: beers.id,
+      medicamento: achado.medicamento,
+      alerta: condicao ? `[BEERS 2023] ${beers.risco}` : `[BEERS 2023] Condição NÃO AVALIADA (falta dado: ${achado.incerto ?? 'clearance de creatinina'}): ${beers.risco}`,
+      severidade: !condicao ? 'baixa' : beers.evidencia === 'forte' ? 'alta' : 'moderada',
+      recomendacao: !condicao
+        ? 'Completar o dado e reavaliar'
+        : beers.excecoes
+          ? `${beers.recomendacao.toUpperCase()} — exceto: ${beers.excecoes}`
+          : beers.recomendacao.toUpperCase(),
+    });
   }
 
   // STOPP screening
   for (const stopp of STOPP_V3) {
-    for (const drug of stopp.medicamentosAlvo) {
-      if (meds.some(m => m.includes(drug.toLowerCase()) || drug.toLowerCase().includes(m))) {
-        const aplicavel =
-          (stopp.id === 'stopp-b1' && profile.quedaUltimoAno) ||
-          (stopp.id === 'stopp-b3' && profile.demencia) ||
-          (stopp.id === 'stopp-b2' && profile.diagnosticos.some(d => d.toLowerCase().includes('parkinson'))) ||
-          (!stopp.id.startsWith('stopp-b'));
-        if (aplicavel) {
-          results.push({
-            tipo: 'stopp',
-            id: stopp.id,
-            medicamento: drug,
-            alerta: `[STOPP v3] ${stopp.criterio}: ${stopp.racionaleClinico}`,
-            severidade: 'alta',
-            recomendacao: `Considerar suspensão ou substituição — ${stopp.condicao}`,
-          });
-          break;
-        }
-      }
-    }
+    const alvos = stopp.id === 'stopp-e2' ? ['insulina', ...CLASSES.sulfonilureia] : stopp.medicamentosAlvo;
+    const drug = usa(meds, alvos);
+    if (!drug) continue;
+    const condicao = CONDICAO_STOPP[stopp.id]?.(profile, meds);
+    if (condicao === false) continue;
+    results.push({
+      tipo: 'stopp',
+      id: stopp.id,
+      medicamento: drug,
+      alerta: `[STOPP v3] ${condicao ? '' : 'Condição NÃO AVALIADA — '}${stopp.criterio}: ${stopp.racionaleClinico}`,
+      severidade: condicao ? 'alta' : 'baixa',
+      recomendacao: condicao ? `Considerar suspensão ou substituição — ${stopp.condicao}` : `Verificar se se aplica: ${stopp.condicao}`,
+    });
   }
 
   // START screening (alertas de omissão)
   for (const start of START_V3) {
     const indicado = start.medicamentosRecomendados.some(r =>
-      meds.some(m => m.includes(r.toLowerCase()) || r.toLowerCase().includes(m))
+      r.split(/[/+]/).some(parte => { const nome = norm(parte).split(' ')[0]; return nome.length > 4 && meds.some(m => m.includes(nome)); })
     );
     if (!indicado) {
       const relevante =
-        (start.id === 'start-a1' && profile.diagnosticos.some(d => d.toLowerCase().includes('fibrilação'))) ||
-        (start.id === 'start-a2' && profile.diagnosticos.some(d => d.toLowerCase().includes('insuficiencia cardiaca'))) ||
+        (start.id === 'start-a1' && temDiag(profile, /fibrilacao/)) ||
+        (start.id === 'start-a2' && temDiag(profile, /insuficiencia cardiaca|\bicc?\b/)) ||
         (start.id === 'start-d2' && profile.demencia) ||
         false;
       if (relevante) {

@@ -1,112 +1,170 @@
 // ============================================================
 // RM-105.2 — Receita do PACIENTE (parte 1 da impressão)
 //
-// Componente deliberadamente SEM acesso a dados do motor de segurança: não recebe `SafetyCheckResult`,
-// alertas, cobertura, contexto nem alergias. Isso garante, por construção (e por teste), que nenhuma
-// informação técnica vaza para a via do paciente. A apresentação é a mesma da receita anterior.
+// Componente deliberadamente SEM acesso a dados do motor de segurança: não recebe o resultado da
+// verificação, o contexto nem as alergias. Isso garante, por construção (e por teste), que nenhuma
+// informação técnica vaza para a via do paciente.
+//
+// RM-108: um documento por tipo de receita, com as vias que a norma pede (`receita-controle.ts`).
+// Documento que depende de talonário oficial aparece só na tela, nunca no papel.
 // ============================================================
 
-export interface ReceitaPacienteInfo {
-  nome: string;
-  idade: string;
-  diagnostico: string;
+import { Fragment } from 'react';
+import { REGRAS_TIPO } from '@/lib/receita-controle';
+import {
+  AVISO_NAO_ASSINADA, documentoImprimivel, formatarCrm, quantidadeComExtenso, separarDocumentos,
+  type DocumentoReceita, type ReceitaItem, type ReceitaMedico, type ReceitaPacienteInfo,
+} from '@/lib/receita';
+
+export type { ReceitaItem, ReceitaMedico, ReceitaPacienteInfo };
+
+const TEXTO_VIA: Record<string, [string, string]> = {
+  // art. 52 da Portaria SVS/MS 344/1998
+  controle_especial: ['1ª via: Retenção da Farmácia ou Drogaria', '2ª via: Orientação ao Paciente'],
+  // art. 10 da RDC 471/2021: a farmácia retém a 2ª via
+  antimicrobiano: ['1ª via: Paciente', '2ª via: Retenção da Farmácia ou Drogaria'],
+  retencao_glp1: ['1ª via: Paciente', '2ª via: Retenção da Farmácia ou Drogaria'],
+};
+
+const TITULO: Record<string, string> = {
+  simples: 'RECEITA MÉDICA',
+  controle_especial: 'RECEITA DE CONTROLE ESPECIAL',
+  antimicrobiano: 'RECEITA MÉDICA · RETENÇÃO DE RECEITA',
+  retencao_glp1: 'RECEITA MÉDICA · RETENÇÃO DE RECEITA',
+};
+
+function Campo({ rotulo, valor }: { rotulo: string; valor?: string }) {
+  return (
+    <p>
+      <span className="text-slate-500">{rotulo}: </span>
+      <span className="font-medium text-slate-900">{valor?.trim() || '______________________________'}</span>
+    </p>
+  );
 }
 
-export interface ReceitaItem {
-  id: string;
-  molecula: string;
-  nome_comercial: string;
-  concentracao: string;
-  forma_farmaceutica: string;
-  dose: string;
-  via: string;
-  frequencia: string;
-  duracao: string;
-  instrucoes: string;
-  uso_continuo: boolean;
-}
+function Via({
+  doc, rotuloVia, patient, medico, hoje, quebra, orientacoes, retorno,
+}: {
+  doc: DocumentoReceita;
+  rotuloVia?: string;
+  patient: ReceitaPacienteInfo;
+  medico: ReceitaMedico;
+  hoje: string;
+  quebra: boolean;
+  orientacoes?: string;
+  retorno?: string;
+}) {
+  const regra = REGRAS_TIPO[doc.tipo];
+  const controlada = regra.quantidade_por_extenso;
+  return (
+    <article data-receita-doc={doc.tipo} className={`p-8 print:p-0 ${quebra ? 'print:break-before-page border-t-2 border-dashed border-slate-300 print:border-0' : ''}`}>
+      <div className="border-b-2 border-slate-900 pb-4 mb-4">
+        <h2 className="text-lg font-bold text-slate-900">{medico.nome}</h2>
+        <p className="text-sm text-slate-700">{[medico.especialidade, formatarCrm(medico)].filter(Boolean).join(' · ')}</p>
+        {medico.endereco && <p className="text-xs text-slate-600">{medico.endereco}</p>}
+        {medico.telefone && <p className="text-xs text-slate-600">Tel: {medico.telefone}</p>}
+      </div>
 
-export interface ReceitaMedico {
-  nome: string;
-  crm: string;
-  especialidade: string;
-  endereco?: string;
-  telefone?: string;
+      <div className="text-center mb-4">
+        <p className="text-base font-bold text-slate-800 tracking-wide border border-slate-400 inline-block px-6 py-1 rounded">{TITULO[doc.tipo] ?? regra.rotulo}</p>
+        {rotuloVia && <p className="text-xs font-semibold text-slate-800 mt-1">{rotuloVia}</p>}
+      </div>
+
+      <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        <Campo rotulo="Paciente" valor={patient.nome} />
+        <p>
+          <span className="text-slate-500">Idade: </span><span className="font-medium">{patient.idade || '______'}</span>
+          <span className="text-slate-500 ml-3">Sexo: </span><span className="font-medium">{patient.sexo || '______'}</span>
+        </p>
+        {(controlada || patient.cpf) && <Campo rotulo="CPF ou passaporte" valor={patient.cpf} />}
+        <div className="col-span-2"><Campo rotulo="Endereço" valor={patient.endereco} /></div>
+        {patient.diagnostico && <div className="col-span-2 text-xs"><Campo rotulo="CID/Diagnóstico" valor={patient.diagnostico} /></div>}
+      </div>
+
+      <ol className="space-y-5">
+        {doc.itens.map(({ item }, i) => {
+          const temMarca = item.nome_comercial.trim() !== '' && item.nome_comercial.trim().toLowerCase() !== item.molecula.trim().toLowerCase();
+          return (
+            <li key={item.id} className="break-inside-avoid" data-receita-item>
+              <p className="font-bold text-slate-900 flex flex-wrap justify-between gap-x-4">
+                <span>{i + 1}. {[item.molecula, item.concentracao].filter(Boolean).join(' ')}{item.forma_farmaceutica && `, ${item.forma_farmaceutica}`}</span>
+                {item.quantidade && <span data-receita-quantidade>{(controlada && quantidadeComExtenso(item.quantidade)) || item.quantidade}</span>}
+              </p>
+              {temMarca && <p className="text-sm text-slate-700 ml-4">Marca: {[item.nome_comercial, item.concentracao].filter(Boolean).join(' ')}</p>}
+              <p className="text-sm text-slate-800 ml-4">
+                {item.posologia ? `${item.posologia}${item.via && !new RegExp(`(?<![\\p{L}])${item.via.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(item.posologia) ? ` · Via: ${item.via}` : ''}` : [item.dose, item.via, item.frequencia].filter(Boolean).join(' · ')}
+                {item.duracao && !(item.uso_continuo && /^uso cont[ií]nuo$/i.test(item.duracao.trim())) && ` · Duração: ${item.duracao}`}
+                {item.uso_continuo && ' · USO CONTÍNUO'}
+              </p>
+              {item.instrucoes && <p className="text-xs text-slate-600 ml-4">{item.instrucoes}</p>}
+            </li>
+          );
+        })}
+      </ol>
+
+      {orientacoes?.trim() && <p className="mt-6 text-sm text-slate-800 whitespace-pre-line"><strong>Orientações:</strong> {orientacoes}</p>}
+      {retorno?.trim() && <p className="mt-1 text-sm text-slate-800"><strong>Retorno:</strong> {retorno}</p>}
+
+      <div className="mt-10 pt-4 border-t border-slate-300 break-inside-avoid">
+        <div className="flex justify-between items-end gap-6 text-sm text-slate-700">
+          <div className="text-xs text-slate-600 max-w-[55%]">
+            {regra.validade_dias && <p className="font-medium">Validade: {regra.validade_dias} dias a partir da emissão.</p>}
+            <p data-receita-aviso-assinatura>{AVISO_NAO_ASSINADA}</p>
+          </div>
+          <div className="text-center">
+            <p>{hoje}</p>
+            <div className="mt-10 border-t border-slate-500 pt-1 w-56">
+              <p className="text-xs">{medico.nome}</p>
+              <p className="text-xs">{formatarCrm(medico)}</p>
+              <p className="text-xs text-slate-500">Assinatura e carimbo</p>
+            </div>
+          </div>
+        </div>
+        {doc.tipo === 'controle_especial' && (
+          <div className="mt-6 grid grid-cols-2 gap-4 text-xs text-slate-700">
+            <div className="border border-slate-400 p-2 space-y-2"><p className="font-semibold">Identificação do comprador</p><p>Nome: ____________________________</p><p>CPF ou passaporte: ________________</p><p>Endereço: _________________________</p><p>Telefone: _________________________</p></div>
+            <div className="border border-slate-400 p-2 space-y-2"><p className="font-semibold">Identificação do fornecedor</p><p className="pt-10">Farmacêutico: ____________________</p><p>Data: ____/____/______</p></div>
+          </div>
+        )}
+      </div>
+    </article>
+  );
 }
 
 export function ReceitaPaciente({
-  patient, items, medico, hoje,
+  patient, items, medico, hoje, orientacoes, retorno,
 }: {
   patient: ReceitaPacienteInfo;
   items: ReceitaItem[];
   medico: ReceitaMedico;
   hoje: string;
+  orientacoes?: string;
+  retorno?: string;
 }) {
+  const docs = separarDocumentos(items);
+  const imprimiveis = docs.filter(documentoImprimivel);
+  const outros = docs.filter((d) => !documentoImprimivel(d));
   return (
-    <div className="p-8" id="print-area" data-print-part="receita">
-      {/* Header médico */}
-      <div className="border-b-2 border-slate-900 pb-4 mb-6">
-        <h2 className="text-lg font-bold text-slate-900">{medico.nome || 'Dr. Médico'}</h2>
-        <p className="text-sm text-slate-600">{medico.especialidade || 'Clínica Médica'} · CRM: {medico.crm || '000000'}</p>
-        {medico.endereco && <p className="text-xs text-slate-500">{medico.endereco}</p>}
-        {medico.telefone && <p className="text-xs text-slate-500">Tel: {medico.telefone}</p>}
-      </div>
-
-      {/* Dados do paciente */}
-      <div className="mb-6">
-        <div className="grid grid-cols-3 gap-4 text-sm">
-          <div>
-            <span className="text-slate-500">Paciente:</span>
-            <span className="font-semibold ml-1 text-slate-900">{patient.nome || '_______________'}</span>
-          </div>
-          {patient.idade && <div><span className="text-slate-500">Idade:</span><span className="font-medium ml-1">{patient.idade}</span></div>}
-          {patient.diagnostico && <div><span className="text-slate-500">CID/Diagnóstico:</span><span className="font-medium ml-1 text-xs">{patient.diagnostico}</span></div>}
+    <div id="print-area" data-print-part="receita">
+      {outros.map((d) => (
+        <div key={d.id} data-receita-bloqueada={d.tipo} className="print:hidden m-4 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-semibold">{d.tipo in TITULO ? 'Uso restrito a estabelecimento de saúde' : REGRAS_TIPO[d.tipo].rotulo}</p>
+          <p className="mt-1">{d.itens.map(({ item }) => [item.molecula, item.concentracao, item.quantidade && `(${item.quantidade})`].filter(Boolean).join(' ')).join('; ')}</p>
+          <p className="mt-1 text-xs">
+            {d.itens.find((i) => i.classificacao.restricao_estabelecimento)?.classificacao.restricao_estabelecimento ?? REGRAS_TIPO[d.tipo].aviso} Este item fica fora da impressão.
+          </p>
         </div>
-      </div>
-
-      {/* Título */}
-      <div className="text-center mb-6">
-        <p className="text-base font-bold text-slate-800 uppercase tracking-widest border border-slate-300 inline-block px-6 py-1 rounded">
-          RECEITA MÉDICA
-        </p>
-      </div>
-
-      {/* Medicamentos */}
-      <div className="space-y-5">
-        {items.map((item, i) => (
-          <div key={item.id} className="break-inside-avoid" data-receita-item>
-            <p className="font-bold text-slate-900">
-              {i + 1}. {item.nome_comercial || item.molecula}
-              {item.concentracao && ` ${item.concentracao}`}
-              {item.forma_farmaceutica && ` — ${item.forma_farmaceutica}`}
-            </p>
-            <p className="text-sm text-slate-700 ml-4">
-              {item.dose} · {item.via} · {item.frequencia}
-              {item.duracao && ` · por ${item.duracao}`}
-              {item.uso_continuo && ' · USO CONTÍNUO'}
-            </p>
-            {item.instrucoes && (
-              <p className="text-xs text-slate-500 ml-4 italic">{item.instrucoes}</p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Footer */}
-      <div className="mt-12 pt-6 border-t border-slate-200 break-inside-avoid">
-        <div className="flex justify-between text-sm text-slate-600">
-          <div>
-            <p className="text-xs text-slate-400">Gerado por PRESCREVE-AI</p>
-            <p className="text-xs text-slate-300">Apoio à decisão clínica — responsabilidade do médico prescritor</p>
-          </div>
-          <div className="text-right">
-            <p>{hoje}</p>
-            <div className="mt-8 border-t border-slate-400 pt-1 w-48 text-center">
-              <p className="text-xs text-slate-500">Assinatura e carimbo</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      ))}
+      {imprimiveis.map((doc, n) => (
+        <Fragment key={doc.id}>
+          {Array.from({ length: REGRAS_TIPO[doc.tipo].vias }, (_, v) => (
+            <Via
+              key={v} doc={doc} rotuloVia={TEXTO_VIA[doc.tipo]?.[v]} patient={patient} medico={medico} hoje={hoje} quebra={n > 0 || v > 0}
+              orientacoes={orientacoes} retorno={retorno}
+            />
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }

@@ -31,6 +31,8 @@ import * as Sentry from '@sentry/nestjs';
 interface ErrorResponseBody {
   statusCode: number;
   message: string | string[];
+  /** Código estável para o cliente decidir o que fazer (ex.: MFA_OBRIGATORIO), sem comparar textos. */
+  codigo?: string;
   path: string;
   timestamp: string;
 }
@@ -56,6 +58,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const body: ErrorResponseBody = {
         statusCode: status,
         message,
+        ...(typeof raw === 'object' &&
+          typeof (raw as { codigo?: unknown }).codigo === 'string' && {
+            codigo: (raw as { codigo: string }).codigo,
+          }),
         path: request.url,
         timestamp,
       };

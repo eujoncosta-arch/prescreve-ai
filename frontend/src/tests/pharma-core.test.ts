@@ -93,6 +93,9 @@ describe('RM-06 · Validação da migração', () => {
   });
 
   it('sem lacunas clínicas críticas (interações/dose/indicação/contraindicação)', () => {
-    expect(report.summary.entitiesWithMissingClinicalData).toBe(0);
+    // RM-108: três essenciais cuja bula não traz interação a registrar. Lista fechada: lacuna nova reprova; não se inventa interação para zerar a conta.
+    const semInteracao = drugRepository.getAll().filter((e) => e.interactions.length === 0).map((e) => e.id).sort();
+    expect(semInteracao).toEqual(['fator_viii', 'permetrina', 'sais_reidratacao_oral']);
+    expect(report.summary.entitiesWithMissingClinicalData).toBe(semInteracao.length);
   });
 });

@@ -1,21 +1,23 @@
 import { AuthController } from './auth.controller';
-import { Perfil } from '@prisma/client';
+import { podeEmitir } from './jwt.strategy';
 
-// RM-107.1.1-E2.8.1 — GET /auth/me devolve só {id, email, perfil} do usuário já autenticado pelo guard (a validação do token é do JwtAuthGuard/JwtStrategy).
 describe('AuthController.me', () => {
-  it('devolve exatamente id, email e perfil — nenhum outro campo do usuário autenticado', () => {
-    const ctrl = new AuthController({} as never);
-    const user = {
-      id: 'u1',
-      email: 'a@x.com',
-      perfil: Perfil.MEDICO,
-      senha_hash: 'NAO-VAZAR',
-      ativo: true,
-    };
-    expect(ctrl.me(user as never)).toEqual({
-      id: 'u1',
-      email: 'a@x.com',
-      perfil: 'MEDICO',
-    });
+  it('consulta sempre o usuário autenticado', async () => {
+    const me = jest.fn().mockResolvedValue({ id: 'u1' });
+    const ctrl = new AuthController({ me } as never);
+    await expect(ctrl.me({ id: 'u1' })).resolves.toEqual({ id: 'u1' });
+    expect(me).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('podeEmitir()', () => {
+  it.each([
+    ['MEDICO', 'legado', true],
+    ['MEDICO', 'aprovado', true],
+    ['MEDICO', 'pendente', false],
+    ['MEDICO', 'recusado', false],
+    ['AUDITOR', 'aprovado', false],
+  ] as const)('%s %s → %s', (perfil, status_cadastro, esperado) => {
+    expect(podeEmitir({ perfil, status_cadastro })).toBe(esperado);
   });
 });

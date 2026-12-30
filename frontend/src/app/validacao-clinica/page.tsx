@@ -1,7 +1,7 @@
 'use client';
 
 // ============================================================
-// PRESCREVE-AI — Clinical Validation Suite (Phase 15)
+// PRESCREVE-AI — Testes clínicos do sistema (Phase 15)
 // 500 cenários · 10 especialidades · Vitest
 // ============================================================
 
@@ -231,7 +231,7 @@ export default function ValidacaoClinicaPage() {
               <div className="md:col-span-2 bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-4">
                 <GaugeScore score={resultado.score_global} size={90} />
                 <div>
-                  <p className="text-xs text-gray-500 uppercase font-semibold">Score Global</p>
+                  <p className="text-xs text-gray-500 uppercase font-semibold">Pontuação global</p>
                   <p className="text-2xl font-black text-gray-800">{resultado.score_global}/100</p>
                   <p className="text-xs text-gray-500">{resultado.total_cenarios} cenários · {resultado.duracao_ms}ms</p>
                 </div>

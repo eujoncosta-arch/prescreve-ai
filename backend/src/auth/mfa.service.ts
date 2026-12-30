@@ -83,7 +83,11 @@ export class MfaService {
 
   // ── 1) INICIAR ATIVAÇÃO ───────────────────────────────────────
 
-  async iniciarAtivacao(usuarioId: string): Promise<IniciarAtivacaoResult> {
+  /** Exige a senha (G9-47): um access token roubado não basta para trancar o titular fora da conta. */
+  async iniciarAtivacao(
+    usuarioId: string,
+    senhaAtual: string,
+  ): Promise<IniciarAtivacaoResult> {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
     });
@@ -92,6 +96,15 @@ export class MfaService {
       throw new ConflictException(
         'MFA já está ativo para este usuário — desative antes de reconfigurar.',
       );
+    }
+    if (!(await bcrypt.compare(senhaAtual, usuario.senha_hash))) {
+      await this.audit.registrarAuditoria({
+        usuario_id: usuarioId,
+        tipo: 'mfa_verificacao_falha',
+        acao: 'Início de ativação de MFA com senha incorreta',
+      });
+      // 400, não 401: a sessão continua válida e o cliente não deve tentar renová-la.
+      throw new BadRequestException('Senha atual incorreta.');
     }
 
     const secret = authenticator.generateSecret();
@@ -130,15 +143,15 @@ export class MfaService {
     }
 
     const secret = decryptMfaSecret(this.config, usuario.mfa_secret);
-    const valido = authenticator.check(code, secret);
+    const passo = this.passoTotp(code, secret);
 
-    if (!valido) {
+    if (passo === null) {
       await this.audit.registrarAuditoria({
         usuario_id: usuarioId,
         tipo: 'mfa_verificacao_falha',
         acao: 'Confirmação de ativação de MFA com código TOTP inválido',
       });
-      throw new UnauthorizedException(
+      throw new BadRequestException(
         'Código MFA inválido — verifique o aplicativo autenticador e tente novamente.',
       );
     }
@@ -155,6 +168,7 @@ export class MfaService {
         where: { id: usuarioId },
         data: {
           mfa_ativo: true,
+          mfa_ultimo_passo: passo,
           mfa_falhas_consecutivas: 0,
           mfa_bloqueado_ate: null,
         },
@@ -203,16 +217,25 @@ export class MfaService {
     // em formato não numérico, como um código de recuperação) é tratado como
     // "não é um TOTP válido" — nunca propaga uma exceção não tratada que
     // poderia, por outro bug, ser interpretada como sucesso.
-    let totpValido: boolean;
-    try {
-      totpValido = authenticator.check(code, secret);
-    } catch {
-      totpValido = false;
-    }
+    const passo = this.passoTotp(code, secret);
 
-    if (totpValido) {
-      await this.resetarFalhas(usuario.id);
-      return;
+    if (passo !== null) {
+      // RFC 6238 §5.2: cada código vale uma única vez. O update condicional também resolve dois usos simultâneos do mesmo código.
+      const { count } = await this.prisma.usuario.updateMany({
+        where: {
+          id: usuario.id,
+          OR: [{ mfa_ultimo_passo: null }, { mfa_ultimo_passo: { lt: passo } }],
+        },
+        data: { mfa_ultimo_passo: passo },
+      });
+      if (count === 1) {
+        await this.resetarFalhas(usuario.id);
+        return;
+      }
+      throw new UnauthorizedException({
+        message: 'Este código já foi usado. Aguarde o próximo no aplicativo.',
+        codigo: 'MFA_INVALIDO',
+      });
     }
 
     if (await this.tentarConsumirCodigoRecuperacao(usuario.id, code)) {
@@ -226,7 +249,10 @@ export class MfaService {
     }
 
     await this.registrarFalha(usuario.id);
-    throw new UnauthorizedException('Código MFA inválido');
+    throw new UnauthorizedException({
+      message: 'Código MFA inválido',
+      codigo: 'MFA_INVALIDO',
+    });
   }
 
   // ── 4) DESATIVAÇÃO (COM REAUTENTICAÇÃO) ──────────────────────
@@ -246,27 +272,14 @@ export class MfaService {
 
     const senhaValida = await bcrypt.compare(senhaAtual, usuario.senha_hash);
     if (!senhaValida) {
-      throw new UnauthorizedException('Senha atual incorreta.');
+      throw new BadRequestException('Senha atual incorreta.');
     }
 
     // Reaproveita a MESMA verificação criptográfica real do login — nunca um
     // caminho "mais fraco" só porque é a rota de desativação.
     await this.verificarCodigoLogin(usuario, code);
 
-    await this.prisma.$transaction([
-      this.prisma.usuario.update({
-        where: { id: usuarioId },
-        data: {
-          mfa_ativo: false,
-          mfa_secret: null,
-          mfa_falhas_consecutivas: 0,
-          mfa_bloqueado_ate: null,
-        },
-      }),
-      this.prisma.mfaRecoveryCode.deleteMany({
-        where: { usuario_id: usuarioId },
-      }),
-    ]);
+    await this.remover(usuarioId);
 
     await this.audit.registrarAuditoria({
       usuario_id: usuarioId,
@@ -275,7 +288,36 @@ export class MfaService {
     });
   }
 
+  /** Remove o MFA sem reautenticar — só para `desativar` (já conferido) e para a redefinição feita por administrador. */
+  async remover(usuarioId: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.usuario.update({
+        where: { id: usuarioId },
+        data: {
+          mfa_ativo: false,
+          mfa_secret: null,
+          mfa_ultimo_passo: null,
+          mfa_falhas_consecutivas: 0,
+          mfa_bloqueado_ate: null,
+        },
+      }),
+      this.prisma.mfaRecoveryCode.deleteMany({
+        where: { usuario_id: usuarioId },
+      }),
+    ]);
+  }
+
   // ── HELPERS ───────────────────────────────────────────────────
+
+  /** Passo de 30 s a que o código TOTP corresponde, ou null se inválido (inclusive formato não numérico: falha fechada). */
+  private passoTotp(code: string, secret: string): number | null {
+    try {
+      const desvio = authenticator.checkDelta(code, secret);
+      return desvio === null ? null : Math.floor(Date.now() / 30_000) + desvio;
+    } catch {
+      return null;
+    }
+  }
 
   private gerarCodigosRecuperacaoTexto(): string[] {
     return Array.from({ length: RECOVERY_CODE_COUNT }, () => {

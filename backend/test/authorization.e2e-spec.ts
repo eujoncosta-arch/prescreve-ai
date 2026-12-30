@@ -10,6 +10,7 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { CacheModule } from '../src/modules/cache/cache.module';
 import { CacheService } from '../src/modules/cache/cache.service';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // RM-Segurança — Auditoria de Autorização (e2e)
@@ -130,7 +131,7 @@ describe('Autorização (e2e)', () => {
       ],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .overrideProvider(CacheService)
       .useValue({ key: jest.fn(), getOrSet: jest.fn() })
       .compile();
@@ -258,7 +259,13 @@ describe('Autorização (e2e)', () => {
     it('POST /auth/register sem perfil no payload cria usuário com sucesso, sempre como MEDICO', async () => {
       await request(app.getHttpServer())
         .post('/auth/register')
-        .send({ email: 'legitimo@x.com', senha: 'senhaforte123' })
+        .send({
+          email: 'legitimo@x.com',
+          senha: 'senhaforte123',
+          nome: 'Ana Souza',
+          crm: '12345',
+          uf: 'SP',
+        })
         .expect(201);
       const created = prismaMock.usuario.create.mock.calls.at(-1)![0];
       expect(created.data.perfil).toBe('MEDICO');

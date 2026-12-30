@@ -129,14 +129,14 @@ export default function ProtocolosPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Protocolos Clínicos</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Protocolos</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {protocols.length} protocolos · {favCount} favoritos
+            Seus modelos de conduta. Os que já vêm prontos são pontos de partida: revise antes de usar.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={importRef}
             type="file"
@@ -170,7 +170,7 @@ export default function ProtocolosPage() {
         <div className="flex flex-wrap gap-1.5">
           {([
             ['todos', 'Todos', protocols.length],
-            ['favoritos', '★ Favoritos', favCount],
+            ['favoritos', 'Favoritos', favCount],
             ...ALL_CATS.map(c => [c, CATEGORIA_LABEL[c], protocols.filter(p => p.categoria === c).length] as [string, string, number]),
           ] as [string, string, number][]).map(([val, label, count]) => (
             <button
@@ -183,7 +183,7 @@ export default function ProtocolosPage() {
                   : 'bg-white text-slate-600 border-slate-200 hover:border-blue-400'
               )}
             >
-              {label} <span className="opacity-60">({count})</span>
+              {label} <span>({count})</span>
             </button>
           ))}
         </div>
@@ -259,7 +259,7 @@ export default function ProtocolosPage() {
       {/* Disclaimer */}
       <div className="flex items-start gap-2 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
         <Shield className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-        <span>Protocolos são salvo localmente no navegador. Use <strong>Exportar</strong> para criar backup. <strong>Importar</strong> aceita arquivos JSON exportados pelo Prescreve-AI.</span>
+        <span>Os protocolos ficam salvos no navegador. Use <strong>Exportar</strong> para criar backup. <strong>Importar</strong> aceita arquivos JSON exportados pelo Prescreve-AI.</span>
       </div>
     </div>
   );
@@ -292,7 +292,7 @@ function ProtocolCard({ protocol: p, onEdit, onDelete, onDuplicate, onToggleFavo
               </span>
               {p.favorito && (
                 <span className="text-[10px] bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">
-                  ★ Favorito
+                  Favorito
                 </span>
               )}
             </div>
@@ -303,6 +303,7 @@ function ProtocolCard({ protocol: p, onEdit, onDelete, onDuplicate, onToggleFavo
           <div className="flex items-center gap-1 flex-shrink-0">
             <button
               onClick={onToggleFavorito}
+              aria-label={p.favorito ? 'Remover dos favoritos' : 'Marcar como favorito'}
               className={cn(
                 'p-1.5 rounded-md transition-colors',
                 p.favorito ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 hover:text-amber-400'
@@ -427,7 +428,7 @@ function ProtocolCard({ protocol: p, onEdit, onDelete, onDuplicate, onToggleFavo
           )}
 
           <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400">
-            <span>v{p.versao} · {p.autor ?? 'Sem autor'}</span>
+            <span>v{p.versao} · {p.autor && p.autor !== 'Dr. João Silva' ? p.autor : 'Modelo inicial do sistema'}</span>
             <span>{new Date(p.atualizado_em).toLocaleDateString('pt-BR')}</span>
           </div>
         </div>

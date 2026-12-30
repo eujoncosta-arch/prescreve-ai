@@ -9,6 +9,7 @@
 import type { Anamnesis } from './types';
 import type { TherapeuticSuggestion } from './types';
 import { stripAccents } from './safety-rules';
+import { mencionado } from './clinical-decision-support';
 
 // RM-52 (RM41-022): antes era `'baixo' | 'moderado' | 'alto' | 'muito_alto'`
 // — divergia do enum `NivelRisco` real do Prisma
@@ -28,14 +29,8 @@ export interface DimensaoRisco {
   fatores: string[];       // fatores que elevaram o risco
   protecoes: string[];     // fatores que reduziram o risco
   acoes: string[];         // recomendações de manejo
-}
-
-export interface RiscoCVFramingham {
-  nivel: NivelRisco;
-  score_10anos_pct: number;
-  fatores_majorantes: string[];
-  meta_ldl: string;
-  intensidade_estatina: 'nenhuma' | 'baixa' | 'moderada' | 'alta';
+  /** RM-108: dados sem os quais um nível "baixo" não pode ser afirmado. Vazio/ausente = nada faltando. */
+  dados_ausentes?: string[];
 }
 
 export interface AvaliacaoRiscoClinico {
@@ -43,7 +38,7 @@ export interface AvaliacaoRiscoClinico {
   timestamp: string;
 
   // Dimensões independentes
-  risco_cardiovascular: DimensaoRisco & { framingham?: RiscoCVFramingham };
+  risco_cardiovascular: DimensaoRisco & { fatores_majorantes?: string[] };
   risco_renal: DimensaoRisco;
   risco_hemorragico: DimensaoRisco;
   risco_farmacologico: DimensaoRisco;
@@ -70,25 +65,34 @@ function nivelPorScore(score: number): NivelRisco {
 }
 
 function temComorbidade(anamnese: Anamnesis, ...termos: string[]): boolean {
-  const texto = [
-    ...anamnese.comorbidades,
-    anamnese.hpp,
-    anamnese.hda,
-  ].join(' ').toLowerCase();
-  return termos.some(t => texto.includes(t.toLowerCase()));
+  // RM-108: palavra inteira e fora de negação. Antes, "nega diabetes" somava diabetes e "busca" continha "sca".
+  const texto = [...(anamnese.comorbidades ?? []), anamnese.hpp ?? '', anamnese.hda ?? ''].join('. ');
+  return mencionado(texto, ...termos);
 }
 
 function idade(anamnese: Anamnesis): number | undefined {
-  // Tenta extrair idade de hpp ou hda com regex simples
-  const match = (anamnese.hpp + ' ' + anamnese.hda).match(/(\d{1,3})\s*anos/i);
-  return match ? parseInt(match[1]) : undefined;
+  // RM-108: o campo próprio vale primeiro; antes ele era ignorado e a idade só vinha do texto livre.
+  if (anamnese.idade !== undefined) return anamnese.idade;
+  const match = `${anamnese.hpp ?? ''} ${anamnese.hda ?? ''}`.match(/(\d{1,3})\s*anos\s+de\s+idade|(?:paciente|homem|mulher|idade)[^.;\d]{0,20}(\d{1,3})\s*anos/i);
+  return match ? parseInt(match[1] ?? match[2]) : undefined;
+}
+
+const SEM_MEDICAMENTO = 'medicamentos do plano (ainda não escolhidos)';
+
+/** Dimensões em nível "baixo" sem os dados necessários para afirmar isso. */
+export function dadosQueFaltam(avaliacao: AvaliacaoRiscoClinico): string[] {
+  const dims = [
+    avaliacao.risco_cardiovascular, avaliacao.risco_renal, avaliacao.risco_hemorragico,
+    avaliacao.risco_farmacologico, avaliacao.risco_interacao, avaliacao.risco_terapeutico,
+  ];
+  return [...new Set(dims.flatMap(d => d.dados_ausentes ?? []))];
 }
 
 // ──────────────────────────────────────────────────────────────
 // RISCO CARDIOVASCULAR
 // ──────────────────────────────────────────────────────────────
 
-function avaliarRiscoCV(anamnese: Anamnesis): DimensaoRisco & { framingham?: RiscoCVFramingham } {
+function avaliarRiscoCV(anamnese: Anamnesis): AvaliacaoRiscoClinico['risco_cardiovascular'] {
   const fatores: string[] = [];
   const protecoes: string[] = [];
   const acoes: string[] = [];
@@ -142,7 +146,7 @@ function avaliarRiscoCV(anamnese: Anamnesis): DimensaoRisco & { framingham?: Ris
   // dosado permanece desconhecido — nenhuma contribuição de score,
   // nenhuma afirmação de "normal".
   const ldlRaw = lab['ldl'] ?? lab['ldl_c'];
-  const ldl = ldlRaw !== undefined ? parseFloat(ldlRaw) : undefined;
+  const ldl = ldlRaw !== undefined ? parseFloat(String(ldlRaw).replace(',', '.')) : undefined;
   if (ldl !== undefined && !Number.isNaN(ldl)) {
     if (ldl > 190) { fatores.push(`LDL ${ldl} mg/dL — muito alto`); score += 20; }
     else if (ldl > 130) { fatores.push(`LDL ${ldl} mg/dL — acima da meta`); score += 10; }
@@ -157,19 +161,29 @@ function avaliarRiscoCV(anamnese: Anamnesis): DimensaoRisco & { framingham?: Ris
 
   // Ações preventivas
   if (score >= 50) {
-    acoes.push('Calcular Escore de Risco Cardiovascular (ERG/Framingham) na consulta');
-    acoes.push('Meta LDL: < 70 mg/dL (muito alto risco) ou < 50 mg/dL (DCV estabelecida)');
+    acoes.push('Calcular o escore de risco cardiovascular na consulta e definir a meta de LDL pela diretriz vigente');
     acoes.push('Considerar AAS 100 mg/dia em prevenção secundária');
   }
   if (temComorbidade(anamnese, 'fibrilação atrial')) {
     acoes.push('Calcular CHA₂DS₂-VASc para indicação de anticoagulação oral');
   }
-  if (score < 25) {
+  if (fatores.length === 0) {
     protecoes.push('Sem fatores de risco CV major identificados');
   }
 
-  // Estimar Framingham simplificado
-  const framingham = estimarFramingham(anamnese, score);
+  // RM-108: aqui havia um percentual "Framingham em 10 anos", com meta de LDL e intensidade de estatina,
+  // que não vinha da equação de Framingham (era a pontuação interna dividida por 5). Removido.
+  const fatores_majorantes: string[] = [];
+  if (temComorbidade(anamnese, 'iam', 'infarto', 'sca', 'coronariopatia', 'coronariana', 'avc')) fatores_majorantes.push('DCV aterosclerótica estabelecida');
+  if (temComorbidade(anamnese, 'diabetes', 'dm2')) fatores_majorantes.push('Diabetes mellitus');
+  if (sv.pa_sistolica !== undefined && sv.pa_sistolica >= 160) fatores_majorantes.push('HAS estágio 2 não controlada');
+  if (anamnese.habitos_vida.tabagismo === 'sim') fatores_majorantes.push('Tabagismo ativo');
+
+  const dados_ausentes: string[] = [];
+  if (anos === undefined) dados_ausentes.push('idade');
+  if (sv.pa_sistolica === undefined) dados_ausentes.push('pressão arterial');
+  if (!anamnese.habitos_vida.tabagismo) dados_ausentes.push('tabagismo');
+  if (!lab['ldl'] && !lab['ldl_c'] && !lab['col_total']) dados_ausentes.push('colesterol');
 
   return {
     nivel: nivelPorScore(Math.min(score, 100)),
@@ -177,61 +191,8 @@ function avaliarRiscoCV(anamnese: Anamnesis): DimensaoRisco & { framingham?: Ris
     fatores,
     protecoes,
     acoes,
-    framingham,
-  };
-}
-
-function estimarFramingham(anamnese: Anamnesis, scoreAcumulado: number): RiscoCVFramingham {
-  const anos = idade(anamnese);
-  const hasDM = temComorbidade(anamnese, 'diabetes', 'dm2');
-  const hasDCV = temComorbidade(anamnese, 'iam', 'sca', 'coronario', 'avc');
-  const sv = anamnese.sinais_vitais;
-
-  // Estimativa simplificada em 10 anos (não substitui Framingham formal)
-  //
-  // RM-39: `(anos ?? 0)` e `(sv.pa_sistolica ?? 0)` assumiam,
-  // respectivamente, "paciente jovem" e "PA normal" sempre que o dado
-  // estivesse ausente — idade/PA desconhecidas NUNCA podem ser tratadas
-  // como "0"/"normal". Corrigido para só considerar esses critérios
-  // quando o dado realmente existe; na ausência, o critério
-  // correspondente simplesmente não se aplica (cai para o próximo da
-  // cadeia, terminando no fallback já existente `scoreAcumulado / 5`).
-  let pct = 0;
-  if (hasDCV) pct = 100; // DCV estabelecida = muito alto risco por definição
-  else if (hasDM && anos !== undefined && anos >= 60) pct = 25;
-  else if (hasDM) pct = 15;
-  else if (sv.pa_sistolica !== undefined && sv.pa_sistolica >= 160) pct = 20;
-  else if (anamnese.habitos_vida.tabagismo === 'sim') pct = 12;
-  else pct = scoreAcumulado / 5;
-
-  pct = Math.min(pct, 100);
-
-  let meta_ldl = '< 160 mg/dL';
-  let intensidade: RiscoCVFramingham['intensidade_estatina'] = 'nenhuma';
-
-  if (pct >= 20 || hasDCV) {
-    meta_ldl = '< 50 mg/dL (DCV estabelecida ou equivalente)';
-    intensidade = 'alta';
-  } else if (pct >= 10) {
-    meta_ldl = '< 70 mg/dL';
-    intensidade = 'moderada';
-  } else if (pct >= 5) {
-    meta_ldl = '< 100 mg/dL';
-    intensidade = 'baixa';
-  }
-
-  const fatoresMaj: string[] = [];
-  if (hasDCV) fatoresMaj.push('DCV aterosclerótica estabelecida');
-  if (hasDM) fatoresMaj.push('Diabetes mellitus');
-  if (sv.pa_sistolica !== undefined && sv.pa_sistolica >= 160) fatoresMaj.push('HAS estágio 2 não controlada');
-  if (anamnese.habitos_vida.tabagismo === 'sim') fatoresMaj.push('Tabagismo ativo');
-
-  return {
-    nivel: pct >= 20 ? 'muito_alto' : pct >= 10 ? 'alto' : pct >= 5 ? 'intermediario' : 'baixo',
-    score_10anos_pct: Math.round(pct),
-    fatores_majorantes: fatoresMaj,
-    meta_ldl,
-    intensidade_estatina: intensidade,
+    fatores_majorantes,
+    dados_ausentes,
   };
 }
 
@@ -307,7 +268,10 @@ function avaliarRiscoRenal(anamnese: Anamnesis, medicamentos: TherapeuticSuggest
     acoes.push('Revisar todos os fármacos para ajuste renal');
   }
 
-  return { nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes };
+  return {
+    nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes,
+    dados_ausentes: tfg === undefined && creatinina === undefined ? ['creatinina ou TFG'] : [],
+  };
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -419,9 +383,12 @@ function avaliarRiscoFarmacologico(anamnese: Anamnesis, medicamentos: Therapeuti
     }
   });
 
-  if (score === 0) protecoes.push('Sem alergias documentadas, sem contraindicações identificadas');
+  const dados_ausentes: string[] = [];
+  if (anamnese.alergias.length === 0 && anamnese.alergias_status !== 'sem_alergias_conhecidas') dados_ausentes.push('alergias');
+  if (medicamentos.length === 0) dados_ausentes.push(SEM_MEDICAMENTO);
+  if (score === 0 && dados_ausentes.length === 0) protecoes.push('Sem alergias documentadas, sem contraindicações identificadas');
 
-  return { nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes };
+  return { nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes, dados_ausentes };
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -495,9 +462,12 @@ function avaliarRiscoInteracao(anamnese: Anamnesis, medicamentos: TherapeuticSug
     }
   });
 
-  if (score === 0) protecoes.push('Sem interações medicamentosas relevantes identificadas');
+  if (score === 0 && medicamentos.length > 0) protecoes.push('Nenhuma interação desta lista resumida foi identificada; a checagem completa é feita na prescrição');
 
-  return { nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes };
+  return {
+    nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes,
+    dados_ausentes: medicamentos.length === 0 ? [SEM_MEDICAMENTO] : [],
+  };
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -533,28 +503,35 @@ function avaliarRiscoTerapeutico(anamnese: Anamnesis, medicamentos: TherapeuticS
   }
 
   // Diagnóstico sem cobertura terapêutica
+  // RM-108: antes de haver plano, ou com o paciente já em uso do remédio, "sem tratamento" era alarme falso.
+  const semPlano = medicamentos.length === 0;
+  const emUso = stripAccents(anamnese.medicamentos_em_uso.map(m => m.nome).join(' ').toLowerCase());
+  const usa = (re: RegExp) => re.test(emUso);
   const temDM = temComorbidade(anamnese, 'diabetes', 'dm2');
   const temHAS = temComorbidade(anamnese, 'hipertensão', 'has');
   const temIC = temComorbidade(anamnese, 'insuficiência cardíaca', 'icc');
 
   const classesPrescritas = medicamentos.map(m => m.classe_terapeutica.toLowerCase()).join(' ');
 
-  if (temDM && !classesPrescritas.includes('biguanida') && !classesPrescritas.includes('sglt') && !classesPrescritas.includes('glp') && !classesPrescritas.includes('insulina')) {
+  if (!semPlano && temDM && !usa(/metformina|gli(cl|men|be|pi)|gliflozina|gliptina|glutida|insulina|pioglitazona/) && !classesPrescritas.includes('biguanida') && !classesPrescritas.includes('sglt') && !classesPrescritas.includes('glp') && !classesPrescritas.includes('insulina')) {
     fatores.push('DM2 identificado sem terapia hipoglicemiante prescrita'); score += 25;
     acoes.push('Incluir agente hipoglicemiante (metformina ou iSGLT2/GLP-1 conforme perfil).');
   }
-  if (temHAS && !classesPrescritas.includes('ieca') && !classesPrescritas.includes('bra') && !classesPrescritas.includes('bloqueador') && !classesPrescritas.includes('tiazídico') && !classesPrescritas.includes('anlodipino') && !classesPrescritas.includes('calcio')) {
+  if (!semPlano && temHAS && !usa(/pril\b|sartana|dipino|tiazida|clortalidona|indapamida|olol\b|verapamil|diltiazem|clonidina|metildopa|espironolactona/) && !classesPrescritas.includes('ieca') && !classesPrescritas.includes('bra') && !classesPrescritas.includes('bloqueador') && !classesPrescritas.includes('tiazídico') && !classesPrescritas.includes('anlodipino') && !classesPrescritas.includes('calcio')) {
     fatores.push('HAS identificada sem anti-hipertensivo prescrito'); score += 20;
     acoes.push('Incluir anti-hipertensivo (IECA/BRA + diurético como padrão inicial SBC 2020).');
   }
-  if (temIC && !classesPrescritas.includes('betabloqueador') && !classesPrescritas.includes('ieca') && !classesPrescritas.includes('bra') && !classesPrescritas.includes('arni')) {
+  if (!semPlano && temIC && !usa(/pril\b|sartana|carvedilol|bisoprolol|metoprolol|sacubitril/) && !classesPrescritas.includes('betabloqueador') && !classesPrescritas.includes('ieca') && !classesPrescritas.includes('bra') && !classesPrescritas.includes('arni')) {
     fatores.push('IC identificada sem pilar farmacológico básico (IECA/BRA + betabloqueador)'); score += 25;
     acoes.push('Revisar esquema de IC: incluir IECA/BRA + betabloqueador + ARM conforme FEVE.');
   }
 
-  if (score === 0) protecoes.push('Cobertura terapêutica adequada para as comorbidades identificadas');
+  if (score === 0 && !semPlano) protecoes.push('Nenhuma lacuna de tratamento identificada para as comorbidades informadas');
 
-  return { nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes };
+  return {
+    nivel: nivelPorScore(Math.min(score, 100)), score: Math.min(score, 100), fatores, protecoes, acoes,
+    dados_ausentes: semPlano ? [SEM_MEDICAMENTO] : [],
+  };
 }
 
 // ──────────────────────────────────────────────────────────────

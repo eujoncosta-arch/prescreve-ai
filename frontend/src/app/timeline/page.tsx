@@ -52,7 +52,6 @@ import {
   Circle,
   XCircle,
   Filter,
-  ArrowRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -129,11 +128,11 @@ export default function TimelinePage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Timeline Clínica</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Anotações de evolução</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Evolução clínica visual · {events.length} eventos · {patients.length} paciente(s)
+            Linha do tempo que você mesmo registra. Não vem das consultas e fica só neste navegador.
           </p>
         </div>
         <Button
@@ -144,9 +143,6 @@ export default function TimelinePage() {
           <Plus className="w-3.5 h-3.5" /> Novo evento
         </Button>
       </div>
-
-      {/* Flow banner */}
-      <FlowBanner />
 
       {/* Filtros */}
       <div className="flex flex-wrap gap-2 items-center">
@@ -205,7 +201,7 @@ export default function TimelinePage() {
       {/* Timeline(s) */}
       {sorted.length === 0 ? (
         <div className="text-center py-16 text-slate-400 text-sm">
-          Nenhum evento encontrado para este filtro.
+          {events.length === 0 ? 'Nenhuma anotação ainda. Use “Novo evento” para começar.' : 'Nenhum evento encontrado para este filtro.'}
         </div>
       ) : pacienteFilter !== 'todos' ? (
         // Single patient view
@@ -292,36 +288,8 @@ export default function TimelinePage() {
       {/* Disclaimer */}
       <div className="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
         <Shield className="w-3.5 h-3.5 flex-shrink-0" />
-        Ferramenta de apoio à decisão clínica · Registro de evolução · Dados armazenados localmente
+        As anotações ficam guardadas apenas neste navegador, sem cópia no servidor. Em computador compartilhado, evite dados que identifiquem o paciente.
       </div>
-    </div>
-  );
-}
-
-// ─── Flow Banner ─────────────────────────────────────────────
-
-function FlowBanner() {
-  return (
-    <div className="flex items-center gap-0 overflow-x-auto pb-1">
-      {TIPO_ORDER.map((tipo, i) => {
-        const meta = TIPO_META[tipo];
-        return (
-          <div key={tipo} className="flex items-center gap-0 flex-shrink-0">
-            <div className={cn(
-              'flex flex-col items-center gap-1 px-3 py-2 rounded-lg border text-center min-w-[80px]',
-              meta.bgCard, meta.border
-            )}>
-              <div className={cn('w-7 h-7 rounded-full flex items-center justify-center text-white', meta.dotColor)}>
-                {TIPO_ICON[tipo]}
-              </div>
-              <span className="text-[10px] font-semibold text-slate-700 leading-none">{meta.label}</span>
-            </div>
-            {i < TIPO_ORDER.length - 1 && (
-              <ArrowRight className="w-4 h-4 text-slate-300 flex-shrink-0 mx-0.5" />
-            )}
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -510,8 +478,8 @@ function EventEditor({ open, onClose, initial, patients, onSave }: EditorProps) 
   const [titulo,     setTitulo]     = useState(() => initial?.titulo ?? '');
   const [descricao,  setDescricao]  = useState(() => initial?.descricao ?? '');
   const [data,       setData]       = useState(() => initial ? initial.data.slice(0, 16) : new Date().toISOString().slice(0, 16));
-  const [paciente,   setPaciente]   = useState(() => initial?.paciente ?? patients[0] ?? '');
-  const [medico,     setMedico]     = useState(() => initial?.medico ?? 'Dr. João Silva');
+  const [paciente,   setPaciente]   = useState(() => initial?.paciente ?? '');
+  const [medico,     setMedico]     = useState(() => initial?.medico ?? '');
   const [status,     setStatus]     = useState<TimelineStatus>(() => initial?.status ?? 'concluido');
   const [tags,       setTags]       = useState(() => (initial?.tags ?? []).join(', '));
 
@@ -534,7 +502,7 @@ function EventEditor({ open, onClose, initial, patients, onSave }: EditorProps) 
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{initial ? 'Editar evento' : 'Novo evento clínico'}</DialogTitle>
+          <DialogTitle>{initial ? 'Editar evento' : 'Novo evento'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
@@ -610,23 +578,8 @@ function EventEditor({ open, onClose, initial, patients, onSave }: EditorProps) 
             {/* Paciente */}
             <div className="space-y-1">
               <Label className="text-xs">Paciente *</Label>
-              {patients.length > 0 ? (
-                <div className="space-y-1">
-                  <select
-                    value={paciente}
-                    onChange={e => setPaciente(e.target.value)}
-                    className="w-full text-xs border border-slate-200 rounded-md px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-400"
-                  >
-                    {patients.map(p => <option key={p} value={p}>{p}</option>)}
-                    <option value="__novo__">+ Novo paciente</option>
-                  </select>
-                  {paciente === '__novo__' && (
-                    <Input value="" onChange={e => setPaciente(e.target.value)} placeholder="Nome do paciente" className="text-xs" />
-                  )}
-                </div>
-              ) : (
-                <Input value={paciente} onChange={e => setPaciente(e.target.value)} placeholder="Nome do paciente" className="text-xs" />
-              )}
+              <Input value={paciente} onChange={e => setPaciente(e.target.value)} placeholder="Nome do paciente" className="text-xs" list="pacientes-anotados" />
+              <datalist id="pacientes-anotados">{patients.map(p => <option key={p} value={p} />)}</datalist>
             </div>
 
             {/* Médico */}

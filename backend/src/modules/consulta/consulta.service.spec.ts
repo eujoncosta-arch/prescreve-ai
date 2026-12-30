@@ -77,7 +77,9 @@ describe('ConsultaService — acesso horizontal (ownership) e IDOR', () => {
           provide: ConfigService,
           useValue: {
             get: jest.fn((key: string) =>
-              key === 'IDENTIFIER_HMAC_KEY' ? 'bb'.repeat(32) : undefined,
+              key === 'IDENTIFIER_HMAC_KEY' || key === 'MFA_ENCRYPTION_KEY'
+                ? 'bb'.repeat(32)
+                : undefined,
             ),
           },
         },
@@ -439,7 +441,7 @@ describe('ConsultaService — acesso horizontal (ownership) e IDOR', () => {
         OUTRO_USUARIO_ID,
       );
 
-      expect(resultado).toBe(registroExistente);
+      expect(resultado).toMatchObject(registroExistente);
       expect(prisma.consulta.create).not.toHaveBeenCalled();
     });
 
@@ -599,7 +601,7 @@ describe('ConsultaService — acesso horizontal (ownership) e IDOR', () => {
         OUTRO_USUARIO_ID,
       );
 
-      expect(resultado).toEqual(registroDaConcorrente);
+      expect(resultado).toMatchObject(registroDaConcorrente);
     });
 
     it('criarPrescricao(): create() colide com P2002 → retorna o registro existente em vez de lançar', async () => {
@@ -637,7 +639,7 @@ describe('ConsultaService — acesso horizontal (ownership) e IDOR', () => {
         OUTRO_USUARIO_ID,
       );
 
-      expect(resultado).toEqual(registroDaConcorrente);
+      expect(resultado).toMatchObject(registroDaConcorrente);
     });
 
     it('erro P2002 SEM um registro correspondente encontrado depois (cenário diferente, não é a corrida esperada) ainda propaga o erro — nunca engole silenciosamente', async () => {

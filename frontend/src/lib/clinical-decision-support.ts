@@ -7,15 +7,84 @@
 // responsabilidade exclusiva do médico assistente.
 // ============================================================
 
-import type { Anamnesis, DiagnosticSupport, DiagnosticHypothesis } from './types';
+import type { Anamnesis, DiagnosticSupport, DiagnosticHypothesis, VitalSigns } from './types';
 
 // ─── HELPERS ─────────────────────────────────────────────────
 
-const txt = (...fields: (string | undefined)[]) =>
-  fields.filter(Boolean).join(' ').toLowerCase();
+const semAcento = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-const has = (text: string, ...keywords: string[]) =>
-  keywords.some(k => text.includes(k.toLowerCase()));
+/** Junta os campos com fim de frase entre eles: negação escrita em um campo não alcança o seguinte. */
+const txt = (...fields: (string | undefined)[]) =>
+  fields.filter((f): f is string => !!f && f.trim() !== '').join(' .\n').toLowerCase();
+
+// ─── RM-108: negação no texto livre ──────────────────────────
+//
+// Antes `has` era um `includes` puro: "nega dor no peito, nega sudorese" pontuava SCA e
+// acionava red flag. Regra deste leitor: só é NEGADO o que está claramente no alcance de uma
+// negação; na dúvida o sintoma é considerado PRESENTE (perder um sinal de alarme é pior que
+// pedir uma conferência a mais).
+
+const NEGACAO = /(?<![a-z])(?:nega(?:m|va|do|ndo)?|negou|negaram|sem|ausencia de|nenhuma?|nunca(?: teve| apresentou| sentiu)?|nem(?! sempre)|negativ[oa] para|nao (?:tem|teve|ha|houve|refere|referiu|relata|relatou|apresenta|apresentou|sente|sentiu|possui|tinha))(?![a-z])/g;
+/** Palavras que encerram o alcance da negação. */
+const FIM_NEGACAO = /(?<![a-z])(?:mas|porem|contudo|entretanto|todavia|embora|refere|referindo|relata|relatando|apresenta(?:ndo)?|queixa|evolui(?:u|ndo)?|por|devido|apesar|que|ha|desde|associad[oa]s?|agora|hoje|iniciou|passou|tem|melhora|piora|alivio|resposta|controle|relacao|uso|tratamento|tratou|medicacao|conseguir|alteracao|mudanca|outr[oa]s?)(?![a-z])/;
+/** Item de lista com qualificador próprio é um achado afirmado ("nega febre, dor no peito há 2 h"). */
+const QUALIFICADOR = /(?<![a-z])(?:ha|desde|intens[oa]|subit[oa]|irradia\w*|quando|ao|aos|forte|inicio|iniciad[oa]|progressiv[oa]|hoje|ontem|em uso|controlad[oa]|tratad[oa]|\d+ ?(?:h|horas?|dias?|semanas?|meses|anos?))(?![a-z])/;
+const FIM_DE_FRASE = /[;!?\n]|\.(?!\d)/;
+
+function ocorrenciaNegada(t: string, ini: number, fim: number): boolean {
+  let inicioFrase = 0;
+  for (let i = ini - 1; i >= 0; i--) if (FIM_DE_FRASE.test(t.slice(i, i + 2)) && /[;!?\n.]/.test(t[i])) { inicioFrase = i + 1; break; }
+  const resto = t.slice(fim);
+  const corte = resto.search(FIM_DE_FRASE);
+  const depois = corte < 0 ? resto : resto.slice(0, corte);
+
+  // "tosse: não", "febre ausente"
+  if (/^[a-z]*\s*[:(]\s*(?:nao|negativ[oa]|ausentes?|nega)(?![a-z])/.test(depois) || /^[a-z]*\s+(?:ausentes?|negad[oa]s?)(?![a-z])/.test(depois)) return true;
+
+  const antes = t.slice(inicioFrase, ini);
+  if (/(?<![a-z])nao\s+$/.test(antes)) return true;
+  let pista: RegExpExecArray | null = null;
+  NEGACAO.lastIndex = 0;
+  for (let m = NEGACAO.exec(antes); m; m = NEGACAO.exec(antes)) pista = m;
+  if (!pista) return false;
+  if (/(?<![a-z])nao\s+$/.test(antes.slice(0, pista.index))) return false; // "não nega dor"
+
+  const alcance = antes.slice(pista.index + pista[0].length).replace(/^\s*:?\s*(?:que(?![a-z]))?/, '').replace(/uso d[ae] musculatura/g, 'musculatura');
+  if (FIM_NEGACAO.test(alcance)) return false;
+  const itemDepois = depois.split(',')[0];
+  if (pista[0].startsWith('nunca') && /(?<![a-z])(?:tao|tanto|assim|igual)(?![a-z])/.test(itemDepois)) return false;
+  // "nega X" alcança "com Y" no mesmo item ("nega dor com irradiação"); ", com Y" e "sem X com Y" não.
+  const nega = !pista[0].startsWith('sem');
+  if (nega ? /,[^,]*(?<![a-z])com(?![a-z])/.test(alcance) : /(?<![a-z])com(?![a-z])/.test(alcance)) return false;
+  if (!alcance.includes(',')) return true;
+  // Depois da vírgula: só continua negado em enumeração clara e sem qualificador próprio.
+  const itemAntes = alcance.slice(alcance.lastIndexOf(',') + 1);
+  if (QUALIFICADOR.test(itemAntes) || QUALIFICADOR.test(itemDepois)) return false;
+  if (nega) return true;
+  return /(?<![a-z])(?:ou|nem)(?![a-z])/.test(alcance + ' ' + depois) && !/(?<![a-z])e(?![a-z])/.test(alcance + ' ' + depois);
+}
+
+/** Algum dos termos aparece no texto FORA do alcance de uma negação. */
+const has = (text: string, ...keywords: string[]) => {
+  const t = semAcento(text);
+  return keywords.some(k => {
+    const alvo = semAcento(k);
+    for (let i = t.indexOf(alvo); i >= 0; i = t.indexOf(alvo, i + 1)) {
+      if (!ocorrenciaNegada(t, i, i + alvo.length)) return true;
+    }
+    return false;
+  });
+};
+
+/** Termo inteiro (siglas curtas) ou início de palavra (termos longos), fora de negação. Usado pelo motor de risco. */
+export const mencionado = (text: string, ...keywords: string[]) => {
+  const t = semAcento(text);
+  return keywords.some(k => {
+    const alvo = semAcento(k).trim();
+    const re = new RegExp(`(?<![a-z0-9])${alvo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${alvo.length <= 4 ? '(?![a-z0-9])' : ''}`, 'g');
+    return [...t.matchAll(re)].some(m => !ocorrenciaNegada(t, m.index, m.index + m[0].length));
+  });
+};
 
 /**
  * GAP-01 (achado RM-64, corrigido aqui): critérios de AUSÊNCIA de sintoma
@@ -37,15 +106,93 @@ const has = (text: string, ...keywords: string[]) =>
 const absenceOf = (text: string, ...keywords: string[]) =>
   text.trim().length > 0 && !has(text, ...keywords);
 
-const lab = (a: Anamnesis, key: string): number | undefined => {
-  const v = a.laboratorio?.[key];
-  return v !== undefined && v !== '' ? parseFloat(v) : undefined;
+// ─── RM-108: leitura de exames ───────────────────────────────
+//
+// Antes: `parseFloat` — "6,5" virava 6 (HbA1c diabética lida como normal/pré-diabetes) e "7.000"
+// leucócitos virava 7000, que era comparado com 12 (mil/mm³). Agora vírgula é decimal, ponto de
+// milhar é resolvido pela faixa plausível do exame, e o que não dá para interpretar com segurança
+// vira `undefined` e é informado na síntese.
+
+/** min/max são limites de PLAUSIBILIDADE de digitação (não são valores de referência). */
+const EXAMES_LIDOS: Record<string, { nome: string; min: number; max: number; unidades: RegExp }> = {
+  glicemia:    { nome: 'Glicemia', min: 10, max: 2000, unidades: /^mg\/?dl$/ },
+  hba1c:       { nome: 'HbA1c', min: 2, max: 25, unidades: /^%$/ },
+  col_total:   { nome: 'Colesterol total', min: 30, max: 1500, unidades: /^mg\/?dl$/ },
+  ldl:         { nome: 'LDL-c', min: 5, max: 1000, unidades: /^mg\/?dl$/ },
+  hdl:         { nome: 'HDL-c', min: 3, max: 200, unidades: /^mg\/?dl$/ },
+  tg:          { nome: 'Triglicerídeos', min: 10, max: 20000, unidades: /^mg\/?dl$/ },
+  tsh:         { nome: 'TSH', min: 0, max: 500, unidades: /^(?:mui\/l|m?u\/l|[uµμ]ui\/ml)$/ },
+  t4l:         { nome: 'T4 livre', min: 0, max: 20, unidades: /^ng\/dl$/ },
+  pcr:         { nome: 'PCR', min: 0, max: 1000, unidades: /^mg\/l$/ },
+  acido_urico: { nome: 'Ácido úrico', min: 0.1, max: 40, unidades: /^mg\/?dl$/ },
+  // Em mil/mm³; valor absoluto (≥ 1.000/mm³) é convertido. 200–999 é ambíguo e não é interpretado.
+  leuco:       { nome: 'Leucócitos', min: 0.05, max: 1000000, unidades: /^(?:mil|mil\/mm[3³]|\/mm[3³]|\/[uµμ]l|x?10[³3]\/(?:mm[3³]|[uµμ]l))$/ },
 };
 
-const sv = (a: Anamnesis) => a.sinais_vitais ?? {};
+/** Número no formato brasileiro; `plausivel` decide entre ponto de milhar e ponto decimal. */
+function lerNumeroBR(texto: string, plausivel: (n: number) => boolean): number | undefined {
+  if (!/^\d[\d.,]*$/.test(texto)) return undefined;
+  const aceitar = (n: number) => (Number.isFinite(n) && plausivel(n) ? n : undefined);
+  const virgulas = texto.split(',').length - 1;
+  if (virgulas > 1) return undefined;
+  if (virgulas === 1) {
+    const [inteiro, decimal] = texto.split(',');
+    if (decimal === '' || decimal.includes('.') || !/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(inteiro)) return undefined;
+    return aceitar(Number(inteiro.replace(/\./g, '') + '.' + decimal));
+  }
+  if (/^[1-9]\d{0,2}(?:\.\d{3})+$/.test(texto)) {
+    const milhar = Number(texto.replace(/\./g, ''));
+    const decimal = Number(texto); // NaN quando há mais de um ponto
+    const [m, d] = [plausivel(milhar), Number.isFinite(decimal) && plausivel(decimal)];
+    if (m && d) return undefined; // as duas leituras são possíveis: não escolher
+    return m ? milhar : d ? decimal : undefined;
+  }
+  return /^\d+(?:\.\d+)?$/.test(texto) ? aceitar(Number(texto)) : undefined;
+}
+
+function lerExame(key: string, bruto: unknown): number | undefined {
+  const regra = EXAMES_LIDOS[key];
+  const texto = String(bruto ?? '').trim().toLowerCase();
+  if (!regra) return lerNumeroBR(texto, () => true);
+  const m = /^([\d.,]+)\s*(.*)$/.exec(texto);
+  if (!m) return undefined;
+  const unidade = m[2].replace(/\s+/g, '');
+  if (unidade && !regra.unidades.test(unidade)) return undefined;
+  const numero = m[1];
+  if (key !== 'leuco') return lerNumeroBR(numero, n => n >= regra.min && n <= regra.max);
+  const emMil = /^(?:mil|x?10)/.test(unidade);
+  if (/^[1-9]\d{0,2}\.\d{3}$/.test(numero)) return Number(numero); // "7.000" e "7,000 mil" dão 7 mil/mm³
+  const n = lerNumeroBR(numero, v => v >= regra.min && v <= regra.max);
+  if (n === undefined) return undefined;
+  if (emMil) return n < 1000 ? n : undefined;
+  if (n >= 1000) return n / 1000;
+  return n < 200 && !unidade ? n : undefined;
+}
+
+const lab = (a: Anamnesis, key: string): number | undefined => {
+  const v = a.laboratorio?.[key];
+  return v !== undefined && v !== null && String(v).trim() !== '' ? lerExame(key, v) : undefined;
+};
+
+/** Exames preenchidos que os critérios usam, mas cujo valor não pôde ser lido com segurança. */
+function examesNaoInterpretados(a: Anamnesis): string[] {
+  return Object.keys(EXAMES_LIDOS)
+    .filter(k => String(a.laboratorio?.[k] ?? '').trim() !== '' && lab(a, k) === undefined)
+    .map(k => `${EXAMES_LIDOS[k].nome} "${String(a.laboratorio[k]).trim()}"`);
+}
+
+/** Sinais vitais: aceita texto com vírgula ("38,5") e descarta valor não numérico. */
+const sv = (a: Anamnesis): VitalSigns => {
+  const saida: Record<string, number> = {};
+  for (const [k, v] of Object.entries(a.sinais_vitais ?? {})) {
+    const texto = String(v ?? '').trim().replace(',', '.');
+    if (/^\d+(?:\.\d+)?$/.test(texto)) saida[k] = Number(texto);
+  }
+  return saida as VitalSigns;
+};
 
 const temComorbidade = (a: Anamnesis, ...nomes: string[]) =>
-  nomes.some(n => a.comorbidades?.some(c => c.toLowerCase().includes(n.toLowerCase())));
+  (a.comorbidades ?? []).some(c => has(c, ...nomes));
 
 // ─── TIPOS INTERNOS ──────────────────────────────────────────
 
@@ -53,6 +200,8 @@ interface Criterio {
   descricao: string;
   check: (a: Anamnesis) => boolean;
   peso: number;
+  /** Critério de ausência de sintoma: soma pontos, mas não sustenta a hipótese sozinho. */
+  ausencia?: true;
 }
 
 interface RedFlagRule {
@@ -186,7 +335,7 @@ const BASE_CLINICA: ConditionRule[] = [
       link: 'https://doi.org/10.36660/abc.20250624',
     },
     raciocinio_base:
-      'Diagnóstico confirmado por PA ≥ 140/90 mmHg em duas ou mais aferições em ocasiões distintas, conforme DBHA 2025. A presença de fatores de risco cardiovascular associados (dislipidemia, DM, tabagismo, obesidade, HF) estratifica o risco; a meta pressórica é < 130/80 mmHg para todos os hipertensos, independentemente do risco cardiovascular, e orienta a escolha do esquema anti-hipertensivo (diurético tiazídico/similar, IECA/BRA, ou BCC como classes preferenciais).',
+      'O diagnóstico se confirma com PA ≥ 140/90 mmHg em duas ou mais aferições em ocasiões distintas, conforme DBHA 2025. A presença de fatores de risco cardiovascular associados (dislipidemia, DM, tabagismo, obesidade, HF) estratifica o risco; a meta pressórica é < 130/80 mmHg para todos os hipertensos, independentemente do risco cardiovascular, e orienta a escolha do esquema anti-hipertensivo (diurético tiazídico/similar, IECA/BRA, ou BCC como classes preferenciais).',
   },
 
   // ══════════════════════════════════════════════════════════
@@ -312,7 +461,8 @@ const BASE_CLINICA: ConditionRule[] = [
       },
       {
         descricao: 'HDL-c baixo (< 40 mg/dL H / < 50 mg/dL M)',
-        check: a => { const v = lab(a, 'hdl'); return v !== undefined && v < 40; },
+        // Sem sexo informado vale só o corte comum aos dois (< 40).
+        check: a => { const v = lab(a, 'hdl'); return v !== undefined && v < (a.sexo === 'F' ? 50 : 40); },
         peso: 6,
       },
       {
@@ -856,11 +1006,13 @@ const BASE_CLINICA: ConditionRule[] = [
       {
         descricao: 'Ausência de tosse (critério de Centor — aumenta probabilidade bacteriana)',
         check: a => absenceOf(txt(a.queixa_principal, a.hda), 'tosse'),
+        ausencia: true,
         peso: 3,
       },
       {
         descricao: 'Ausência de sintomas virais (coriza, conjuntivite, úlceras orais)',
         check: a => absenceOf(txt(a.queixa_principal, a.hda), 'coriza', 'conjuntivite', 'úlcera', 'afta', 'herpes'),
+        ausencia: true,
         peso: 3,
       },
     ],
@@ -956,7 +1108,9 @@ const BASE_CLINICA: ConditionRule[] = [
         urgente: true,
       },
       {
-        descricao: 'CURB-65 ≥ 3 — mortalidade elevada, avaliar internação em UTI',
+        // RM-108: dizia "CURB-65 ≥ 3" com 2 critérios. A ureia não é lida deste formulário, então o
+        // escore completo não é calculado; o rótulo diz o que de fato foi verificado.
+        descricao: 'Pelo menos 2 critérios do CURB-65 presentes (confusão, FR ≥ 30, PA baixa ou idade ≥ 65) — ureia não avaliada; calcular o escore completo e avaliar internação',
         check: a => {
           const fr = sv(a).fr;
           const sis = sv(a).pa_sistolica;
@@ -965,6 +1119,7 @@ const BASE_CLINICA: ConditionRule[] = [
             fr !== undefined && fr >= 30,
             (sis !== undefined && sis < 90) || (dia !== undefined && dia <= 60),
             has(txt(a.hda, a.exame_fisico), 'confusão', 'desorientação'),
+            a.idade !== undefined && a.idade >= 65,
           ].filter(Boolean).length >= 2;
         },
         urgente: true,
@@ -1317,7 +1472,7 @@ function getExamesFaltantes(rule: ConditionRule, a: Anamnesis): string[] {
 
   return rule.exames_confirmatorios.filter(ex => {
     const key = ex.toLowerCase().replace(/[^a-záéíóú0-9]/g, '');
-    return !has(realizados, key.slice(0, 8));
+    return !realizados.includes(key.slice(0, 8)); // busca literal: aqui não há sintoma a negar
   });
 }
 
@@ -1338,6 +1493,8 @@ export function analyzeClinical(anamnesis: Anamnesis): DiagnosticSupport {
     const { score, maxScore, positivos, negativos } = scoreCondition(rule, anamnesis);
 
     if (score < rule.peso_minimo_para_incluir) continue;
+    // RM-108: ausência de sintoma reforça uma hipótese, mas nunca a cria sozinha.
+    if (!rule.criterios.some(c => !c.ausencia && positivos.includes(c.descricao))) continue;
 
     const pct = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
     const flags = getRedFlags(rule, anamnesis);
@@ -1384,10 +1541,15 @@ export function analyzeClinical(anamnesis: Anamnesis): DiagnosticSupport {
     sintese = 'Dados clínicos insuficientes para sugestão de hipóteses. Preencha sinais vitais, queixa principal e exames disponíveis para uma análise mais precisa.';
   } else if (hipPrincipal) {
     const n = resultados.length;
-    sintese = `Foram identificadas ${n} hipótese${n > 1 ? 's' : ''} compatível${n > 1 ? 'is' : ''} com os dados clínicos informados. ` +
-      `Hipótese principal: ${hipPrincipal.nome} (confiança ${hipPrincipal.grau_confianca}%). ` +
-      (encaminhamentoUrgente ? 'Existem RED FLAGS que requerem avaliação imediata. ' : '') +
+    sintese = `${n > 1 ? `Foram identificadas ${n} hipóteses compatíveis` : 'Foi identificada 1 hipótese compatível'} com os dados clínicos informados. ` +
+      `Hipótese principal: ${hipPrincipal.nome} (${hipPrincipal.grau_confianca}% dos critérios desta base; não é probabilidade). ` +
+      (encaminhamentoUrgente ? 'Existem sinais de alarme que requerem avaliação imediata. ' : '') +
       'O diagnóstico final é de responsabilidade exclusiva do médico.';
+  }
+
+  const naoLidos = examesNaoInterpretados(anamnesis);
+  if (naoLidos.length) {
+    sintese += ` ATENÇÃO: exame(s) não interpretado(s), por formato ou unidade não reconhecidos, e fora desta análise: ${naoLidos.join('; ')}.`;
   }
 
   return {

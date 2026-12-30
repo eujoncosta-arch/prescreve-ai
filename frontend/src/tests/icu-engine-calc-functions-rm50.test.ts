@@ -22,23 +22,25 @@ describe('RM-50 — calcSofa', () => {
   });
 
   it('fronteiras de mortalidade: 1→"< 10%", 3→"~15%", 6→"~20–30%", 9→"~40–60%", 12→"~50–60%", 13→"> 80%"', () => {
-    expect(calcSofa([1]).mortalidade).toBe('< 10%');
-    expect(calcSofa([3]).mortalidade).toBe('~15%');
-    expect(calcSofa([6]).mortalidade).toBe('~20–30%');
-    expect(calcSofa([9]).mortalidade).toBe('~40–60%');
-    expect(calcSofa([12]).mortalidade).toBe('~50–60%');
-    expect(calcSofa([13]).mortalidade).toBe('> 80%');
+    // RM-108: os totais passam a vir de 6 componentes de 0 a 4 (entrada parcial agora é bloqueada).
+    expect(calcSofa([1, 0, 0, 0, 0, 0]).mortalidade).toBe('< 10%');
+    expect(calcSofa([3, 0, 0, 0, 0, 0]).mortalidade).toBe('~15%');
+    expect(calcSofa([3, 3, 0, 0, 0, 0]).mortalidade).toBe('~20–30%');
+    expect(calcSofa([3, 3, 3, 0, 0, 0]).mortalidade).toBe('~40–60%');
+    expect(calcSofa([3, 3, 3, 3, 0, 0]).mortalidade).toBe('~50–60%');
+    expect(calcSofa([4, 3, 3, 3, 0, 0]).mortalidade).toBe('> 80%');
   });
 
-  it('array vazio: total 0, mortalidade mínima — não lança erro', () => {
+  it('RM-108: array vazio é BLOQUEADO (antes virava "< 10%" de mortalidade) — não lança erro', () => {
     const r = calcSofa([]);
-    expect(r.total).toBe(0);
-    expect(r.mortalidade).toBe('< 10%');
+    expect(r.total).toBeNaN();
+    expect(r.mortalidade).toBe('Não calculada');
   });
 
   it('score negativo em um órgão (entrada inválida) é somado sem rejeição — comportamento atual documentado (achado aberto: sem validação de plausibilidade de entrada)', () => {
+    // RM-108: componente fora de 0–4 ou lista incompleta não é somado.
     const r = calcSofa([-1, 2]);
-    expect(r.total).toBe(1);
+    expect(r.total).toBeNaN();
   });
 });
 
@@ -81,14 +83,16 @@ describe('RM-50 — calcVasopressorInfusion', () => {
     expect(r.ml_h).toBe(0);
   });
 
-  it('concentração zero produz Infinity — achado aberto (sem guarda de divisão por zero)', () => {
+  it('RM-108: concentração zero é bloqueada (antes devolvia Infinity)', () => {
     const r = calcVasopressorInfusion('noradrenalina', 0.1, 70, 0);
-    expect(r.ml_h).toBe(Infinity);
+    expect(r.bloqueado).toBe(true);
+    expect(r.ml_h).toBeNaN();
   });
 
-  it('peso negativo produz ml_h negativo sem rejeição — achado aberto (sem validação de plausibilidade)', () => {
+  it('RM-108: peso negativo é bloqueado (antes devolvia vazão negativa)', () => {
     const r = calcVasopressorInfusion('noradrenalina', 0.1, -70, 32);
-    expect(r.ml_h).toBeLessThan(0);
+    expect(r.bloqueado).toBe(true);
+    expect(r.ml_h).toBeNaN();
   });
 });
 
@@ -100,13 +104,14 @@ describe('RM-50 — calcEpinephrinePCR', () => {
 
   it('infusão: 0.01 mg/kg — 70kg = 0.70 mg (700 mcg)', () => {
     const r = calcEpinephrinePCR(70, 'infusao');
-    expect(r).toContain('0.70 mg');
-    expect(r).toContain('700 mcg');
+    // RM-108: "infusão" devolvia um bolus de 0,01 mg/kg; agora é taxa contínua.
+    expect(r).toContain('0,01–1 mcg/kg/min');
+    expect(r).toContain('0,7–70 mcg/min');
   });
 
   it('peso zero em modo infusão: dose 0.00 mg — não lança, mas não faz sentido clínico (achado aberto: sem validação de peso > 0)', () => {
     const r = calcEpinephrinePCR(0, 'infusao');
-    expect(r).toContain('0.00 mg');
+    expect(r).toContain('BLOQUEADO'); // RM-108: peso 0 não gera texto de dose
   });
 
   it('default do parâmetro tipo é "bolus" quando omitido', () => {
@@ -130,7 +135,7 @@ describe('RM-50 — calcPPI (peso predito ideal)', () => {
 
   it('altura muito baixa (150cm): PPI ainda calculado (pode ficar próximo do termo-base, sem validação de plausibilidade — achado aberto)', () => {
     const r = calcPPI(150, 'M');
-    expect(Number.isFinite(r)).toBe(true);
+    expect(r).toBeNaN(); // RM-108: a fórmula não é definida abaixo de 60 polegadas (152 cm)
   });
 });
 

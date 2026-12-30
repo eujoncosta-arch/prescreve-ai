@@ -1,5 +1,11 @@
 import { IsString, Length, MaxLength, Matches } from 'class-validator';
 
+export class IniciarMfaDto {
+  @IsString()
+  @MaxLength(72)
+  senha: string;
+}
+
 export class AtivarMfaDto {
   @IsString()
   @Length(6, 6, { message: 'code deve ter exatamente 6 dígitos (código TOTP)' })

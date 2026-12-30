@@ -15,7 +15,7 @@ import { useApp } from '@/lib/store';
 import {
   CheckCircle2, ChevronRight, AlertTriangle, BookOpen,
   Microscope, ShieldCheck, Info, ChevronDown, ChevronUp,
-  Stethoscope, Lightbulb, ArrowRight, RotateCcw, FlaskConical, User,
+  Stethoscope, ArrowRight, RotateCcw, FlaskConical, User,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -397,18 +397,15 @@ export default function SegundaOpiniaoPage() {
   }, {});
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
+    <div className="min-h-screen bg-background">
       <div className="max-w-5xl mx-auto">
 
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg">
-              <Lightbulb className="w-5 h-5 text-white" />
-            </div>
             <div>
-              <h1 className="text-xl font-black text-slate-900 dark:text-white">Second Opinion Engine</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Apoio à decisão clínica · Suporte, não diagnóstico autônomo</p>
+              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Alternativas de conduta</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Compare a sua conduta com outras opções descritas em diretrizes. É consulta a uma tabela, não parecer de outro médico.</p>
             </div>
             {resultado && (
               <button
@@ -416,28 +413,28 @@ export default function SegundaOpiniaoPage() {
                 className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Nova consulta
+                Recomeçar
               </button>
             )}
           </div>
 
           {/* Stepper */}
-          <div className="flex items-center gap-2 mt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             {([
               { n: 1, label: 'Condição clínica' },
               { n: 2, label: 'Sua conduta' },
-              { n: 3, label: 'Segunda opinião' },
+              { n: 3, label: 'Alternativas' },
             ] as const).map((step, i) => (
               <div key={step.n} className="flex items-center gap-2">
                 <div className={cn(
                   'flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
                   passo === step.n
-                    ? 'bg-violet-600 text-white'
+                    ? 'bg-brand text-brand-foreground'
                     : passo > step.n
                       ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400'
-                      : 'bg-slate-200 dark:bg-slate-800 text-slate-400',
+                      : 'bg-slate-200 dark:bg-slate-800 text-muted-foreground',
                 )}>
-                  <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                  <span className="flex items-center justify-center text-[10px]">
                     {passo > step.n ? '✓' : step.n}
                   </span>
                   {step.label}
@@ -459,7 +456,7 @@ export default function SegundaOpiniaoPage() {
                 <span className="font-semibold">Pré-preenchido da consulta ativa.</span>{' '}
                 {condutaId
                   ? 'Condição e conduta desta consulta — escolha outra opção livremente para comparar.'
-                  : 'Condição desta consulta — escolha a conduta para gerar a segunda opinião.'}
+                  : 'Condição desta consulta — escolha a conduta para ver as alternativas.'}
               </span>
             </div>
           )}

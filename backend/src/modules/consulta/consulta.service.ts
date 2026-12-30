@@ -3,27 +3,66 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import { Consulta, Prescricao, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CacheService, TTL } from '../cache/cache.service';
 import { AuditService, AuditoriaInput } from '../audit/audit.service';
 import {
+  AlertaJustificadoDto,
+  AtualizarConsultaDto,
   CriarConsultaDto,
   CriarDiagnosticoDto,
   CriarPrescricaoDto,
+  DocumentoEmitidoDto,
+  EmitirPrescricaoDto,
   RiskScorePayloadDto,
 } from './dto/consulta.dto';
 import { hmacIdentifier } from '../../common/crypto/identifier-hash.util';
-import * as crypto from 'crypto';
+import {
+  autenticar,
+  cifrarDado,
+  decifrarDado,
+} from '../../common/crypto/dados-cifrados.util';
+import { canonicalizar } from '../../common/crypto/json-canonico.util';
 import {
   fingerprintPrescricao,
   fingerprintDeRegistroPersistido,
 } from './prescricao-fingerprint.util';
 
-function hashIntegridade(obj: unknown): string {
-  return crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex');
+const logger = new Logger('ConsultaService');
+
+/** Prefixo dos hashes verificáveis (RM-108). Sem ele, o registro é anterior e não há como conferi-lo. */
+const HASH_PRESCRICAO_V2 = 'v2:';
+
+function objetoPlano<T>(valor: T): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(valor)) as Prisma.InputJsonValue;
+}
+
+function ehViolacaoDeUnicidade(e: unknown): boolean {
+  return (
+    e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
+  );
+}
+
+/** G9-43: dado demográfico ausente ou implausível fica nulo — nunca vira "0 anos" ou "M". */
+function dadosDemograficos(anamnese: Record<string, unknown> | undefined) {
+  const { idade, sexo, comorbidades } = anamnese ?? {};
+  return {
+    ...(typeof idade === 'number' &&
+      Number.isInteger(idade) &&
+      idade >= 0 &&
+      idade <= 130 && { idade }),
+    ...((sexo === 'M' || sexo === 'F') && { sexo }),
+    ...(Array.isArray(comorbidades) && {
+      comorbidades: comorbidades.filter(
+        (c): c is string => typeof c === 'string',
+      ),
+    }),
+  };
 }
 
 function toJson(
@@ -65,7 +104,21 @@ interface PrescricaoDetalheResponse {
   validade_dias: number;
   diagnostico_id: string | null;
   criado_em: Date;
+  versao: number;
+  /** Cópia fiel do impresso. Nulo em rascunho e em registros anteriores à RM-108. */
+  documento: DocumentoEmitidoDto | null;
+  alertas_justificados: Prisma.JsonValue;
+  emitida_em: Date | null;
+  cancelada_em: Date | null;
+  cancelamento_motivo: string | null;
+  substitui_id: string | null;
+  substituida_por_id: string | null;
+  integridade: 'valida' | 'invalida' | 'nao_verificavel';
 }
+
+type PrescricaoPersistida = Prescricao & {
+  substituida_por?: { id: string } | null;
+};
 
 // RM-53 (RM41-023): o risco clínico calculado no frontend nunca era
 // persistido nem recuperável — `salvarRiskScore` existia e já era testado
@@ -86,12 +139,15 @@ interface RiscoScoreDetalheResponse {
   risco_interacao: Prisma.JsonValue;
   risco_terapeutico: Prisma.JsonValue;
   recomendacoes: string[];
+  justificativa_global: string | null;
+  calculado_em: Date | null;
   criado_em: Date;
 }
 
 export interface ConsultaDetalheResponse {
   id: string;
   status: string;
+  paciente_nome: string | null;
   anamnese: Prisma.JsonValue;
   criado_em: Date;
   atualizado_em: Date;
@@ -114,15 +170,7 @@ type ConsultaComRelacoes = {
     selecionado: boolean;
     criado_em: Date;
   }[];
-  prescricoes?: {
-    id: string;
-    status: string;
-    medicamentos: Prisma.JsonValue;
-    orientacoes: string | null;
-    validade_dias: number;
-    diagnostico_id: string | null;
-    criado_em: Date;
-  }[];
+  prescricoes?: PrescricaoPersistida[];
   risco_scores?: {
     id: string;
     risco_global: string;
@@ -135,16 +183,21 @@ type ConsultaComRelacoes = {
     risco_interacao: Prisma.JsonValue;
     risco_terapeutico: Prisma.JsonValue;
     recomendacoes: string[];
+    justificativa_global?: string | null;
+    calculado_em?: Date | null;
     criado_em: Date;
   }[];
 };
 
 function mapConsultaDetalhe(
   consulta: ConsultaComRelacoes,
+  paciente_nome: string | null,
+  prescricoes: PrescricaoDetalheResponse[],
 ): ConsultaDetalheResponse {
   return {
     id: consulta.id,
     status: consulta.status,
+    paciente_nome,
     anamnese: consulta.anamnese ?? null,
     criado_em: consulta.criado_em as Date,
     atualizado_em: consulta.atualizado_em as Date,
@@ -156,15 +209,7 @@ function mapConsultaDetalhe(
       selecionado: d.selecionado,
       criado_em: d.criado_em,
     })),
-    prescricoes: (consulta.prescricoes ?? []).map((p) => ({
-      id: p.id,
-      status: p.status,
-      medicamentos: p.medicamentos,
-      orientacoes: p.orientacoes,
-      validade_dias: p.validade_dias,
-      diagnostico_id: p.diagnostico_id,
-      criado_em: p.criado_em,
-    })),
+    prescricoes,
     risco_scores: (consulta.risco_scores ?? []).map((r) => ({
       id: r.id,
       risco_global: r.risco_global,
@@ -177,6 +222,8 @@ function mapConsultaDetalhe(
       risco_interacao: r.risco_interacao,
       risco_terapeutico: r.risco_terapeutico,
       recomendacoes: r.recomendacoes,
+      justificativa_global: r.justificativa_global ?? null,
+      calculado_em: r.calculado_em ?? null,
       criado_em: r.criado_em,
     })),
   };
@@ -190,6 +237,136 @@ export class ConsultaService {
     private audit: AuditService,
     private config: ConfigService,
   ) {}
+
+  // ── DADOS CIFRADOS E INTEGRIDADE (RM-108) ─────────────────
+
+  private cifrarNome(nome: string, usuarioId: string): string {
+    return cifrarDado(this.config, `consulta:${usuarioId}`, nome.trim());
+  }
+
+  /** Um nome ilegível (chave trocada, registro adulterado) não pode derrubar o histórico: vira nulo e fica no log do servidor. */
+  private lerNome(
+    c: Pick<Consulta, 'id' | 'usuario_id' | 'paciente_nome_cifrado'>,
+  ): string | null {
+    if (!c.paciente_nome_cifrado) return null;
+    try {
+      return decifrarDado(
+        this.config,
+        `consulta:${c.usuario_id}`,
+        c.paciente_nome_cifrado,
+      );
+    } catch {
+      logger.error(`Nome do paciente ilegível na consulta ${c.id}`);
+      return null;
+    }
+  }
+
+  private respostaConsulta<
+    T extends Pick<Consulta, 'id' | 'usuario_id' | 'paciente_nome_cifrado'>,
+  >(consulta: T) {
+    const { paciente_nome_cifrado: _cifrado, ...resto } = consulta;
+    return { ...resto, paciente_nome: this.lerNome(consulta) };
+  }
+
+  /** HMAC do conteúdo persistido (sem status/cancelamento, que mudam e ficam na auditoria encadeada). */
+  private hashPrescricao(
+    p: {
+      consulta_id: string;
+      diagnostico_id?: string | null;
+      medicamentos: unknown;
+      orientacoes?: string | null;
+      validade_dias: number;
+      documento_hash?: string | null;
+      alertas_justificados?: unknown;
+      substitui_id?: string | null;
+      emitida_em?: Date | null;
+    },
+    usuarioId: string,
+  ): string {
+    return (
+      HASH_PRESCRICAO_V2 +
+      autenticar(
+        this.config,
+        'prescricao',
+        canonicalizar({
+          usuario_id: usuarioId,
+          consulta_id: p.consulta_id,
+          diagnostico_id: p.diagnostico_id ?? null,
+          medicamentos: p.medicamentos,
+          orientacoes: p.orientacoes ?? null,
+          validade_dias: p.validade_dias,
+          documento_hash: p.documento_hash ?? null,
+          alertas_justificados: p.alertas_justificados ?? null,
+          substitui_id: p.substitui_id ?? null,
+          emitida_em: p.emitida_em?.toISOString() ?? null,
+        }),
+      )
+    );
+  }
+
+  private hashDocumento(documento: unknown): string {
+    return autenticar(this.config, 'documento', canonicalizar(documento));
+  }
+
+  private mapPrescricao(
+    p: PrescricaoPersistida,
+    usuarioId: string,
+  ): PrescricaoDetalheResponse {
+    let documento: DocumentoEmitidoDto | null = null;
+    let integridade: PrescricaoDetalheResponse['integridade'] =
+      'nao_verificavel';
+    if (p.hash_integridade?.startsWith(HASH_PRESCRICAO_V2)) {
+      integridade =
+        this.hashPrescricao(p, usuarioId) === p.hash_integridade
+          ? 'valida'
+          : 'invalida';
+    }
+    if (p.documento_cifrado) {
+      try {
+        documento = JSON.parse(
+          decifrarDado(
+            this.config,
+            `prescricao:${p.consulta_id}`,
+            p.documento_cifrado,
+          ),
+        ) as DocumentoEmitidoDto;
+        if (this.hashDocumento(documento) !== p.documento_hash)
+          integridade = 'invalida';
+      } catch {
+        logger.error(`Documento ilegível na prescrição ${p.id}`);
+        integridade = 'invalida';
+      }
+    }
+    return {
+      id: p.id,
+      status: p.status,
+      medicamentos: p.medicamentos,
+      orientacoes: p.orientacoes,
+      validade_dias: p.validade_dias,
+      diagnostico_id: p.diagnostico_id,
+      criado_em: p.criado_em,
+      versao: p.versao,
+      documento,
+      alertas_justificados: p.alertas_justificados ?? [],
+      emitida_em: p.emitida_em ?? null,
+      cancelada_em: p.cancelada_em ?? null,
+      cancelamento_motivo: p.cancelamento_motivo ?? null,
+      substitui_id: p.substitui_id ?? null,
+      substituida_por_id: p.substituida_por?.id ?? null,
+      integridade,
+    };
+  }
+
+  /** Resposta das rotas de escrita: registro como antes (sem os campos cifrados) + campos da RM-108. */
+  private respostaPrescricao(p: PrescricaoPersistida, usuarioId: string) {
+    const {
+      documento_cifrado: _cifrado,
+      documento_hash: _hash,
+      substituida_por: _rel,
+      ...resto
+    } = p;
+    return { ...resto, ...this.mapPrescricao(p, usuarioId) };
+  }
 
   // ── CONSULTA ──────────────────────────────────────────────
 
@@ -338,7 +515,7 @@ export class ConsultaService {
       dto.idempotency_key,
       (c) => c.usuario_id === usuarioId,
     );
-    if (existente) return existente;
+    if (existente) return this.respostaConsulta(existente);
 
     let pacienteId: string | undefined;
 
@@ -355,27 +532,29 @@ export class ConsultaService {
         'cpf',
         dto.paciente_cpf,
       );
+      const demograficos = dadosDemograficos(dto.anamnese);
       const paciente = await this.prisma.paciente.upsert({
         where: { hash_identidade: hashIdentidade },
         create: {
           hash_identidade: hashIdentidade,
-          idade: (dto.anamnese as { idade?: number })?.idade ?? 0,
-          sexo: (dto.anamnese as { sexo?: string })?.sexo ?? 'M',
-          comorbidades:
-            (dto.anamnese as { comorbidades?: string[] })?.comorbidades ?? [],
+          ...demograficos,
         },
-        update: {},
+        // Informado de novo ⇒ atualiza; ausente ⇒ preserva o que já existe.
+        update: demograficos,
       });
       pacienteId = paciente.id;
     }
 
-    return this.escreverComAuditoriaAtomica(
+    const consulta = await this.escreverComAuditoriaAtomica(
       (tx) =>
         tx.consulta.create({
           data: {
             usuario_id: usuarioId,
             paciente_id: pacienteId,
             anamnese: dto.anamnese as object,
+            paciente_nome_cifrado: dto.paciente_nome
+              ? this.cifrarNome(dto.paciente_nome, usuarioId)
+              : undefined,
             idempotency_key: dto.idempotency_key,
           },
         }),
@@ -392,9 +571,54 @@ export class ConsultaService {
             })
           : Promise.resolve(null),
     );
+    return this.respostaConsulta(consulta);
   }
 
-  async listarConsultas(usuarioId: string, pagina = 1, limite = 20) {
+  async atualizarConsulta(
+    id: string,
+    dto: AtualizarConsultaDto,
+    usuarioId: string,
+  ) {
+    if (dto.paciente_nome === undefined && dto.status === undefined)
+      throw new BadRequestException('Nada para atualizar');
+    const atualizada = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.consulta.updateMany({
+        where: { id, usuario_id: usuarioId, deletado_em: null },
+        data: {
+          status: dto.status,
+          paciente_nome_cifrado: dto.paciente_nome
+            ? this.cifrarNome(dto.paciente_nome, usuarioId)
+            : undefined,
+        },
+      });
+      if (count !== 1) throw new NotFoundException('Consulta não encontrada');
+      await this.audit.registrarAuditoria(
+        {
+          usuario_id: usuarioId,
+          tipo: 'consulta_atualizada',
+          acao: `Consulta ${id} atualizada`,
+          recurso: `consulta:${id}`,
+          // O nome em si nunca vai para a auditoria — só o fato de ter mudado.
+          dados_entrada: {
+            campos: Object.keys(dto).filter(
+              (k) => dto[k as keyof AtualizarConsultaDto] !== undefined,
+            ),
+            ...(dto.status && { status: dto.status }),
+          },
+        },
+        tx,
+      );
+      return tx.consulta.findUniqueOrThrow({ where: { id } });
+    });
+    return this.respostaConsulta(atualizada);
+  }
+
+  async listarConsultas(
+    usuarioId: string,
+    pagina = 1,
+    limite = 20,
+    ip?: string,
+  ) {
     const skip = (pagina - 1) * limite;
     const [total, consultas] = await Promise.all([
       this.prisma.consulta.count({
@@ -407,27 +631,61 @@ export class ConsultaService {
         take: limite,
         include: {
           diagnosticos: { where: { selecionado: true }, take: 1 },
-          prescricoes: { take: 1, select: { id: true, status: true } },
+          prescricoes: {
+            take: 1,
+            orderBy: { criado_em: 'desc' },
+            select: { id: true, status: true },
+          },
         },
       }),
     ]);
-    return { total, pagina, limite, consultas };
+    // G9-35: um vazamento por conta comprometida precisa deixar rastro do que foi visto.
+    if (consultas.length > 0) {
+      await this.audit.registrarAuditoria({
+        usuario_id: usuarioId,
+        tipo: 'historico_visualizado',
+        acao: `Histórico listado (página ${pagina})`,
+        dados_saida: { consultas: consultas.map((c) => c.id) },
+        ip,
+      });
+    }
+    return {
+      total,
+      pagina,
+      limite,
+      consultas: consultas.map((c) => this.respostaConsulta(c)),
+    };
   }
 
   async buscarConsulta(
     id: string,
     usuarioId: string,
+    ip?: string,
   ): Promise<ConsultaDetalheResponse> {
     const consulta = await this.prisma.consulta.findFirst({
       where: { id, usuario_id: usuarioId, deletado_em: null },
       include: {
         diagnosticos: true,
-        prescricoes: true,
+        prescricoes: {
+          orderBy: { criado_em: 'asc' },
+          include: { substituida_por: { select: { id: true } } },
+        },
         risco_scores: true,
       },
     });
     if (!consulta) throw new NotFoundException('Consulta não encontrada');
-    return mapConsultaDetalhe(consulta);
+    await this.audit.registrarAuditoria({
+      usuario_id: usuarioId,
+      tipo: 'consulta_visualizada',
+      acao: `Consulta ${id} aberta`,
+      recurso: `consulta:${id}`,
+      ip,
+    });
+    return mapConsultaDetalhe(
+      consulta,
+      this.lerNome(consulta),
+      (consulta.prescricoes ?? []).map((p) => this.mapPrescricao(p, usuarioId)),
+    );
   }
 
   // ── DIAGNÓSTICO ───────────────────────────────────────────
@@ -489,12 +747,28 @@ export class ConsultaService {
     // cliente no momento em que o médico finaliza a prescrição e reutilizada
     // em toda tentativa subsequente da MESMA operação.
     // RM-107.1.1-E2.5: fingerprint canônico do conteúdo desta requisição (ver prescricao-fingerprint.util.ts).
+    const documento_hash = dto.documento
+      ? this.hashDocumento(objetoPlano(dto.documento))
+      : null;
+    const alertas = dto.alertas_justificados?.length
+      ? objetoPlano<AlertaJustificadoDto[]>(dto.alertas_justificados)
+      : null;
+    const emissao =
+      documento_hash || alertas || dto.substitui_id
+        ? {
+            documento_hash,
+            alertas_justificados: alertas,
+            substitui_id: dto.substitui_id,
+            motivo_substituicao: dto.motivo_substituicao,
+          }
+        : null;
     const fingerprint = fingerprintPrescricao({
       consulta_id: dto.consulta_id,
       diagnostico_id: dto.diagnostico_id,
       medicamentos: dto.medicamentos,
       orientacoes: dto.orientacoes,
       validade_dias: dto.validade_dias,
+      emissao,
     });
 
     const existente = await this.buscarPorIdempotencyKey(
@@ -505,8 +779,16 @@ export class ConsultaService {
     );
     if (existente) {
       this.exigirMesmoConteudoDaPrescricao(existente, fingerprint);
-      return existente;
+      return this.respostaPrescricao(existente, usuarioId);
     }
+
+    const emitir = dto.status === 'finalizada';
+    if (!emitir && dto.documento)
+      throw new BadRequestException(
+        "documento só é aceito com status 'finalizada'",
+      );
+    if (dto.documento)
+      this.exigirMesmosItens(dto.documento, dto.medicamentos.length);
 
     // Correção de vulnerabilidade (auditoria de segurança final, OWN-01):
     // `dto.diagnostico_id` é opcional e vinha do cliente sem NENHUMA
@@ -528,28 +810,51 @@ export class ConsultaService {
       }
     }
 
-    const hash = hashIntegridade({
-      ...dto,
-      usuario_id: usuarioId,
-      ts: Date.now(),
-    });
+    const anterior = dto.substitui_id
+      ? await this.prescricaoSubstituivel(dto.substitui_id, dto.consulta_id)
+      : null;
 
-    return this.escreverComAuditoriaAtomica(
-      (tx) =>
-        tx.prescricao.create({
+    // `{...m}` preservaria instâncias de DTO; o round-trip via JSON produz o objeto plano que o banco grava (e que o hash cobre).
+    const medicamentos = objetoPlano(dto.medicamentos);
+    const validade_dias = dto.validade_dias ?? 30;
+    const emitida_em = emitir ? new Date() : null;
+    const hash = this.hashPrescricao(
+      {
+        consulta_id: dto.consulta_id,
+        diagnostico_id: dto.diagnostico_id,
+        medicamentos,
+        orientacoes: dto.orientacoes,
+        validade_dias,
+        documento_hash,
+        alertas_justificados: alertas,
+        substitui_id: dto.substitui_id,
+        emitida_em,
+      },
+      usuarioId,
+    );
+
+    const gravada = this.escreverComAuditoriaAtomica<Prescricao>(
+      async (tx) => {
+        const nova = await tx.prescricao.create({
           data: {
             consulta_id: dto.consulta_id,
             diagnostico_id: dto.diagnostico_id,
-            // `{...m}` (spread raso) preserva `dose` como instância de
-            // DoseEstruturadaDto — estruturalmente idêntica a um objeto
-            // plano em runtime, mas o TS não reconhece isso como
-            // atribuível a Prisma.InputJsonValue. Round-trip via JSON
-            // produz um objeto plano real, sem alterar o conteúdo.
-            medicamentos: JSON.parse(
-              JSON.stringify(dto.medicamentos),
-            ) as Prisma.InputJsonValue,
+            medicamentos,
             orientacoes: dto.orientacoes,
-            validade_dias: dto.validade_dias ?? 30,
+            validade_dias,
+            ...(alertas && { alertas_justificados: alertas }),
+            ...(emitir && {
+              ...this.camposDaEmissao(
+                dto.documento!,
+                dto.consulta_id,
+                usuarioId,
+              ),
+              emitida_em,
+            }),
+            ...(anterior && {
+              substitui_id: anterior.id,
+              versao: anterior.versao + 1,
+            }),
             hash_integridade: hash,
             idempotency_key: dto.idempotency_key,
             // Só faz sentido (e só é gravado) quando há chave de idempotência.
@@ -557,13 +862,37 @@ export class ConsultaService {
               ? fingerprint
               : undefined,
           },
-        }),
+        });
+        // Depois do create: a colisão de idempotency_key tem de ser detectada antes de mexer na prescrição anterior.
+        if (anterior) {
+          const { count } = await tx.prescricao.updateMany({
+            where: { id: anterior.id, status: { not: 'cancelada' } },
+            data: {
+              status: 'cancelada',
+              cancelada_em: new Date(),
+              cancelamento_motivo: `Substituída por ${nova.id}: ${dto.motivo_substituicao}`,
+            },
+          });
+          if (count !== 1)
+            throw new ConflictException(
+              'A prescrição anterior já foi cancelada ou substituída.',
+            );
+        }
+        if (emitir) await this.concluirConsulta(tx, dto.consulta_id);
+        return nova;
+      },
       (prescricao) => ({
         usuario_id: usuarioId,
-        tipo: 'prescricao_gerada',
-        acao: `Prescrição ${prescricao.id} gerada`,
+        tipo: emitir ? 'prescricao_emitida' : 'prescricao_gerada',
+        acao: `Prescrição ${prescricao.id} ${emitir ? 'emitida' : 'gerada'}`,
         recurso: `prescricao:${prescricao.id}`,
-        dados_entrada: { moleculas: dto.medicamentos.map((m) => m.molecula) },
+        dados_entrada: {
+          moleculas: dto.medicamentos.map((m) => m.molecula),
+          ...(alertas && {
+            alertas_justificados: dto.alertas_justificados?.length,
+          }),
+          ...(anterior && { substitui: anterior.id }),
+        },
       }),
       () =>
         dto.idempotency_key
@@ -573,6 +902,188 @@ export class ConsultaService {
           : Promise.resolve(null),
       (vencedora) =>
         this.exigirMesmoConteudoDaPrescricao(vencedora, fingerprint),
+    );
+    try {
+      return this.respostaPrescricao(await gravada, usuarioId);
+    } catch (e) {
+      if (dto.substitui_id && ehViolacaoDeUnicidade(e))
+        throw new ConflictException(
+          'A prescrição anterior já foi substituída.',
+        );
+      throw e;
+    }
+  }
+
+  private exigirMesmosItens(documento: DocumentoEmitidoDto, esperado: number) {
+    if (documento.itens.length !== esperado)
+      throw new BadRequestException(
+        'O documento emitido deve ter os mesmos itens, na mesma ordem, que a lista de medicamentos.',
+      );
+  }
+
+  private camposDaEmissao(
+    documento: DocumentoEmitidoDto,
+    consultaId: string,
+    usuarioId: string,
+  ) {
+    const plano = objetoPlano(documento);
+    return {
+      status: 'finalizada' as const,
+      documento_cifrado: cifrarDado(
+        this.config,
+        `prescricao:${consultaId}`,
+        JSON.stringify(plano),
+      ),
+      documento_hash: this.hashDocumento(plano),
+      emitida_por: usuarioId,
+    };
+  }
+
+  private async concluirConsulta(
+    tx: Prisma.TransactionClient,
+    consultaId: string,
+  ) {
+    await tx.consulta.updateMany({
+      where: { id: consultaId, status: 'em_andamento' },
+      data: { status: 'concluida' },
+    });
+  }
+
+  private async prescricaoSubstituivel(id: string, consultaId: string) {
+    const anterior = await this.prisma.prescricao.findFirst({
+      where: { id, consulta_id: consultaId },
+      select: { id: true, versao: true, status: true },
+    });
+    if (!anterior)
+      throw new ForbiddenException(
+        'A prescrição a substituir não pertence a esta consulta',
+      );
+    if (anterior.status === 'cancelada')
+      throw new ConflictException(
+        'A prescrição anterior já foi cancelada ou substituída.',
+      );
+    return anterior;
+  }
+
+  private async prescricaoDoUsuario(id: string, usuarioId: string) {
+    const p = await this.prisma.prescricao.findFirst({
+      where: {
+        id,
+        deletado_em: null,
+        consulta: { usuario_id: usuarioId, deletado_em: null },
+      },
+      include: { substituida_por: { select: { id: true } } },
+    });
+    if (!p) throw new NotFoundException('Prescrição não encontrada');
+    return p;
+  }
+
+  async buscarPrescricao(id: string, usuarioId: string, ip?: string) {
+    const p = await this.prescricaoDoUsuario(id, usuarioId);
+    await this.audit.registrarAuditoria({
+      usuario_id: usuarioId,
+      tipo: 'prescricao_visualizada',
+      acao: `Prescrição ${id} aberta`,
+      recurso: `prescricao:${id}`,
+      ip,
+    });
+    return { consulta_id: p.consulta_id, ...this.mapPrescricao(p, usuarioId) };
+  }
+
+  /** Rascunho → emitida. Repetir com o mesmo documento é inofensivo; com outro documento é conflito (o impresso é imutável). */
+  async emitirPrescricao(
+    id: string,
+    dto: EmitirPrescricaoDto,
+    usuarioId: string,
+  ) {
+    const p = await this.prescricaoDoUsuario(id, usuarioId);
+    const jaEmitida = (atual: PrescricaoPersistida) => {
+      if (
+        atual.status === 'finalizada' &&
+        atual.documento_hash === this.hashDocumento(objetoPlano(dto.documento))
+      )
+        return this.respostaPrescricao(atual, usuarioId);
+      throw new ConflictException(
+        'Só um rascunho pode ser emitido. Para corrigir uma prescrição emitida, faça a retificação.',
+      );
+    };
+    if (p.status !== 'rascunho') return jaEmitida(p);
+    this.exigirMesmosItens(
+      dto.documento,
+      Array.isArray(p.medicamentos) ? p.medicamentos.length : 0,
+    );
+    const emitida_em = new Date();
+    const alertas = dto.alertas_justificados?.length
+      ? objetoPlano(dto.alertas_justificados)
+      : (p.alertas_justificados as Prisma.InputJsonValue | null);
+    const emissao = this.camposDaEmissao(
+      dto.documento,
+      p.consulta_id,
+      usuarioId,
+    );
+    const emitiu = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.prescricao.updateMany({
+        where: { id, status: 'rascunho' },
+        data: {
+          ...emissao,
+          emitida_em,
+          ...(alertas && { alertas_justificados: alertas }),
+          hash_integridade: this.hashPrescricao(
+            {
+              ...p,
+              documento_hash: emissao.documento_hash,
+              alertas_justificados: alertas,
+              emitida_em,
+            },
+            usuarioId,
+          ),
+        },
+      });
+      if (count !== 1) return false;
+      await this.concluirConsulta(tx, p.consulta_id);
+      await this.audit.registrarAuditoria(
+        {
+          usuario_id: usuarioId,
+          tipo: 'prescricao_emitida',
+          acao: `Prescrição ${id} emitida`,
+          recurso: `prescricao:${id}`,
+        },
+        tx,
+      );
+      return true;
+    });
+    const atual = await this.prescricaoDoUsuario(id, usuarioId);
+    return emitiu
+      ? this.respostaPrescricao(atual, usuarioId)
+      : jaEmitida(atual);
+  }
+
+  /** O conteúdo nunca é apagado: a prescrição passa a "cancelada", com motivo e instante. */
+  async cancelarPrescricao(id: string, motivo: string, usuarioId: string) {
+    await this.prescricaoDoUsuario(id, usuarioId);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.prescricao.updateMany({
+        where: { id, status: { not: 'cancelada' } },
+        data: {
+          status: 'cancelada',
+          cancelada_em: new Date(),
+          cancelamento_motivo: motivo,
+        },
+      });
+      if (count !== 1) return; // já cancelada: repetição inofensiva
+      await this.audit.registrarAuditoria(
+        {
+          usuario_id: usuarioId,
+          tipo: 'prescricao_cancelada',
+          acao: `Prescrição ${id} cancelada`,
+          recurso: `prescricao:${id}`,
+        },
+        tx,
+      );
+    });
+    return this.respostaPrescricao(
+      await this.prescricaoDoUsuario(id, usuarioId),
+      usuarioId,
     );
   }
 
@@ -622,6 +1133,10 @@ export class ConsultaService {
             risco_interacao: toJson(score.risco_interacao),
             risco_terapeutico: toJson(score.risco_terapeutico),
             recomendacoes: score.recomendacoes_prioritarias ?? [],
+            justificativa_global: score.justificativa_global,
+            calculado_em: score.timestamp
+              ? new Date(score.timestamp)
+              : undefined,
             idempotency_key: idempotencyKey,
           },
         }),
@@ -669,13 +1184,15 @@ export class ConsultaService {
     );
   }
 
-  async buscarTimeline(usuarioId: string) {
-    return this.prisma.consulta.findMany({
+  async buscarTimeline(usuarioId: string, ip?: string) {
+    const consultas = await this.prisma.consulta.findMany({
       where: { usuario_id: usuarioId, deletado_em: null },
       orderBy: { criado_em: 'desc' },
       take: 50,
       select: {
         id: true,
+        usuario_id: true,
+        paciente_nome_cifrado: true,
         status: true,
         criado_em: true,
         diagnosticos: {
@@ -683,6 +1200,19 @@ export class ConsultaService {
           select: { cid: true, descricao: true },
         },
       },
+    });
+    if (consultas.length > 0) {
+      await this.audit.registrarAuditoria({
+        usuario_id: usuarioId,
+        tipo: 'historico_visualizado',
+        acao: 'Linha do tempo aberta',
+        dados_saida: { consultas: consultas.map((c) => c.id) },
+        ip,
+      });
+    }
+    return consultas.map((c) => {
+      const { usuario_id: _dono, ...resto } = this.respostaConsulta(c);
+      return resto;
     });
   }
 }

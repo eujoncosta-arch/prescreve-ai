@@ -1,18 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '@/lib/store';
 import { LABORATORIOS } from '@/lib/utils';
 import { WhyThisRecommendation } from './WhyThisRecommendation';
 import { ExplainableAI } from './ExplainableAI';
 import { EvidencePanel } from './EvidencePanel';
 import { BrandComparator } from './BrandComparator';
-import { PrognosisPanel } from './PrognosisPanel';
 import { BulaViewer } from './BulaViewer';
 import { PrescricaoPorMarca } from './PrescricaoPorMarca';
-import { getPrognosisForDiagnosis } from '@/lib/drug-database';
 import { getProductsByMolecule } from '@/lib/lab-catalog';
-import type { LaboratoryPreference, TherapeuticSuggestion } from '@/lib/types';
+import type { EscolhaTerapeutica, LaboratoryPreference, TherapeuticSuggestion } from '@/lib/types';
+import { motivosContra, verificarPrescricao } from '@/lib/receita-fluxo';
+import { AlertasDaPrescricao } from './PrescriptionPrintPreview';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,7 +23,7 @@ import {
   Activity,
   Building2,
   CheckCircle2,
-  AlertTriangle,
+
   ArrowRight,
   Loader2,
   ChevronDown,
@@ -37,19 +37,6 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-const ALERT_COLORS = {
-  info: 'border-blue-200 bg-blue-50',
-  warning: 'border-yellow-200 bg-yellow-50',
-  danger: 'border-orange-200 bg-orange-50',
-  critical: 'border-red-200 bg-red-50',
-};
-
-const ALERT_ICONS = {
-  info: 'text-blue-500',
-  warning: 'text-yellow-500',
-  danger: 'text-orange-500',
-  critical: 'text-red-500',
-};
 
 interface TherapeuticPanelProps {
   onComplete: () => void;
@@ -58,27 +45,44 @@ interface TherapeuticPanelProps {
 export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
   const { state, dispatch } = useApp();
   const plano = state.activeConsultation?.plano_terapeutico;
-  const seguranca = state.activeConsultation?.seguranca;
+  const anamnese = state.activeConsultation?.anamnese;
   const globalLabPref = state.settings.preferencia_laboratorio;
   const [labPref, setLabPref] = useState<LaboratoryPreference>(globalLabPref);
   const [expanded, setExpanded] = useState<string | null>(
-    plano?.farmacologico[0]?.id ?? 'enalapril'
+    plano?.farmacologico[0]?.id ?? null
   );
   const [loading, setLoading] = useState(false);
+  // RM-108: nada vem marcado. O médico escolhe o que entra na receita.
+  const [escolhas, setEscolhas] = useState<EscolhaTerapeutica[]>(plano?.selecionados ?? []);
+  const motivos = useMemo(
+    () => new Map((plano?.farmacologico ?? []).map(m => [m.id, motivosContra(m.molecula, anamnese)])),
+    [plano, anamnese],
+  );
+  const seguranca = useMemo(
+    () => verificarPrescricao((plano?.farmacologico ?? []).filter(m => escolhas.some(e => e.id === m.id)).map(m => m.molecula), anamnese),
+    [plano, escolhas, anamnese],
+  );
 
-  if (!plano) return null;
+  if (!plano) {
+    return (
+      <Card>
+        <CardContent className="pt-6 space-y-3 text-sm text-slate-700">
+          <p>Não há plano terapêutico cadastrado para este diagnóstico. Você pode escrever a prescrição.</p>
+          <Button onClick={onComplete} className="gap-2"><ArrowRight className="w-4 h-4" /> Escrever a prescrição</Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
-  // Motor de prognóstico — extrai CID-10 do diagnóstico selecionado
-  const cid10Match = plano.diagnostico_selecionado?.match(/\(([A-Z]\d+[.\d]*)\)/);
-  const cid10 = cid10Match?.[1] ?? '';
-  const prognosisData = cid10 ? getPrognosisForDiagnosis(cid10) : null;
+  const alternar = (id: string) => setEscolhas(p => p.some(e => e.id === id) ? p.filter(e => e.id !== id) : [...p, { id }]);
+  const marcas = escolhas.map(e => e.marca).filter(Boolean).join(', ');
 
   const handleProceed = async () => {
     setLoading(true);
     await new Promise(r => setTimeout(r, 800));
-    dispatch({ type: 'UPDATE_THERAPEUTIC', payload: { ...plano, preferencia_laboratorio: labPref } });
+    dispatch({ type: 'UPDATE_THERAPEUTIC', payload: { ...plano, preferencia_laboratorio: labPref, selecionados: escolhas } });
     setLoading(false);
-    toast.success('Plano terapêutico validado! Gerando prescrição...');
+    toast.success(escolhas.length === 0 ? 'Nenhum medicamento escolhido. Você pode escrever a prescrição.' : `${escolhas.length} medicamento(s) escolhido(s). Revise a prescrição.`);
     onComplete();
   };
 
@@ -104,37 +108,15 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
           diagnosis={plano.diagnostico_selecionado}
           med={plano.farmacologico[0]}
           totalMeds={plano.farmacologico.length}
+          marcas={marcas}
         />
       )}
 
       {/* Alertas de segurança */}
-      {seguranca && seguranca.alertas.length > 0 && (
-        <div className="space-y-2">
-          {seguranca.alertas.map(alert => (
-            <div
-              key={alert.id}
-              className={`flex items-start gap-2 p-3 rounded-lg border ${ALERT_COLORS[alert.severidade]}`}
-            >
-              <AlertTriangle className={`w-4 h-4 mt-0.5 flex-shrink-0 ${ALERT_ICONS[alert.severidade]}`} />
-              <div>
-                <p className="text-xs font-semibold text-slate-800">{alert.titulo}</p>
-                <p className="text-xs text-slate-600 mt-0.5">{alert.descricao}</p>
-                <p className="text-xs font-medium text-slate-700 mt-1">
-                  → {alert.recomendacao}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Motor de Prognóstico — Atualização 4 */}
-      {prognosisData && (
-        <PrognosisPanel data={prognosisData} />
-      )}
+      <AlertasDaPrescricao resultado={seguranca} />
 
       <Tabs defaultValue="farmacologico">
-        <TabsList className="grid grid-cols-4">
+        <TabsList className="flex w-full max-w-full justify-start overflow-x-auto md:grid md:grid-cols-4">
           <TabsTrigger value="farmacologico" className="text-xs">Farmacológico</TabsTrigger>
           <TabsTrigger value="nao_farmacologico" className="text-xs">Não Farmacológico</TabsTrigger>
           <TabsTrigger value="seguimento" className="text-xs">Seguimento</TabsTrigger>
@@ -143,11 +125,32 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
 
         {/* ABA — Tratamento Farmacológico */}
         <TabsContent value="farmacologico" className="space-y-4 mt-4">
+          {(plano.avisos_elegibilidade?.length ?? 0) > 0 && (
+            <div data-testid="avisos-elegibilidade" role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-semibold mb-1">O que não foi possível avaliar neste plano</p>
+              <ul className="list-disc ml-4">{plano.avisos_elegibilidade!.map((a, i) => <li key={i}>{a}</li>)}</ul>
+            </div>
+          )}
+          <p className="text-sm text-slate-700">Marque os medicamentos que você quer prescrever. Nenhum vem marcado.</p>
           {plano.farmacologico.map(med => {
             const marcasFiltradas = getMarcasByLab(med.marcas);
+            const contra = motivos.get(med.id) ?? [];
+            const escolhido = escolhas.some(e => e.id === med.id);
             const isOpen = expanded === med.id;
             return (
-              <Card key={med.id} className="border-2 border-slate-100">
+              <Card key={med.id} data-testid={`opcao-${med.id}`} className={cn('border-2', escolhido ? 'border-blue-500' : contra.length ? 'border-red-300' : 'border-slate-100')}>
+                <div className="px-6 pt-1 space-y-2">
+                  <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                    <input type="checkbox" className="h-4 w-4" checked={escolhido} onChange={() => alternar(med.id)} aria-label={`Prescrever ${med.molecula}`} />
+                    Prescrever {med.molecula}
+                  </label>
+                  {contra.length > 0 && (
+                    <div role="alert" data-testid={`contra-${med.id}`} className="rounded border border-red-300 bg-red-50 p-2 text-xs text-red-900">
+                      <p className="font-semibold">Não indicado para este paciente. Se prescrever, será preciso justificar.</p>
+                      <ul className="list-disc ml-4 mt-0.5">{contra.map((c, i) => <li key={i}>{c}</li>)}</ul>
+                    </div>
+                  )}
+                </div>
                 <CardHeader
                   className="pb-2 cursor-pointer"
                   onClick={() => setExpanded(isOpen ? null : med.id)}
@@ -184,9 +187,10 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                     <div className="p-3 bg-blue-50 rounded-lg">
                       <p className="text-xs font-semibold text-blue-800 mb-1">Posologia</p>
                       <p className="text-sm font-medium text-blue-900">{med.posologia_completa}</p>
-                      <div className="grid grid-cols-4 gap-2 mt-2">
+                      {med.nota_de_dose && <p className="text-xs text-blue-800 mt-0.5">{med.nota_de_dose}</p>}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
                         {[
-                          { label: 'Dose', value: `${med.dose.dose_padrao} ${med.dose.unidade}` },
+                          { label: 'Dose', value: /[a-zµ]/i.test(med.dose.dose_padrao) ? med.dose.dose_padrao : `${med.dose.dose_padrao} ${med.dose.unidade}` },
                           { label: 'Via', value: med.dose.via },
                           { label: 'Frequência', value: med.dose.frequencia },
                           { label: 'Duração', value: med.dose.duracao ?? 'Conforme resposta' },
@@ -240,7 +244,7 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                     </div>
 
                     {/* Monitoramento */}
-                    <div>
+                    {med.monitoramento.length > 0 && <div>
                       <p className="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1">
                         <Activity className="w-3 h-3" /> Monitoramento
                       </p>
@@ -251,7 +255,7 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                           </span>
                         ))}
                       </div>
-                    </div>
+                    </div>}
 
                     {/* Painel de Evidências — Atualização 1 */}
                     <EvidencePanel evidencia={med.evidencia} />
@@ -281,7 +285,7 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                           grau: med.evidencia.nivel_evidencia.grau,
                         },
                       }}
-                      onChoice={() => {}}
+                      onChoice={c => setEscolhas(p => [...p.filter(e => e.id !== med.id), { id: med.id, ...(c.tipo === 'marca' ? { marca: c.marca, laboratorio: c.laboratorio, produto_id: c.produto_id } : {}) }])}
                     />
 
                     {/* Comparador de marcas + preferência — Atualização 7 */}
@@ -307,6 +311,12 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
               </Card>
             );
           })}
+          {(plano.opcoes_excluidas?.length ?? 0) > 0 && (
+            <div data-testid="opcoes-excluidas" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <p className="font-semibold mb-1">Retirados do plano para este paciente</p>
+              <ul className="list-disc ml-4">{plano.opcoes_excluidas!.map((o, i) => <li key={i}>{o.molecula}: {o.motivo}</li>)}</ul>
+            </div>
+          )}
         </TabsContent>
 
         {/* ABA — Não farmacológico */}
@@ -467,10 +477,12 @@ function TherapyPipeline({
   diagnosis,
   med,
   totalMeds,
+  marcas,
 }: {
   diagnosis: string;
   med: TherapeuticSuggestion;
   totalMeds: number;
+  marcas: string;
 }) {
   const diagName = diagnosis?.replace(/\s*\([^)]*\)\s*$/, '') ?? '';
 
@@ -490,7 +502,7 @@ function TherapyPipeline({
         <PipeSep />
         <PipeStep icon={Award}       label="Evidência"    value={`Nível ${med.evidencia.nivel_evidencia.nivel} · Grau ${med.evidencia.nivel_evidencia.grau}`} color="amber" />
         <PipeSep />
-        <PipeStep icon={Building2}   label="Marca"        value="Opcional"                                           color="slate"   />
+        <PipeStep icon={Building2}   label="Marca"        value={marcas || 'Nenhuma escolhida'}                      color="slate"   />
       </div>
     </div>
   );

@@ -102,6 +102,11 @@ export function adaptarMotorA(idsCatalogo: ReadonlySet<string> = idsDoCatalogo()
       const restr: Restricao[] = [];
       if (r.contraindicado_em?.length) restr.push({ tipo: 'contraindicacao', mensagem: `Contraindicado nas populações do motor: ${r.contraindicado_em.join(', ')}`, bloqueia: true, populacoes: [...r.contraindicado_em] });
       if (r.contraindicado_ate_dias !== undefined) restr.push({ tipo: 'idade_minima', mensagem: `Contraindicado em idade < ${r.contraindicado_ate_dias} dias (cadastro do motor A)`, bloqueia: true, idade_dias_exclusivo: r.contraindicado_ate_dias });
+      // RM-108: limites que o motor A passou a aplicar.
+      if (r.idade_max_dias !== undefined) restr.push({ tipo: 'contraindicacao', mensagem: `A regra vale só até ${r.idade_max_dias} dias de idade (exclusive)`, bloqueia: true, idade_max_dias_exclusivo: r.idade_max_dias });
+      if (r.peso_min_kg !== undefined) restr.push({ tipo: 'contraindicacao', mensagem: `Sem regra segura para peso < ${r.peso_min_kg} kg`, bloqueia: true, peso_min_kg: r.peso_min_kg });
+      if (r.peso_max_kg !== undefined) restr.push({ tipo: 'contraindicacao', mensagem: `Sem regra cadastrada para peso > ${r.peso_max_kg} kg`, bloqueia: true, peso_max_kg: r.peso_max_kg });
+      if (r.tfg_minima !== undefined) restr.push({ tipo: 'contraindicacao', mensagem: `Contraindicado com TFG < ${r.tfg_minima} mL/min`, bloqueia: true, tfg_minima: r.tfg_minima });
       const g = governancaDe([{ texto: m.diretriz ?? '', prefixo: 'diretriz' }, { texto: m.evidencia ?? '', prefixo: 'evidência' }], [r.observacao ? `Observação original: ${r.observacao}` : ''].filter(Boolean));
       if (g.fontes.length === 0) pendencias.push('sem_fonte');
       out.push({

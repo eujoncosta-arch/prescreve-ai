@@ -11,6 +11,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { CacheModule } from '../src/modules/cache/cache.module';
 import { CacheService } from '../src/modules/cache/cache.service';
 import { HttpLoggingInterceptor } from '../src/common/interceptors/http-logging.interceptor';
+import { completarPrismaMock } from './support/completar-prisma-mock';
 
 // ============================================================
 // Auditoria de privacidade e proteção de identificadores (e2e)
@@ -80,6 +81,7 @@ describe('Privacidade e proteção de identificadores (e2e)', () => {
         }) =>
           Promise.resolve({
             id: 'novo-usuario-id',
+            status_cadastro: 'pendente',
             email: data.email,
             perfil: data.perfil,
             senha_hash: data.senha_hash, // simula o valor real vindo do Prisma
@@ -127,7 +129,7 @@ describe('Privacidade e proteção de identificadores (e2e)', () => {
       ],
     })
       .overrideProvider(PrismaService)
-      .useValue(prismaMock)
+      .useValue(completarPrismaMock(prismaMock))
       .overrideProvider(CacheService)
       .useValue({ key: jest.fn(), getOrSet: jest.fn() })
       .compile();
@@ -185,6 +187,7 @@ describe('Privacidade e proteção de identificadores (e2e)', () => {
       await request(app.getHttpServer()).post('/auth/register').send({
         email: 'novo-medico@x.com',
         senha: SENHA_REAL,
+        nome: 'Médico de Teste',
         crm: CRM_REAL,
         especialidade: 'cardiologia',
         uf: 'SP',
@@ -256,7 +259,9 @@ describe('Privacidade e proteção de identificadores (e2e)', () => {
         .send({
           email: 'medico-com-crm@x.com',
           senha: SENHA_REAL,
+          nome: 'Médico de Teste',
           crm: CRM_REAL,
+          uf: 'SP',
         });
 
       const corpoSerializado = JSON.stringify(res.body);
@@ -269,11 +274,20 @@ describe('Privacidade e proteção de identificadores (e2e)', () => {
         .send({
           email: 'medico-minimo@x.com',
           senha: SENHA_REAL,
+          nome: 'Médico',
+          crm: '1234',
+          uf: 'SP',
         });
 
       const chaves = Object.keys(res.body as object).sort();
       expect(chaves).toEqual(
-        ['access_token', 'perfil', 'refresh_token'].sort(),
+        [
+          'access_token',
+          'deve_trocar_senha',
+          'perfil',
+          'refresh_token',
+          'status_cadastro',
+        ].sort(),
       );
     });
   });

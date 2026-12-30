@@ -7,7 +7,8 @@
 
 import { IS_DEMO_MODE, IS_PRODUCTION_MODE, APP_MODE } from './app-mode';
 import { NonRetryableError, IdentidadeAlteradaError } from './sync-engine';
-import type { MedicamentoPrescrito } from './types';
+import type { AlertaJustificado, MedicamentoPrescrito } from './types';
+import type { DocumentoEmitido } from './receita';
 import { KEY_PENDENTES_V2, KEY_PENDENTES_LEGADO } from './pendencias-locais';
 
 // ============================================================
@@ -22,6 +23,7 @@ import { KEY_PENDENTES_V2, KEY_PENDENTES_LEGADO } from './pendencias-locais';
 export interface ConsultaDetalheResponse {
   id: string;
   status: string;
+  paciente_nome?: string | null;
   anamnese: unknown;
   criado_em: string;
   atualizado_em: string;
@@ -33,15 +35,7 @@ export interface ConsultaDetalheResponse {
     selecionado: boolean;
     criado_em: string;
   }[];
-  prescricoes: {
-    id: string;
-    status: string;
-    medicamentos: MedicamentoPrescrito[];
-    orientacoes: string | null;
-    validade_dias: number;
-    diagnostico_id: string | null;
-    criado_em: string;
-  }[];
+  prescricoes: PrescricaoResposta[];
   /** RM-53 (RM41-023): risk scores reais persistidos para esta consulta. */
   risco_scores: {
     id: string;
@@ -49,8 +43,30 @@ export interface ConsultaDetalheResponse {
     score_global: number;
     alerta_vermelho: boolean;
     recomendacoes: string[];
+    justificativa_global?: string | null;
+    calculado_em?: string | null;
     criado_em: string;
   }[];
+}
+
+/** Prescrição devolvida pelo servidor. Os campos opcionais (RM-108) faltam em servidor anterior à migration. */
+export interface PrescricaoResposta {
+  id: string;
+  status: string;
+  medicamentos: MedicamentoPrescrito[];
+  orientacoes: string | null;
+  validade_dias: number;
+  diagnostico_id: string | null;
+  criado_em: string;
+  versao?: number;
+  documento?: DocumentoEmitido | null;
+  alertas_justificados?: AlertaJustificado[];
+  emitida_em?: string | null;
+  cancelada_em?: string | null;
+  cancelamento_motivo?: string | null;
+  substitui_id?: string | null;
+  substituida_por_id?: string | null;
+  integridade?: 'valida' | 'invalida' | 'nao_verificavel';
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -91,6 +107,22 @@ export interface AuthTokens {
   access_token: string;
   refresh_token: string;
   perfil: string;
+  status_cadastro?: StatusCadastro;
+  deve_trocar_senha?: boolean;
+}
+
+export type StatusCadastro = 'legado' | 'pendente' | 'aprovado' | 'recusado';
+
+/** Resposta de `GET /auth/me`. */
+export interface MeuCadastro {
+  id: string;
+  email: string;
+  perfil: string;
+  status_cadastro: StatusCadastro;
+  pode_emitir: boolean;
+  mfa_ativo: boolean;
+  deve_trocar_senha: boolean;
+  medico: { nome: string | null; crm: string | null; uf: string; especialidade: string } | null;
 }
 
 export interface CurrentUser {
@@ -108,32 +140,61 @@ function getAccessToken(): string | null {
 
 function setTokens(tokens: AuthTokens): void {
   if (typeof window === 'undefined') return;
+  const anterior = subDoToken(getAccessToken());
+  const novo = subDoToken(tokens.access_token);
+  if (anterior && anterior !== novo) guardarPreferencias(anterior);
   localStorage.setItem(KEY_ACCESS, tokens.access_token);
   localStorage.setItem(KEY_REFRESH, tokens.refresh_token);
+  if (novo && novo !== anterior) restaurarPreferencias(novo);
 }
 
 /**
- * Correção de bug real (auditoria de segurança final, FE-03): antes,
- * clearTokens() removia só as 3 chaves de autenticação — dados clínicos
- * (anamnese, histórico, favoritos de protocolo, timeline, RWE) ficavam em
- * localStorage mesmo depois do logout, legíveis por qualquer script de
- * mesma origem (ou pela próxima pessoa a abrir o navegador, em uma
- * estação de trabalho compartilhada de clínica). Agora remove TODAS as
- * chaves com o prefixo do app (`prescreve_ai_`/`prescreve-ai-`), exceto a
- * preferência de tema (não é dado clínico nem de sessão).
+ * G9-33: trabalho do médico que não é dado de paciente. Ao sair, vai para uma área própria da conta e volta no próximo login dela:
+ * não se perde e não aparece para outra pessoa que use o mesmo navegador.
+ */
+const PREFERENCIAS_DO_MEDICO = ['prescreve-ai-favoritos', 'prescreve_ai_protocols_v1', 'prescreve_ai_physician_profile_v1'];
+const chaveGuardada = (dono: string, chave: string): string => `prescreve_guardado:${dono}:${chave}`;
+
+function guardarPreferencias(dono: string): void {
+  for (const chave of PREFERENCIAS_DO_MEDICO) {
+    const valor = localStorage.getItem(chave);
+    if (valor === null) continue;
+    try {
+      localStorage.setItem(chaveGuardada(dono, chave), valor);
+    } catch { /* sem espaço: a saída da conta não pode falhar por isso */ }
+    localStorage.removeItem(chave);
+  }
+}
+
+function restaurarPreferencias(dono: string): void {
+  for (const chave of PREFERENCIAS_DO_MEDICO) {
+    const guardada = chaveGuardada(dono, chave);
+    const valor = localStorage.getItem(guardada);
+    if (valor === null) continue;
+    // Restos de uso sem login não são da conta: prevalece o que ela guardou.
+    try {
+      localStorage.setItem(chave, valor);
+      localStorage.removeItem(guardada);
+    } catch { /* sem espaço: continua guardada */ }
+  }
+}
+
+/**
+ * Encerra a sessão local: remove os tokens e os dados clínicos do navegador (FE-03). Ficam:
+ *  - as PENDÊNCIAS ainda não confirmadas pelo servidor, isoladas por proprietário, que só saem por ação explícita (RM-107.1.1-E2.8);
+ *  - as configurações por conta (`prescreve-ai-config:<id>`), que já têm dono na chave;
+ *  - favoritos, protocolos e perfil do médico, guardados na área da conta.
  */
 function clearTokens(): void {
   if (typeof window === 'undefined') return;
+  const dono = subDoToken(getAccessToken());
+  if (dono) guardarPreferencias(dono);
   const prefixos = ['prescreve_ai_', 'prescreve-ai-'];
-  // RM-107.1.1-E2.8 (F-1): três operações DISTINTAS. Esta função encerra a sessão local = limpa CREDENCIAIS (tokens) e os demais dados clínicos
-  // locais (política FE-03), mas NUNCA apaga as PENDÊNCIAS (prescrições/consultas ainda não confirmadas pelo servidor): elas ficam retidas,
-  // isoladas por proprietário, e só são descartadas por AÇÃO EXPLÍCITA do usuário (ver `pendencias-locais.ts`). O registro legado sem
-  // proprietário também NÃO é apagado aqui (quarentena até descarte/verificação explícitos).
   const RETIDAS = new Set<string>([KEY_PENDENTES_V2, KEY_PENDENTES_LEGADO]);
   const chaves: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const chave = localStorage.key(i);
-    if (chave && prefixos.some((p) => chave.startsWith(p)) && !RETIDAS.has(chave)) {
+    if (chave && prefixos.some((p) => chave.startsWith(p)) && !RETIDAS.has(chave) && !chave.startsWith('prescreve-ai-config:')) {
       chaves.push(chave);
     }
   }
@@ -173,54 +234,121 @@ async function apiFetch<T>(
   };
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.ok) return res.json();
 
-  // Auto-refresh on 401
-  if (res.status === 401 && path !== '/auth/login') {
-    if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // credenciais agora são de OUTRO usuário: não renova nem apaga
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // o refresh devolveu a conta errada: não retenta
-      const retryHeaders = { ...headers, Authorization: `Bearer ${getAccessToken()}` };
-      const retry = await fetch(`${API_BASE}${path}`, { ...options, headers: retryHeaders });
-      if (!retry.ok) throw new ApiError(retry.status, await retry.text());
-      return retry.json();
+  const erro = await lerErro(res);
+  // Só o 401 SEM `codigo` significa token vencido; com `codigo` (MFA, etc.) é resposta final.
+  if (res.status !== 401 || path === '/auth/login' || erro.codigo) {
+    if (erro.codigo === 'TROCA_SENHA_OBRIGATORIA' && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+      window.location.href = '/login/conta';
     }
-    clearTokens();
-    if (typeof window !== 'undefined') window.location.href = '/login';
-    throw new ApiError(401, 'Sessão expirada');
+    throw erro;
   }
 
-  if (!res.ok) {
-    const msg = await res.text().catch(() => res.statusText);
-    throw new ApiError(res.status, msg);
+  if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // credenciais agora são de OUTRO usuário: não renova nem apaga
+  const resultado = await renovarSessao(token);
+  if (resultado === 'renovada') {
+    if (exigeIdentidade(path) && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // o refresh devolveu a conta errada: não retenta
+    const retryHeaders = { ...headers, Authorization: `Bearer ${getAccessToken()}` };
+    const retry = await fetch(`${API_BASE}${path}`, { ...options, headers: retryHeaders });
+    if (!retry.ok) throw await lerErro(retry);
+    return retry.json();
   }
-
-  return res.json();
+  // Falha de rede ou do servidor não prova que a sessão acabou: nada é apagado e a operação pode ser repetida.
+  if (resultado === 'indisponivel') throw new ApiError(503, 'Não foi possível renovar a sessão agora. Verifique a conexão e tente de novo.');
+  if (exigeIdentidade(path) && getAccessToken() !== null && !tokenEhDaIdentidadeEsperada()) throw new IdentidadeAlteradaError();   // outra conta entrou durante a renovação
+  clearTokens();
+  if (typeof window !== 'undefined') window.location.href = '/login';
+  throw new ApiError(401, 'Sessão expirada. Entre novamente.');
 }
 
-async function tryRefresh(): Promise<boolean> {
+type ResultadoRenovacao = 'renovada' | 'encerrada' | 'indisponivel';
+let renovacaoEmCurso: Promise<ResultadoRenovacao> | null = null;
+
+/**
+ * G9-19: uma renovação por vez. O refresh token é de uso único: dentro da aba, todas as requisições esperam a mesma promessa; entre
+ * abas, o Web Lock serializa e quem chega depois encontra no armazenamento o token já renovado e não chama o servidor.
+ */
+function renovarSessao(tokenRecusado: string | null): Promise<ResultadoRenovacao> {
+  renovacaoEmCurso ??= comLockDeRenovacao(() => tryRefresh(tokenRecusado)).finally(() => { renovacaoEmCurso = null; });
+  return renovacaoEmCurso;
+}
+
+async function comLockDeRenovacao(f: () => Promise<ResultadoRenovacao>): Promise<ResultadoRenovacao> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks?.request ? await locks.request('prescreve-ai-renovacao-sessao', { mode: 'exclusive' }, f) : f();
+}
+
+const tokenMudou = (recusado: string | null): boolean => {
+  const atual = getAccessToken();
+  return atual !== null && atual !== recusado;
+};
+
+async function tryRefresh(tokenRecusado: string | null): Promise<ResultadoRenovacao> {
+  if (typeof window === 'undefined') return 'encerrada';
+  if (tokenMudou(tokenRecusado)) return 'renovada';   // outra requisição ou aba já renovou
+  const rt = localStorage.getItem(KEY_REFRESH);
+  if (!rt) return 'encerrada';
   try {
-    const rt = typeof window !== 'undefined' ? localStorage.getItem(KEY_REFRESH) : null;
-    if (!rt) return false;
     const res = await fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: rt }),
     });
-    if (!res.ok) return false;
-    const tokens = await res.json() as AuthTokens;
-    setTokens(tokens);
-    return true;
+    if (res.ok) {
+      const tokens = await res.json() as AuthTokens;
+      // Saída ou troca de conta durante a chamada: não ressuscita a sessão antiga.
+      if (localStorage.getItem(KEY_REFRESH) !== rt) return tokenMudou(tokenRecusado) ? 'renovada' : 'encerrada';
+      setTokens(tokens);
+      return 'renovada';
+    }
+    const erro = await lerErro(res);
+    if (erro.codigo === 'REFRESH_JA_RENOVADO') {
+      // Sem Web Locks: outra aba venceu a corrida e está gravando o par novo.
+      for (let i = 0; i < 10; i++) {
+        if (tokenMudou(tokenRecusado)) return 'renovada';
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return 'indisponivel';
+    }
+    return erro.status === 429 || erro.status >= 500 ? 'indisponivel' : 'encerrada';
   } catch {
-    return false;
+    return 'indisponivel';
   }
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public codigo?: string) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+const MENSAGEM_POR_STATUS: Record<number, string> = {
+  401: 'Sessão expirada. Entre novamente.',
+  403: 'Você não tem permissão para esta ação.',
+  404: 'Registro não encontrado.',
+  409: 'Os dados foram alterados ou já existem. Atualize a página e confira.',
+  413: 'O conteúdo enviado é grande demais.',
+  429: 'Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.',
+};
+
+/** G9-48: extrai `message`/`codigo` do corpo. Textos internos ou em inglês (validação, throttler, 500) viram frase em português. */
+async function lerErro(res: Response): Promise<ApiError> {
+  const texto = await Promise.resolve().then(() => res.text()).catch(() => '');
+  let corpo: { message?: unknown; codigo?: unknown } = {};
+  try {
+    const lido: unknown = JSON.parse(texto);
+    if (lido && typeof lido === 'object') corpo = lido;
+  } catch { /* corpo que não é JSON (proxy, HTML) não é mostrado */ }
+  const mensagens = (Array.isArray(corpo.message) ? corpo.message : [corpo.message]).filter((m): m is string => typeof m === 'string' && m !== '');
+  const emIngles = (m: string): boolean => /\b(must|should|property|invalid|unauthorized|forbidden|not found|internal|exception|too many|cannot|bad request)\b/i.test(m);
+  const legiveis = mensagens.filter((m) => !emIngles(m));
+  const campos = [...new Set(mensagens.filter(emIngles).map((m) => /^(?:property )?([a-z_][\w.]*) (?:must|should)/.exec(m)?.[1]).filter(Boolean))];
+  const padrao = res.status === 400
+    ? `Dados inválidos${campos.length ? `. Confira: ${campos.join(', ')}` : ''}.`
+    : MENSAGEM_POR_STATUS[res.status] ?? (res.status >= 500 ? 'O servidor não conseguiu concluir a operação. Tente de novo em instantes.' : `Não foi possível concluir a operação (erro ${res.status}).`);
+  return new ApiError(res.status, res.status < 500 && legiveis.length ? legiveis.join(' ') : padrao, typeof corpo.codigo === 'string' ? corpo.codigo : undefined);
 }
 
 /**
@@ -279,8 +407,15 @@ function throwBackendObrigatorio(acao: string): never {
 // AUTH API
 // ══════════════════════════════════════════════════════════════
 
+let codigoMfaPreparado: string | undefined;
+
 export const authApi = {
+  /** Código MFA (6 dígitos ou recuperação) usado pelo PRÓXIMO `login`, uma única vez: `store.login` só repassa e-mail e senha. */
+  prepararCodigoMfa(codigo: string | undefined): void { codigoMfaPreparado = codigo?.trim() || undefined; },
+
   async login(email: string, senha: string, mfa_code?: string): Promise<AuthTokens> {
+    const codigo = mfa_code ?? codigoMfaPreparado;
+    codigoMfaPreparado = undefined;
     if (IS_DEMO_MODE) {
       // Login simulado — SÓ existe quando o modo demo foi ligado
       // explicitamente (NEXT_PUBLIC_DEMO_MODE=true) e o ambiente resolvido
@@ -306,14 +441,14 @@ export const authApi = {
     }
     const tokens = await apiFetch<AuthTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, senha, mfa_code }),
+      body: JSON.stringify({ email, senha, mfa_code: codigo }),
     });
     setTokens(tokens);
     return tokens;
   },
 
   async register(dados: {
-    email: string; senha: string; perfil: string; crm?: string; especialidade?: string; uf?: string;
+    email: string; senha: string; nome?: string; crm?: string; uf?: string; especialidade?: string; perfil?: string;
   }): Promise<AuthTokens> {
     if (IS_DEMO_MODE) {
       throw new AuthConfigError('Cadastro de novo usuário não está disponível em modo demonstração.');
@@ -327,7 +462,8 @@ export const authApi = {
     }
     const tokens = await apiFetch<AuthTokens>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(dados),
+      // `perfil` nunca é enviado: o servidor cria sempre MEDICO e recusa o campo.
+      body: JSON.stringify({ nome: dados.nome, email: dados.email, senha: dados.senha, crm: dados.crm, uf: dados.uf, especialidade: dados.especialidade || undefined }),
     });
     setTokens(tokens);
     return tokens;
@@ -338,6 +474,19 @@ export const authApi = {
       await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
     }
     clearTokens();
+  },
+
+  /** Situação da conta no servidor. `null` em modo demonstração. */
+  async me(): Promise<MeuCadastro | null> {
+    if (IS_DEMO_MODE) return null;
+    if (!API_URL_CONFIGURED) throwBackendObrigatorio('Consulta da conta');
+    return apiFetch<MeuCadastro>('/auth/me');
+  },
+
+  /** Troca a senha e recebe tokens novos; as outras sessões são encerradas pelo servidor. */
+  async trocarSenha(senha_atual: string, nova_senha: string): Promise<void> {
+    if (!USE_REAL_BACKEND) throwBackendObrigatorio('Troca de senha');
+    setTokens(await apiFetch<AuthTokens>('/auth/trocar-senha', { method: 'POST', body: JSON.stringify({ senha_atual, nova_senha }) }));
   },
 
   isAuthenticated(): boolean {
@@ -399,15 +548,28 @@ export function getCurrentUser(): CurrentUser | null {
 // CONSULTA API
 // ══════════════════════════════════════════════════════════════
 
+/** G9-16: o servidor recusa campos desconhecidos; o motor de risco pode ganhar campos internos sem quebrar a gravação. */
+const CAMPOS_DO_RISCO = [
+  'risco_global', 'score_global', 'alerta_vermelho', 'risco_cardiovascular', 'risco_renal', 'risco_hemorragico', 'risco_farmacologico',
+  'risco_interacao', 'risco_terapeutico', 'recomendacoes_prioritarias', 'justificativa_global', 'timestamp',
+];
+const camposDoRisco = (score: object): object => Object.fromEntries(Object.entries(score).filter(([k, v]) => CAMPOS_DO_RISCO.includes(k) && v !== null));
+
 export const consultaApi = {
   // Auditoria de privacidade: o CPF NUNCA deve ser hasheado no cliente — um
   // segredo HMAC não pode viver em código de navegador. `paciente_cpf` (se
   // usado) é enviado em texto puro por HTTPS e transformado em
   // HMAC-SHA256 server-side (ver backend/src/common/crypto/identifier-hash.util.ts).
-  async criar(dados: { paciente_cpf?: string; anamnese?: object; idempotency_key?: string }) {
+  async criar(dados: { paciente_nome?: string; paciente_cpf?: string; anamnese?: object; idempotency_key?: string }) {
     if (IS_DEMO_MODE) return { id: `demo-${Date.now()}`, status: 'em_andamento' };
     if (!API_URL_CONFIGURED) throwBackendObrigatorio('Criação de consulta');
     return apiFetch('/api/consulta', { method: 'POST', body: JSON.stringify(dados) });
+  },
+
+  async atualizar(id: string, dados: { paciente_nome?: string; anamnese?: object }) {
+    if (IS_DEMO_MODE) return { id };
+    if (!API_URL_CONFIGURED) throwBackendObrigatorio('Atualização de consulta');
+    return apiFetch(`/api/consulta/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(dados) });
   },
 
   async listar(pagina = 1, limite = 20) {
@@ -442,16 +604,32 @@ export const consultaApi = {
     return apiFetch('/api/diagnostico', { method: 'POST', body: JSON.stringify(dados) });
   },
 
-  async criarPrescricao(dados: { consulta_id: string; diagnostico_id?: string; medicamentos: MedicamentoPrescrito[]; orientacoes?: string; idempotency_key?: string }) {
+  async criarPrescricao(dados: { consulta_id: string; diagnostico_id?: string; medicamentos: MedicamentoPrescrito[]; orientacoes?: string; validade_dias?: number; status?: 'rascunho' | 'finalizada'; documento?: DocumentoEmitido; alertas_justificados?: AlertaJustificado[]; substitui_id?: string; motivo_substituicao?: string; idempotency_key?: string }) {
     if (IS_DEMO_MODE) return { id: `demo-rx-${Date.now()}`, ...dados };
     if (!API_URL_CONFIGURED) throwBackendObrigatorio('Criação de prescrição');
     return apiFetch('/api/prescricao', { method: 'POST', body: JSON.stringify(dados) });
   },
 
+  async buscarPrescricao(id: string): Promise<PrescricaoResposta | null> {
+    if (IS_DEMO_MODE) return null;
+    if (!API_URL_CONFIGURED) throwBackendObrigatorio('Busca de prescrição');
+    return apiFetch<PrescricaoResposta>(`/api/prescricao/${encodeURIComponent(id)}`);
+  },
+
+  async emitirPrescricao(id: string, dados: { documento: DocumentoEmitido; alertas_justificados?: AlertaJustificado[] }): Promise<PrescricaoResposta> {
+    if (!USE_REAL_BACKEND) throwBackendObrigatorio('Emissão de prescrição');
+    return apiFetch<PrescricaoResposta>(`/api/prescricao/${encodeURIComponent(id)}/emitir`, { method: 'POST', body: JSON.stringify(dados) });
+  },
+
+  async cancelarPrescricao(id: string, motivo: string): Promise<PrescricaoResposta> {
+    if (!USE_REAL_BACKEND) throwBackendObrigatorio('Cancelamento de prescrição');
+    return apiFetch<PrescricaoResposta>(`/api/prescricao/${encodeURIComponent(id)}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) });
+  },
+
   async salvarRisco(consulta_id: string, score: object, idempotency_key?: string) {
     if (IS_DEMO_MODE) return { id: `demo-risk-${Date.now()}` };
     if (!API_URL_CONFIGURED) throwBackendObrigatorio('Cálculo/gravação de risco');
-    return apiFetch('/api/risco', { method: 'POST', body: JSON.stringify({ consulta_id, score, idempotency_key }) });
+    return apiFetch('/api/risco', { method: 'POST', body: JSON.stringify({ consulta_id, score: camposDoRisco(score), idempotency_key }) });
   },
 
   async buscarEvidencias(cid: string) {
@@ -465,6 +643,44 @@ export const consultaApi = {
     if (!API_URL_CONFIGURED) throwBackendObrigatorio('Busca de RWE');
     return apiFetch(`/api/rwe/${cid}`);
   },
+};
+
+// ══════════════════════════════════════════════════════════════
+// CONTA (MFA) E ADMINISTRAÇÃO
+// ══════════════════════════════════════════════════════════════
+
+const postAuth = <T>(rota: string, corpo: object): Promise<T> => {
+  if (!USE_REAL_BACKEND) throwBackendObrigatorio('Operação de conta');
+  return apiFetch<T>(rota, { method: 'POST', body: JSON.stringify(corpo) });
+};
+
+export const mfaApi = {
+  iniciar: async (senha: string) => postAuth<{ otpauth_url: string; secret_base32: string }>('/auth/mfa/setup', { senha }),
+  ativar: async (code: string) => postAuth<{ recovery_codes: string[] }>('/auth/mfa/ativar', { code }),
+  desativar: async (senha: string, code: string) => postAuth<{ message: string }>('/auth/mfa/desativar', { senha, code }),
+};
+
+export interface UsuarioAdmin {
+  id: string;
+  email: string;
+  perfil: string;
+  status_cadastro: StatusCadastro;
+  mfa_ativo?: boolean;
+  criado_em: string;
+  medico: { nome: string | null; crm: string | null; uf: string; especialidade: string } | null;
+}
+
+export const adminApi = {
+  async listarUsuarios(filtro: { status?: StatusCadastro; pagina?: number; limite?: number } = {}) {
+    if (!USE_REAL_BACKEND) throwBackendObrigatorio('Administração de contas');
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(filtro)) if (v !== undefined) q.set(k, String(v));
+    return apiFetch<{ total: number; usuarios: UsuarioAdmin[] }>(`/auth/admin/usuarios?${q}`);
+  },
+  avaliar: async (id: string, decisao: 'aprovado' | 'recusado', motivo: string) =>
+    postAuth<unknown>(`/auth/admin/usuarios/${encodeURIComponent(id)}/avaliar`, { decisao, motivo }),
+  redefinirSenha: async (id: string, motivo: string, desativar_mfa = false) =>
+    postAuth<{ senha_temporaria: string; expira_em: string }>(`/auth/admin/usuarios/${encodeURIComponent(id)}/redefinir-senha`, { motivo, ...(desativar_mfa ? { desativar_mfa } : {}) }),
 };
 
 // ══════════════════════════════════════════════════════════════

@@ -2,65 +2,19 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  LayoutDashboard, FilePlus2, History, FileText, BookOpen, ShieldCheck,
-  Calculator, ClipboardList, GitBranch, TrendingUp, Sparkles, Zap,
-  Library, BookMarked, Settings, Search, ArrowRight,
-  Brain, Users, Microscope, Building2, UserCircle, Scale, Shield, Lightbulb, Baby,
-} from 'lucide-react';
+import { Search, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useApp } from '@/lib/store';
+import { IS_DEMO_MODE } from '@/lib/app-mode';
+import { NAV_DEMO, NAV_GROUPS, itemVisivel, type NavItem } from '@/lib/clinical-nav-registry';
 
-interface CommandItem {
-  id: string;
-  label: string;
-  description?: string;
-  href: string;
-  icon: React.ElementType;
-  group: string;
-  keywords?: string[];
-}
+interface CommandItem extends NavItem { group: string }
 
-const COMMANDS: CommandItem[] = [
-  // Clínico
-  { id: 'dashboard',      label: 'Dashboard',             href: '/',                    icon: LayoutDashboard, group: 'Clínico',     keywords: ['inicio','home'] },
-  { id: 'nova-consulta',  label: 'Nova Consulta',         href: '/consulta/nova',       icon: FilePlus2,       group: 'Clínico',     keywords: ['nova','atendimento','paciente'] },
-  { id: 'presc-rapida',   label: 'Prescrição Rápida',     href: '/prescricao-rapida',   icon: Zap,             group: 'Clínico',     keywords: ['rapida','prescricao','medicamento'] },
-  { id: 'calculadoras',   label: 'Calculadoras Clínicas', href: '/calculadoras',        icon: Calculator,      group: 'Clínico',     keywords: ['score','curb65','cha2ds2','wells','imc','ckd'] },
-  { id: 'dosagem',        label: 'Calculadora de Dosagem', href: '/dosagem',             icon: Baby,            group: 'Clínico',     keywords: ['dosagem','dose','mg/kg','pediatria','neonato','geriatria','calcular','amoxicilina','paracetamol','dipirona','ibuprofeno','antibiotico','suspensao','gotas','posologia'] },
-  { id: 'protocolos',     label: 'Protocolos Clínicos',   href: '/protocolos',          icon: ClipboardList,   group: 'Clínico',     keywords: ['protocolo','favorito','has','dm2'] },
-  { id: 'timeline',       label: 'Timeline Clínica',      href: '/timeline',            icon: GitBranch,       group: 'Clínico',     keywords: ['evolucao','historico','timeline'] },
-  { id: 'demo',           label: 'Casos Demo',            href: '/demo',                icon: Sparkles,        group: 'Clínico',     keywords: ['demo','caso','exemplo'] },
-  { id: 'historico',      label: 'Histórico',             href: '/historico',           icon: History,         group: 'Clínico',     keywords: ['consulta','historico'] },
-  { id: 'prescricoes',    label: 'Prescrições',           href: '/prescricoes',         icon: FileText,        group: 'Clínico',     keywords: ['prescricao','receita','medicamento'] },
-  // Científico
-  { id: 'repositorio',    label: 'Repositório Científico',href: '/repositorio',         icon: BookMarked,      group: 'Científico',  keywords: ['artigo','publicacao'] },
-  { id: 'biblioteca',     label: 'Biblioteca Farmacológica',href: '/biblioteca',        icon: Library,         group: 'Científico',  keywords: ['farmaco','medicamento','eurofarma'] },
-  { id: 'evidencias',     label: 'Base de Evidências',    href: '/evidencias',          icon: BookOpen,        group: 'Científico',  keywords: ['evidencia','estudo','ecr'] },
-  { id: 'governanca',     label: 'Governança Científica', href: '/governanca',          icon: ShieldCheck,     group: 'Científico',  keywords: ['governanca','diretriz','auditoria'] },
-  { id: 'comite',         label: 'Comitê Científico',     href: '/comite',              icon: Users,           group: 'Científico',  keywords: ['comite','especialista','revisor','crm','validacao'] },
-  { id: 'evidence',       label: 'Evidence Engine',       href: '/evidence',            icon: Microscope,      group: 'Científico',  keywords: ['evidence','rct','meta','estudo','sprint','ukpds','paradigm','dapa','empa','nnt','nnh'] },
-  { id: 'comparador',     label: 'Comparador Farmacológico', href: '/comparador',        icon: Scale,           group: 'Científico',  keywords: ['comparador','comparar','molecula','zart','holmes','sglt2','glp1','estatina','bra','ieca','eficacia','custo','interacao'] },
-  { id: 'insights',          label: 'Clinical Insights',        href: '/insights',          icon: Brain,           group: 'Científico',  keywords: ['insights','inteligencia','coletiva','tendencia','combinacao','protocolo','populacao','anonimizado','condutas','prescricoes'] },
-  { id: 'segunda-opiniao',   label: 'Second Opinion Engine',    href: '/segunda-opiniao',   icon: Lightbulb,       group: 'Científico',  keywords: ['segunda','opiniao','alternativa','conduta','evidencia','diretriz','has','dm2','ic','fa','drc','estatina','bra','sglt2','glp1'] },
-  { id: 'explicar',          label: 'Por que esta recomendação?', href: '/explicar',          icon: Microscope,      group: 'Científico',  keywords: ['explicar','racional','raciocinio','clinico','por que','hipotese','diferencial','achados','diretriz','evidencia','nnt','monitoramento','prognostico'] },
-  { id: 'atualizacoes',   label: 'Guideline Updates',     href: '/atualizacoes',        icon: TrendingUp,      group: 'Científico',  keywords: ['esc','ada','gold','kdigo','2025','2026'] },
-  // Institucional
-  { id: 'farmalib',       label: 'Biblioteca Enterprise',  href: '/farmalib',            icon: Building2,       group: 'Científico',  keywords: ['farmalib','biblioteca','enterprise','bula','laboratorio','eurofarma','molecula','marca','apresentacao','posologia','contraindicacao','interacao','reacao','anvisa','registro','gestacao','pediatria','geriatria','ajuste','renal','hepatico'] },
-  { id: 'eurofarma',      label: 'Eurofarma Dashboard',    href: '/eurofarma',           icon: Building2,       group: 'Institucional', keywords: ['eurofarma','dashboard','institucional','kpi','marcas','especialidades','classes','evidencias','diretrizes','cobertura','prescricoes','cenarios','vast','holmes','glif','pisa','pietra','piemonte','lugano','zart','desve','afetus','don','attenze','antara','gaba'] },
-  { id: 'showcase',       label: 'Lab Showcase',          href: '/showcase',            icon: Building2,       group: 'Institucional', keywords: ['laboratorio','eurofarma','showcase','farmaceutica','marcas','moleculas','bulas'] },
-  // Sistema
-  { id: 'regulatorio',    label: 'Regulatory Readiness',  href: '/regulatorio',         icon: ShieldCheck,     group: 'Sistema',     keywords: ['lgpd','cfm','anvisa','iso27001','iso13485','iec62304','samd','compliance','regulatorio','logs','auditoria','criptografia','consentimento','rastreabilidade','seguranca'] },
-  { id: 'auditoria',      label: 'Medical Audit Engine',  href: '/auditoria',           icon: Shield,          group: 'Sistema',     keywords: ['auditoria', 'audit', 'rastreabilidade', 'juridico', 'seguranca', 'alerta', 'prescricao', 'historico', 'exportar', 'csv', 'json', 'integridade'] },
-  { id: 'perfil',         label: 'Meu Perfil',            href: '/perfil',              icon: UserCircle,      group: 'Sistema',     keywords: ['perfil','especialidade','diretriz','favorito','prescricao','sbc','esc','ada','acc','kdigo','estilo'] },
-  { id: 'configuracoes',  label: 'Configurações',         href: '/configuracoes',       icon: Settings,        group: 'Sistema',     keywords: ['config','laboratorio','preferencia'] },
-];
+// Mesma fonte do menu: a busca nunca oferece uma tela que o menu escondeu.
+const COMMANDS: CommandItem[] = [...NAV_GROUPS, ...(IS_DEMO_MODE ? [NAV_DEMO] : [])]
+  .flatMap(g => g.items.map(i => ({ ...i, group: g.label })));
 
-const QUICK_ACTIONS = [
-  { label: 'Nova Consulta',       href: '/consulta/nova',  icon: FilePlus2    },
-  { label: 'Prescrição Rápida',   href: '/prescricao-rapida', icon: Zap       },
-  { label: 'Calculadoras',        href: '/calculadoras',   icon: Calculator   },
-  { label: 'Guideline Updates',   href: '/atualizacoes',   icon: TrendingUp   },
-];
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function CommandPalette() {
   const [open, setOpen]   = useState(false);
@@ -68,6 +22,9 @@ export function CommandPalette() {
   const [sel, setSel]     = useState(0);
   const router            = useRouter();
   const inputRef          = useRef<HTMLInputElement>(null);
+  const { auth }          = useApp();
+  const perfil = auth.currentUser && !auth.currentUser.demo ? auth.currentUser.perfil : null;
+  const comandos = COMMANDS.filter(c => itemVisivel(c, perfil));
 
   // Open on Cmd+K / Ctrl+K
   useEffect(() => {
@@ -90,15 +47,11 @@ export function CommandPalette() {
   }, [open]);
 
   const filtered = query.trim()
-    ? COMMANDS.filter(c => {
-        const q = query.toLowerCase();
-        return (
-          c.label.toLowerCase().includes(q) ||
-          c.group.toLowerCase().includes(q) ||
-          c.keywords?.some(k => k.includes(q))
-        );
+    ? comandos.filter(c => {
+        const q = semAcento(query.trim());
+        return semAcento(c.label).includes(q) || c.keywords?.some(k => k.includes(q));
       })
-    : COMMANDS;
+    : comandos;
 
   // Group results
   const groups = filtered.reduce<Record<string, CommandItem[]>>((acc, item) => {
@@ -128,11 +81,12 @@ export function CommandPalette() {
   if (!open) return (
     <button
       onClick={() => setOpen(true)}
-      className="flex items-center gap-2 px-3 py-1.5 text-xs text-slate-500 bg-white dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-blue-400 hover:text-blue-600 transition-all shadow-sm"
+      aria-label="Buscar tela ou ferramenta"
+      className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted md:h-9 md:border md:border-border md:bg-background"
     >
-      <Search className="w-3.5 h-3.5" />
-      <span>Buscar…</span>
-      <kbd className="ml-2 text-[10px] bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">⌘K</kbd>
+      <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+      <span className="hidden md:inline">Buscar tela</span>
+      <kbd className="ml-2 hidden rounded bg-muted px-1.5 py-0.5 font-sans text-xs lg:inline">Ctrl K</kbd>
     </button>
   );
 
@@ -140,13 +94,13 @@ export function CommandPalette() {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-50 bg-slate-950/50"
         onClick={() => setOpen(false)}
       />
 
       {/* Palette */}
-      <div className="fixed left-1/2 top-[20vh] z-50 w-full max-w-xl -translate-x-1/2">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+      <div className="fixed left-1/2 top-4 z-50 w-full max-w-xl -translate-x-1/2 px-3 md:top-[15vh]" role="dialog" aria-modal="true" aria-label="Buscar tela">
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-border overflow-hidden">
 
           {/* Input */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
@@ -155,68 +109,39 @@ export function CommandPalette() {
               ref={inputRef}
               value={query}
               onChange={e => { setQuery(e.target.value); setSel(0); }}
-              placeholder="Buscar consultas, prescrições, calculadoras, diretrizes…"
-              className="flex-1 text-sm bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none"
+              placeholder="Para onde você quer ir?"
+              aria-label="Buscar tela"
+              className="flex-1 min-w-0 text-base bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none"
             />
             <kbd className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-1.5 py-0.5 rounded font-mono flex-shrink-0">ESC</kbd>
           </div>
 
-          {/* Quick actions (no query) */}
-          {!query && (
-            <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
-              <p className="text-[10px] font-semibold text-slate-400 uppercase px-1 mb-1.5">Ações rápidas</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {QUICK_ACTIONS.map(a => {
-                  const Icon = a.icon;
-                  return (
-                    <button
-                      key={a.href}
-                      onClick={() => go(a.href)}
-                      className="flex flex-col items-center gap-1.5 px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 transition-all text-center group"
-                    >
-                      <Icon className="w-4 h-4 text-slate-500 group-hover:text-blue-500" />
-                      <span className="text-[10px] text-slate-600 dark:text-slate-400 group-hover:text-blue-600 leading-tight">{a.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Results */}
-          <div className="max-h-72 overflow-y-auto py-1">
+          <div className="max-h-[55vh] overflow-y-auto py-1">
             {Object.entries(groups).map(([group, items]) => (
               <div key={group}>
-                <p className="text-[10px] font-semibold text-slate-400 uppercase px-4 py-1.5">{group}</p>
+                <p className="text-[10px] font-semibold text-slate-400 px-4 py-1.5">{group}</p>
                 {items.map(item => {
                   const Icon = item.icon;
                   const idx  = flat.indexOf(item);
                   const active = idx === sel;
                   return (
                     <button
-                      key={item.id}
+                      key={item.href}
                       onClick={() => go(item.href)}
                       onMouseEnter={() => setSel(idx)}
                       className={cn(
-                        'w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors',
+                        'w-full min-h-11 flex items-center gap-3 px-4 py-2 text-left transition-colors',
                         active
                           ? 'bg-blue-50 dark:bg-blue-900/30'
                           : 'hover:bg-slate-50 dark:hover:bg-slate-800'
                       )}
                     >
-                      <div className={cn(
-                        'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0',
-                        active ? 'bg-blue-600' : 'bg-slate-100 dark:bg-slate-800'
-                      )}>
-                        <Icon className={cn('w-3.5 h-3.5', active ? 'text-white' : 'text-slate-500')} />
-                      </div>
+                      <Icon aria-hidden="true" className={cn('h-[18px] w-[18px] flex-shrink-0', active ? 'text-brand' : 'text-muted-foreground')} />
                       <div className="flex-1 min-w-0">
                         <p className={cn('text-sm font-medium truncate', active ? 'text-blue-700 dark:text-blue-300' : 'text-slate-800 dark:text-slate-200')}>
                           {item.label}
                         </p>
-                        {item.description && (
-                          <p className="text-xs text-slate-400 truncate">{item.description}</p>
-                        )}
                       </div>
                       {active && <ArrowRight className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />}
                     </button>
@@ -231,13 +156,6 @@ export function CommandPalette() {
             )}
           </div>
 
-          {/* Footer */}
-          <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-4 text-[10px] text-slate-400">
-            <span><kbd className="font-mono bg-slate-100 dark:bg-slate-800 px-1 rounded">↑↓</kbd> navegar</span>
-            <span><kbd className="font-mono bg-slate-100 dark:bg-slate-800 px-1 rounded">↵</kbd> abrir</span>
-            <span><kbd className="font-mono bg-slate-100 dark:bg-slate-800 px-1 rounded">ESC</kbd> fechar</span>
-            <span className="ml-auto">{flat.length} resultado(s)</span>
-          </div>
         </div>
       </div>
     </>

@@ -162,7 +162,7 @@ export default function CopilotPage() {
                     {secao === 'O' && <>
                       <div className="bg-gray-50 rounded-lg p-3">
                         <p className="text-xs font-bold text-gray-600 mb-2">Sinais vitais</p>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                           {Object.entries(soap.O.sinais_vitais).map(([k, v]) => (
                             <div key={k} className="text-center">
                               <p className="text-xs font-bold text-gray-700">{String(v)}</p>

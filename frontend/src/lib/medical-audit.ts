@@ -526,7 +526,7 @@ export function seedAuditDemo(): void {
 
   const demos: Omit<AuditEntry, 'id' | 'hash_integridade' | 'versao_schema' | 'versao_sistema'>[] = [
     {
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: dataDe(0),
       timestamp_fim:    dataDe(0),
       duracao_minutos:  25,
@@ -576,7 +576,7 @@ export function seedAuditDemo(): void {
     },
 
     {
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: dataDe(2),
       timestamp_fim:    dataDe(2),
       duracao_minutos:  18,
@@ -632,7 +632,7 @@ export function seedAuditDemo(): void {
     },
 
     {
-      usuario: { nome: 'Dr. João Silva', crm: '123456', uf_crm: 'SP', especialidade: 'Cardiologia' },
+      usuario: { nome: 'Médico de exemplo', crm: '000000', uf_crm: 'SP', especialidade: 'Cardiologia' },
       timestamp_inicio: dataDe(5),
       timestamp_fim:    dataDe(5),
       duracao_minutos:  30,

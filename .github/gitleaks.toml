@@ -1,0 +1,22 @@
+title = "Prescreve-AI"
+
+[extend]
+useDefault = true
+
+# G9-01: o que vazou foi uma string de conexão com senha. As regras padrão não cobrem esse formato.
+[[rules]]
+id = "url-de-banco-com-senha"
+description = "String de conexão PostgreSQL com senha para um servidor remoto"
+regex = '''postgres(?:ql)?://[^\s:/@]+:[^\s@]{4,}@(?:[a-z0-9-]+\.)+[a-z]{2,}'''
+keywords = ["postgres"]
+
+# Valores fictícios de teste. Só a regra genérica é relaxada: chaves de provedores e a regra acima continuam valendo nesses arquivos.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+paths = [
+  '''(^|/)backend/test/''',
+  '''(^|/)frontend/(e2e|src/tests)/''',
+  '''\.spec\.ts$''',
+  '''(^|/)\.github/workflows/ci\.yml$''',
+]

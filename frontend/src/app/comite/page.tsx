@@ -553,7 +553,7 @@ export default function ComitePage() {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-3 border-t border-slate-700 pt-4">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 border-t border-slate-700 pt-4">
                 {[
                   { label: 'Especialistas ativos', value: especialistas.filter(e => e.ativo).length },
                   { label: 'Validações aprovadas', value: validacoes.filter(v => v.status === 'aprovado').length },

@@ -195,7 +195,7 @@ export default function MaturityReportPage() {
         {/* SCORES */}
         {aba === 'scores' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {SCORES_FINAIS.map((s, i) => (
                 <div key={i} className={`rounded-2xl p-4 border ${s.score >= s.meta ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
                   <div className="flex items-center justify-between mb-2">
@@ -245,7 +245,7 @@ export default function MaturityReportPage() {
                     <span className="text-xs text-gray-400">{g.prazo}</span>
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                   <div className="bg-gray-50 rounded-lg p-2">
                     <p className="font-bold text-gray-500 mb-1">Atual</p>
                     <p className="text-gray-700">{g.atual}</p>

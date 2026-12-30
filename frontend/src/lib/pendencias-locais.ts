@@ -53,9 +53,12 @@ export function minimizarConsultaParaPersistencia(c: Consultation): Consultation
   const prescricao: Prescription | undefined = p ? {
     ...(p.id ? { id: p.id } : {}), tipo: p.tipo,
     paciente: { nome: sync ? ROTULO_IDENTIFICACAO_NAO_RETIDA : (p.paciente?.nome ?? '') },
-    medico: { nome: p.medico?.nome ?? '', crm: p.medico?.crm ?? '' },
+    medico: { nome: p.medico?.nome ?? '', crm: p.medico?.crm ?? '', ...(p.medico?.uf ? { uf: p.medico.uf } : {}) },
     itens: p.itens, ...(p.orientacoes_gerais ? { orientacoes_gerais: p.orientacoes_gerais } : {}), ...(p.retorno ? { retorno: p.retorno } : {}),
     data_emissao: p.data_emissao,
+    // RM-108: a emissão e as justificativas ficam registradas; o documento completo não (contém CPF/endereço).
+    ...(p.emitida ? { emitida: true, documento_nao_retido: true } : {}),
+    ...(p.alertas_justificados?.length ? { alertas_justificados: p.alertas_justificados } : {}),
   } : undefined;
   return {
     id: c.id, status: c.status, data: c.data,

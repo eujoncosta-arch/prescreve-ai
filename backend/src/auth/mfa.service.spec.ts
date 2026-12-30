@@ -14,6 +14,8 @@ import { AuditService } from '../modules/audit/audit.service';
 import { encryptMfaSecret } from './mfa-crypto.util';
 import type { Usuario } from '@prisma/client';
 
+const SENHA = 'senha-correta';
+const SENHA_HASH = bcrypt.hashSync(SENHA, 4);
 const TEST_MFA_KEY = 'a'.repeat(64); // 32 bytes em hex — apenas para teste
 
 function buildConfigService(): ConfigService {
@@ -28,7 +30,7 @@ function buildUsuario(overrides: Partial<Usuario> = {}): Usuario {
   return {
     id: 'usuario-1',
     email: 'medico@x.com',
-    senha_hash: '',
+    senha_hash: SENHA_HASH,
     perfil: 'MEDICO',
     ativo: true,
     mfa_secret: null,
@@ -45,7 +47,11 @@ function buildUsuario(overrides: Partial<Usuario> = {}): Usuario {
 describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar"', () => {
   let service: MfaService;
   let prisma: {
-    usuario: { findUnique: jest.Mock; update: jest.Mock };
+    usuario: {
+      findUnique: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+    };
     mfaRecoveryCode: {
       findMany: jest.Mock;
       updateMany: jest.Mock;
@@ -61,6 +67,7 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
     prisma = {
       usuario: {
         findUnique: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
           .fn()
           .mockImplementation(({ data }) =>
@@ -96,7 +103,7 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
   describe('iniciarAtivacao()', () => {
     it('gera um segredo e grava CRIPTOGRAFADO (nunca em texto puro) no banco, mfa_ativo permanece false', async () => {
       prisma.usuario.findUnique.mockResolvedValueOnce(buildUsuario());
-      const resultado = await service.iniciarAtivacao('usuario-1');
+      const resultado = await service.iniciarAtivacao('usuario-1', SENHA);
 
       expect(resultado.secret_base32).toMatch(/^[A-Z2-7]+$/); // Base32
       expect(resultado.otpauth_url).toMatch(/^otpauth:\/\/totp\//);
@@ -113,10 +120,30 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
       prisma.usuario.findUnique.mockResolvedValueOnce(
         buildUsuario({ mfa_ativo: true }),
       );
-      await expect(service.iniciarAtivacao('usuario-1')).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.iniciarAtivacao('usuario-1', SENHA),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
+  });
+
+  it('setup exige a senha: um access token roubado não basta (G9-47)', async () => {
+    prisma.usuario.findUnique.mockResolvedValueOnce(buildUsuario());
+    await expect(
+      service.iniciarAtivacao('usuario-1', 'errada'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('código TOTP já aceito não vale de novo (G9-47)', async () => {
+    const secret = authenticator.generateSecret();
+    const usuario = buildUsuario({
+      mfa_ativo: true,
+      mfa_secret: encryptMfaSecret(config, secret),
+    });
+    prisma.usuario.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      service.verificarCodigoLogin(usuario, authenticator.generate(secret)),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   describe('confirmarAtivacao()', () => {
@@ -156,7 +183,7 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
 
       await expect(
         service.confirmarAtivacao('usuario-1', '000000'),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.mfaRecoveryCode.createMany).not.toHaveBeenCalled();
     });
 
@@ -353,7 +380,7 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
 
       await expect(
         service.desativar('usuario-1', 'senha-errada', codigo),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('rejeita desativação com código MFA inválido, mesmo com senha correta', async () => {
@@ -379,7 +406,7 @@ describe('MfaService — TOTP real (RFC 6238), nunca "código presente = aceitar
   describe('proteção do segredo em repouso e em trânsito', () => {
     it('o valor gravado no banco NUNCA é igual ao segredo em texto puro', async () => {
       prisma.usuario.findUnique.mockResolvedValueOnce(buildUsuario());
-      const resultado = await service.iniciarAtivacao('usuario-1');
+      const resultado = await service.iniciarAtivacao('usuario-1', SENHA);
       const updateCall = prisma.usuario.update.mock.calls[0][0] as {
         data: { mfa_secret: string };
       };
