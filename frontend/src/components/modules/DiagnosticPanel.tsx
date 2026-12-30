@@ -27,6 +27,8 @@ import { toast } from 'sonner';
 import { CDS_BASE_CONHECIMENTO } from '@/lib/clinical-decision-support';
 import { getTherapeuticForCondition } from '@/lib/clinical-therapeutics';
 import { eligibilityContextFromAnamnesis } from '@/lib/therapeutic-class-expansion';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const PROB_COLORS: Record<string, string> = {
   alta: 'bg-red-100 text-red-700 border-red-200',
@@ -61,7 +63,10 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
   const { state, dispatch } = useApp();
   const apoio = state.activeConsultation?.apoio_diagnostico;
   const [expanded, setExpanded] = useState<string | null>(apoio?.hipoteses?.[0]?.id ?? null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const anterior = state.activeConsultation?.diagnostico_selecionado;
+  const [selected, setSelected] = useState<string | null>(apoio?.hipoteses?.find(h => `${h.nome} (${h.cid10 ?? ''})` === anterior)?.id ?? null);
+  const [outro, setOutro] = useState('');
+  const [cid, setCid] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!apoio) return null;
@@ -78,6 +83,7 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
       getTherapeuticForCondition(hipotese.cid10 ?? '', diagnosticoLabel, eligibilityContext);
 
     dispatch({ type: 'SELECT_DIAGNOSIS', payload: diagnosticoLabel });
+    if (!therapeutic) dispatch({ type: 'CLEAR_THERAPEUTIC' });   // ao trocar de hipótese, o plano da anterior não pode continuar
     // RM-53 (RM41-023): guarda os campos estruturados (cid/descrição/
     // confiança) que `POST /api/diagnostico` exige — nunca fabrica um CID
     // ausente; hipóteses sem `cid10` simplesmente não têm diagnóstico
@@ -103,8 +109,28 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
     onComplete();
   };
 
+  const cidLimpo = cid.trim().toUpperCase();
+  const cidValido = /^[A-Z]\d{2}(\.?\d{1,2})?$/.test(cidLimpo);
+  /** Diagnóstico escrito pelo médico: a base só tem parte das doenças, e o atendimento não pode parar por isso. */
+  const usarOutro = () => {
+    const nome = outro.trim();
+    if (!nome) { toast.error('Escreva o diagnóstico.'); return; }
+    if (cidLimpo && !cidValido) { toast.error('CID em formato inválido. Exemplo: N39.0. Ou deixe em branco.'); return; }
+    const rotulo = cidLimpo ? `${nome} (${cidLimpo})` : nome;
+    dispatch({ type: 'SELECT_DIAGNOSIS', payload: rotulo });
+    dispatch({ type: 'CLEAR_THERAPEUTIC' });
+    if (cidLimpo) dispatch({ type: 'SET_DIAGNOSTICO_ESTRUTURADO', payload: { cid: cidLimpo, descricao: nome } });
+    onComplete();
+  };
+
   return (
     <div className="space-y-4">
+      {anterior && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3" data-testid="diagnostico-anterior">
+          <p className="text-sm text-green-900">Diagnóstico já escolhido: <strong>{anterior}</strong></p>
+          <Button size="sm" disabled={loading} onClick={() => { const h = apoio.hipoteses.find(x => x.id === selected); if (h) void handleSelectDiagnosis(h); else onComplete(); }}>Manter e continuar</Button>
+        </div>
+      )}
 
       {/* Banner suporte à decisão */}
       <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-50 border border-violet-200">
@@ -171,7 +197,7 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
             <CardContent className="pt-8 pb-8 text-center">
               <Search className="w-8 h-8 text-slate-300 mx-auto mb-2" />
               <p className="text-sm text-slate-500">Nenhuma hipótese identificada com os dados disponíveis.</p>
-              <p className="text-xs text-slate-400 mt-1">Preencha sinais vitais, queixa principal e exames para análise.</p>
+              <p className="text-xs text-slate-400 mt-1">Escreva o diagnóstico abaixo ou volte à anamnese para completar os dados.</p>
             </CardContent>
           </Card>
         )}
@@ -374,6 +400,18 @@ export function DiagnosticPanel({ onComplete }: DiagnosticPanelProps) {
           );
         })}
       </div>
+
+      <Card data-testid="outro-diagnostico">
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Outro diagnóstico</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-slate-600">O sistema conhece parte das doenças. Se a sua hipótese não está na lista, escreva aqui e siga com o atendimento. Sem protocolo cadastrado, a prescrição é escrita por você.</p>
+          <div className="grid gap-3 md:grid-cols-[1fr_9rem]">
+            <div><Label htmlFor="dx-outro" className="text-xs">Diagnóstico ou hipótese</Label><Input id="dx-outro" className="mt-1" placeholder="Ex.: cistite aguda" value={outro} onChange={e => setOutro(e.target.value)} /></div>
+            <div><Label htmlFor="dx-cid" className="text-xs">CID (opcional)</Label><Input id="dx-cid" className="mt-1" placeholder="Ex.: N30.0" maxLength={6} value={cid} onChange={e => setCid(e.target.value)} /></div>
+          </div>
+          <Button size="sm" variant="outline" disabled={loading} onClick={usarOutro} className="gap-2"><ArrowRight className="w-3 h-3" /> Usar este diagnóstico</Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

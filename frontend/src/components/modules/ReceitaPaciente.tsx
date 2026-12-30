@@ -12,7 +12,7 @@
 import { Fragment } from 'react';
 import { REGRAS_TIPO } from '@/lib/receita-controle';
 import {
-  AVISO_NAO_ASSINADA, documentoImprimivel, formatarCrm, quantidadeComExtenso, separarDocumentos,
+  AVISO_NAO_ASSINADA, documentoImprimivel, doseComUnidades, posologiaPorExtenso, formatarCrm, quantidadeComExtenso, separarDocumentos,
   type DocumentoReceita, type ReceitaItem, type ReceitaMedico, type ReceitaPacienteInfo,
 } from '@/lib/receita';
 
@@ -58,6 +58,14 @@ function Via({
   const controlada = regra.quantidade_por_extenso;
   return (
     <article data-receita-doc={doc.tipo} className={`p-8 print:p-0 ${quebra ? 'print:break-before-page border-t-2 border-dashed border-slate-300 print:border-0' : ''}`}>
+      <table className="w-full border-collapse">
+      {/* Receita longa: a folha seguinte saía sem o nome do paciente. O navegador repete este cabeçalho em cada página. */}
+      {doc.itens.length > 3 && (
+        <thead className="hidden print:table-header-group" data-receita-cabecalho-repetido><tr><td className="pb-3 text-[10px] text-slate-700">
+          Paciente: {patient.nome} · {medico.nome}, {formatarCrm(medico)} · {hoje} · {doc.itens.length} medicamentos nesta receita
+        </td></tr></thead>
+      )}
+      <tbody><tr><td className="p-0 align-top">
       <div className="border-b-2 border-slate-900 pb-4 mb-4">
         <h2 className="text-lg font-bold text-slate-900">{medico.nome}</h2>
         <p className="text-sm text-slate-700">{[medico.especialidade, formatarCrm(medico)].filter(Boolean).join(' · ')}</p>
@@ -87,12 +95,12 @@ function Via({
           return (
             <li key={item.id} className="break-inside-avoid" data-receita-item>
               <p className="font-bold text-slate-900 flex flex-wrap justify-between gap-x-4">
-                <span>{i + 1}. {[item.molecula, item.concentracao].filter(Boolean).join(' ')}{item.forma_farmaceutica && `, ${item.forma_farmaceutica}`}</span>
+                <span>{i + 1}. {[item.molecula.charAt(0).toUpperCase() + item.molecula.slice(1), item.concentracao].filter(Boolean).join(' ')}{item.forma_farmaceutica && `, ${item.forma_farmaceutica}`}</span>
                 {item.quantidade && <span data-receita-quantidade>{(controlada && quantidadeComExtenso(item.quantidade)) || item.quantidade}</span>}
               </p>
               {temMarca && <p className="text-sm text-slate-700 ml-4">Marca: {[item.nome_comercial, item.concentracao].filter(Boolean).join(' ')}</p>}
               <p className="text-sm text-slate-800 ml-4">
-                {item.posologia ? `${item.posologia}${item.via && !new RegExp(`(?<![\\p{L}])${item.via.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(item.posologia) ? ` · Via: ${item.via}` : ''}` : [item.dose, item.via, item.frequencia].filter(Boolean).join(' · ')}
+                {posologiaPorExtenso(item.posologia ? `${item.posologia}${item.via && !new RegExp(`(?<![\\p{L}])${item.via.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(item.posologia) ? ` · ${posologiaPorExtenso(item.via) === item.via ? `Via: ${item.via}` : item.via}` : ''}` : [doseComUnidades({ dose: item.dose, concentracao: item.concentracao, forma: item.forma_farmaceutica }), item.via, item.frequencia].filter(Boolean).join(' · '))}
                 {item.duracao && !(item.uso_continuo && /^uso cont[ií]nuo$/i.test(item.duracao.trim())) && ` · Duração: ${item.duracao}`}
                 {item.uso_continuo && ' · USO CONTÍNUO'}
               </p>
@@ -127,6 +135,8 @@ function Via({
           </div>
         )}
       </div>
+      </td></tr></tbody>
+      </table>
     </article>
   );
 }

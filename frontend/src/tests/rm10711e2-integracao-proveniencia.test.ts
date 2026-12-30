@@ -60,8 +60,9 @@ describe('E2 — F3: motor C', () => {
       if (reg.dose) { expect(reg.dose.valor, d.id).toBe(r.dose_por_tomada); expect(reg.dose.unidade, d.id).toBe(mapUnidadeParaContrato(r.dose_unidade)); }
     }
     // a linha legada que monta o texto da dose segue literal na tela
-    expect(PAGE).toContain('`${result.volume_por_tomada} mL (${result.dose_por_tomada} ${result.dose_unidade})`');
-    expect(PAGE).toContain('`${result.dose_por_tomada} ${result.dose_unidade}`');
+    // RM-109: mesmos valores do motor, com vírgula decimal
+    expect(PAGE).toContain('`${br(result.volume_por_tomada)} mL (${br(result.dose_por_tomada)} ${result.dose_unidade})`');
+    expect(PAGE).toContain('`${br(result.dose_por_tomada)} ${result.dose_unidade}`');
     // RM-108: a frequência aplicada é a do motor (semanal/mensal preservadas), nunca reconstruída como "Nx/dia" a partir de tomadas_dia
     expect(PAGE).toMatch(/frequencia: result\.tomadas_dia > 0 \?/); expect(PAGE).toContain(': result.frequencia,');
   });
@@ -185,7 +186,7 @@ describe('E2 — sem persistência e valores posológicos idênticos', () => {
     expect(semRegistroParaPersistir(item)).toEqual(legado); expect('posologia_registrada' in semRegistroParaPersistir(item)).toBe(false);
   });
   it('favoritos: o registro é removido antes do localStorage; protocolos/impressão/store não referenciam o registro', () => {
-    expect(PAGE).toContain('itens: fav.itens.map(semRegistroParaPersistir)');
+    expect(PAGE).toContain('itens: fav.itens.map(i => semRegistroParaPersistir(');
     expect(PAGE).toContain('itens: rxItems,');   // literal exigido pela RM-105.2.1 permanece
     // E2.2: o Panel usa `prepararItemParaStore`, que remove o registro (via semRegistroParaPersistir) e ainda contém DTO desatualizado
     expect(PANEL).toContain('itens: prescricao.itens.map(prepararItemParaStore)');
@@ -197,7 +198,7 @@ describe('E2 — sem persistência e valores posológicos idênticos', () => {
     expect(semComentarios).not.toMatch(/localStorage|sessionStorage|fetch\(/);
   });
   it('a sincronização com o backend continua montando o payload campo a campo (extras não vazam)', () => {
-    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao,\s*observacoes: i\.instrucoes_especiais,/);
+    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao\?\.trim\(\) \|\| [^\n]*\s*observacoes: i\.instrucoes_especiais,/);
   });
   it('motores, regras e DTO existente intactos: DoseEstruturada não ganhou campos', () => {
     const tipos = SRC('../lib/types.ts'); const bloco = tipos.slice(tipos.indexOf('export interface DoseEstruturada'), tipos.indexOf('export interface DoseEstruturada') + 900);

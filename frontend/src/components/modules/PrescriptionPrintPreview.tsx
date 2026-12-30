@@ -82,7 +82,7 @@ export function AlertasDaPrescricao({ resultado }: { resultado: SafetyCheckResul
 
 export function PrescriptionPrintPreview({
   patient, items, medico, onClose, avisoSeguranca, safetyResult, avaliadoEm,
-  dataEmissao, orientacoes, retorno, justificativas, onEmitir, somenteVisualizar, bloqueioEmissao,
+  dataEmissao, orientacoes, retorno, justificativas, alertasExtras, onEmitir, somenteVisualizar, bloqueioEmissao,
 }: {
   patient: ReceitaPacienteInfo;
   items: ReceitaItem[];
@@ -99,6 +99,8 @@ export function PrescriptionPrintPreview({
   retorno?: string;
   /** Presente quando a receita já foi emitida: os alertas já foram justificados e não são pedidos de novo. */
   justificativas?: AlertaJustificado[];
+  /** Alertas da própria tela que também pedem justificativa (ex.: dose digitada com o cálculo bloqueado). */
+  alertasExtras?: QuickSafetyAlert[];
   /** Chamado uma vez, na primeira impressão, para registrar a emissão. */
   onEmitir?: (justificativas: AlertaJustificado[]) => void;
   /** Mensagem que explica por que esta pré-visualização ainda não imprime. */
@@ -117,7 +119,7 @@ export function PrescriptionPrintPreview({
   const hoje = new Date(emissao).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   const anexo = montarAnexoTecnico(safetyResult, avaliadoEm);
 
-  const graves = emitidas ? [] : alertasGraves(safetyResult);
+  const graves = emitidas ? [] : [...alertasGraves(safetyResult), ...(alertasExtras ?? [])];
   const justificadas = emitidas ?? montarJustificativas(graves, textos, emissao);
   const pendencias = useMemo(() => validarReceita({ medico, paciente: patient, itens: items }), [medico, patient, items]);
   const docs = useMemo(() => separarDocumentos(items), [items]);
@@ -181,6 +183,12 @@ export function PrescriptionPrintPreview({
           </div>
 
           <div className="basis-full space-y-2">
+            {!haImprimivel && onEmitir && pendencias.length === 0 && !bloqueioEmissao && (
+              <div className="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                <p>Este medicamento exige talonário ou formulário oficial: escreva a receita nele. Você pode registrar a prescrição no histórico.</p>
+                <Button size="sm" variant="outline" data-testid="registrar-sem-imprimir" disabled={!!emitidas || !justificadas} onClick={registrar}>{emitidas ? 'Registrada' : 'Registrar no histórico'}</Button>
+              </div>
+            )}
             {somenteVisualizar && <p className="text-xs text-slate-600">{somenteVisualizar}</p>}
             {bloqueioEmissao && <p role="alert" data-testid="bloqueio-emissao" className="text-xs text-red-800 bg-red-50 border border-red-300 rounded px-2 py-1">{bloqueioEmissao}</p>}
             {pendencias.length > 0 && (

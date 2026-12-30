@@ -312,7 +312,7 @@ describe('E2.3 — payload efetivamente enviado e compatibilidade', () => {
     expect(STORE.indexOf('i.bloqueio_dto')).toBeLessThan(STORE.indexOf('criarPrescricao({'));
     const dto = readFileSync(path.resolve(__dirname, '../../../backend/src/modules/consulta/dto/consulta.dto.ts'), 'utf8');
     expect(dto).not.toMatch(/bloqueio_dto|posologia_registrada|dose_divergente|trilha/);
-    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao,\s*observacoes: i\.instrucoes_especiais,/);
+    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao\?\.trim\(\) \|\| [^\n]*\s*observacoes: i\.instrucoes_especiais,/);
   });
   it('o resultado de sincronização é registrado na trilha da sessão (tentativa e resultado) sem dados pessoais', () => {
     expect(STORE).toContain("registrarEventoSessao({ tipo: 'tentativa_sync'"); expect(STORE).toContain("registrarEventoSessao({ tipo: 'resultado_sync'");

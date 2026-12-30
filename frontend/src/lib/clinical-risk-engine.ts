@@ -9,6 +9,8 @@
 import type { Anamnesis } from './types';
 import type { TherapeuticSuggestion } from './types';
 import { stripAccents } from './safety-rules';
+import { reconhecerMarca } from './marcas';
+import { funcaoRenalDaAnamnese } from './receita-fluxo';
 import { mencionado } from './clinical-decision-support';
 
 // RM-52 (RM41-022): antes era `'baixo' | 'moderado' | 'alto' | 'muito_alto'`
@@ -209,6 +211,7 @@ function avaliarRiscoRenal(anamnese: Anamnesis, medicamentos: TherapeuticSuggest
   const fr = anamnese.funcao_renal;
   const tfg = fr.tfg;
   const creatinina = fr.creatinina;
+  const estimada = tfg === undefined ? funcaoRenalDaAnamnese(anamnese) : undefined;
 
   if (tfg !== undefined) {
     if (tfg < 15) { fatores.push(`TFG ${tfg} mL/min — DRC G5 (falência renal)`); score += 80; }
@@ -216,6 +219,10 @@ function avaliarRiscoRenal(anamnese: Anamnesis, medicamentos: TherapeuticSuggest
     else if (tfg < 45) { fatores.push(`TFG ${tfg} mL/min — DRC G3b`); score += 40; }
     else if (tfg < 60) { fatores.push(`TFG ${tfg} mL/min — DRC G3a`); score += 20; }
     else { protecoes.push(`TFG ${tfg} mL/min — função renal preservada`); }
+  } else if (creatinina !== undefined && (estimada ?? 99) < 60) {
+    // Creatinina 2,0 em idoso saía como "função limítrofe", e a etapa seguinte calculava clearance de 27
+    fatores.push(`Clearance estimado ${Math.round(estimada!)} mL/min (creatinina ${creatinina} mg/dL) — ${estimada! < 30 ? 'redução grave' : estimada! < 45 ? 'redução moderada a grave' : 'redução leve a moderada'}`);
+    score += estimada! < 15 ? 80 : estimada! < 30 ? 60 : estimada! < 45 ? 40 : 20;
   } else if (creatinina !== undefined) {
     if (creatinina > 3.0) { fatores.push(`Creatinina ${creatinina} mg/dL — disfunção renal grave`); score += 60; }
     else if (creatinina > 2.0) { fatores.push(`Creatinina ${creatinina} mg/dL — disfunção renal moderada`); score += 40; }
@@ -299,11 +306,12 @@ function avaliarRiscoHemorragico(anamnese: Anamnesis, medicamentos: TherapeuticS
   }
 
   // Medicamentos antitrombóticos
-  const medsNomes = anamnese.medicamentos_em_uso.map(m => m.nome.toLowerCase());
+  // Marcas (Marevan, Eliquis, Xarelto) valem pelo princípio ativo; antes o risco saía 0 para quem as usava. Conta também o que está sendo prescrito.
+  const medsNomes = [...anamnese.medicamentos_em_uso.flatMap(m => [m.nome, reconhecerMarca(m.nome)?.molecula ?? '']), ...medicamentos.map(m => m.molecula ?? '')].map(n => n.toLowerCase());
   const classesPrescritas = medicamentos.map(m => m.classe_terapeutica.toLowerCase());
 
   const temAAS = medsNomes.some(n => n.includes('aas') || n.includes('aspirina') || n.includes('ácido acetilsalicílico'));
-  const temAnticoag = medsNomes.some(n => n.includes('varfarina') || n.includes('rivaroxabana') || n.includes('apixabana') || n.includes('dabigatrana'));
+  const temAnticoag = medsNomes.some(n => n.includes('varfarina') || n.includes('rivaroxabana') || n.includes('apixabana') || n.includes('dabigatrana') || n.includes('edoxabana'));
   const temAINE = medsNomes.some(n => n.includes('aine') || n.includes('ibuprofeno') || n.includes('diclofenaco') || n.includes('naproxeno')) ||
     classesPrescritas.some(c => c.includes('aine'));
 

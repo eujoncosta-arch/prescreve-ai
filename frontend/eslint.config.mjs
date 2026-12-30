@@ -41,6 +41,8 @@ const RM06_ALLOWLIST = [
   "src/validation/cross-database/**",
   // RM-40 Data Integrity Validator — audita a base legada diretamente (read-only)
   "src/validation/data-integrity/**",
+  // RM-109: lê marca, apresentação e embalagem do catálogo (somente leitura); a entidade canônica não guarda embalagem por marca
+  "src/lib/marcas.ts",
   // RM-62 Brand Concentration Audit — compara QuickBrand.concentracoes
   // hardcoded contra EUROFARMA_CATALOG/lab-catalog (read-only). Precisa ler
   // as fontes legadas diretamente porque pharma-core/migrate.ts já

@@ -566,7 +566,7 @@ export const consultaApi = {
     return apiFetch('/api/consulta', { method: 'POST', body: JSON.stringify(dados) });
   },
 
-  async atualizar(id: string, dados: { paciente_nome?: string; anamnese?: object }) {
+  async atualizar(id: string, dados: { paciente_nome?: string; anamnese?: object; status?: 'concluida' }) {
     if (IS_DEMO_MODE) return { id };
     if (!API_URL_CONFIGURED) throwBackendObrigatorio('Atualização de consulta');
     return apiFetch(`/api/consulta/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(dados) });

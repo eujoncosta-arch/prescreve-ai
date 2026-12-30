@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { rotuloEspecialidade } from './especialidade';
-import type { Consultation, Anamnesis, DiagnosticSupport, TherapeuticPlan, SafetyCheck, Prescription, AppSettings, PrognosisData, LaboratoryPreference, ResourceSyncState, MedicamentoPrescrito, ConsultationDetailStatus, PrescricaoRecuperada, DiagnosticoEstruturado, RiscoCalculado, RiscoRecuperado, AlertaJustificado } from './types';
+import type { Consultation, Anamnesis, DiagnosticSupport, TherapeuticPlan, SafetyCheck, Prescription, AppSettings, PrognosisData, LaboratoryPreference, ResourceSyncState, MedicamentoPrescrito, ConsultationDetailStatus, PrescricaoRecuperada, DiagnosticoEstruturado, RiscoCalculado, RiscoRecuperado, AlertaJustificado, RascunhoConsulta } from './types';
 import { MOCK_CONSULTATIONS } from './mock-data';
 import { authApi, consultaApi, getCurrentUser, useRealBackend, type CurrentUser } from './api-client';
 import { syncResource, newIdempotencyKey, isDemoConsultationId } from './sync-engine';
@@ -59,6 +59,8 @@ export const INITIAL_PAGINATION: ConsultationsPaginationState = {
 export interface AppState {
   consultations: Consultation[];
   activeConsultation: Consultation | null;
+  /** Prescrição rápida em preenchimento (só em memória; some ao sair da conta). O formato é da própria tela. */
+  rascunhoRapida?: unknown;
   settings: AppSettings;
   loading: boolean;
   error: string | null;
@@ -82,6 +84,10 @@ export type Action =
   | { type: 'SET_USER'; payload: CurrentUser | null }
   | { type: 'NEW_CONSULTATION'; payload: Consultation }
   | { type: 'SET_ACTIVE_CONSULTATION'; payload: Consultation | null }
+  | { type: 'SAVE_DRAFT'; payload: { id: string; rascunho: RascunhoConsulta } }
+  | { type: 'SAVE_QUICK_DRAFT'; payload: unknown }
+  | { type: 'CLEAR_THERAPEUTIC' }
+  | { type: 'FINISH_CONSULTATION' }
   | { type: 'UPDATE_ANAMNESIS'; payload: Anamnesis }
   | { type: 'UPDATE_DIAGNOSTIC'; payload: DiagnosticSupport }
   | { type: 'SELECT_DIAGNOSIS'; payload: string }
@@ -257,6 +263,8 @@ function mesclarConsultasHidratadas(atual: Consultation[], hidratadas: Consultat
 
   const atualizadas = hidratadas.map((h) => {
     const existente = porId.get(h.id) ?? (h.sync?.consulta?.backend_id ? porBackendId.get(h.sync.consulta.backend_id) : undefined);
+    // Consulta confirmada, mas receita ainda não: a cópia local é a única com a receita e não pode dar lugar ao resumo do servidor.
+    if (existente?.prescricao && existente.sync?.prescricao?.status !== 'synced') return existente;
     let mesclado = h;
     if (existente?.prescricoesRecuperadas) mesclado = { ...mesclado, prescricoesRecuperadas: existente.prescricoesRecuperadas };
     if (existente?.riscosRecuperados) mesclado = { ...mesclado, riscosRecuperados: existente.riscosRecuperados };
@@ -264,6 +272,11 @@ function mesclarConsultasHidratadas(atual: Consultation[], hidratadas: Consultat
   });
 
   return [...locaisPendentes, ...sincronizadasNaoRevisitadas, ...atualizadas];
+}
+
+/** Atendimento desta sessão ainda aberto. Consulta vinda do servidor (com `sync`) não é retomada: o conteúdo digitado não está nela. */
+export function consultaEmAndamento(c: Consultation | null | undefined): c is Consultation {
+  return !!c && c.status !== 'concluida' && !c.sync && !c.prescricao;
 }
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -288,12 +301,35 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'NEW_CONSULTATION':
       return {
         ...state,
-        activeConsultation: action.payload,
+        // Receita rápida (já concluída) não derruba o atendimento que o médico deixou aberto.
+        activeConsultation: action.payload.status === 'concluida' && consultaEmAndamento(state.activeConsultation) ? state.activeConsultation : action.payload,
         consultations: [action.payload, ...state.consultations],
       };
 
     case 'SET_ACTIVE_CONSULTATION':
       return { ...state, activeConsultation: action.payload };
+
+    case 'SAVE_DRAFT': {
+      const aplicar = (c: Consultation) => (c.id === action.payload.id && c.status !== 'concluida' ? { ...c, rascunho: { ...c.rascunho, ...action.payload.rascunho } } : c);
+      return { ...state, activeConsultation: state.activeConsultation && aplicar(state.activeConsultation), consultations: state.consultations.map(aplicar) };
+    }
+
+    case 'SAVE_QUICK_DRAFT':
+      return { ...state, rascunhoRapida: action.payload };
+
+    // Diagnóstico sem protocolo cadastrado: o plano e o CID do diagnóstico anterior não podem continuar valendo.
+    case 'CLEAR_THERAPEUTIC': {
+      if (!state.activeConsultation) return state;
+      const updated = { ...state.activeConsultation, plano_terapeutico: undefined, diagnostico_estruturado: undefined, status: 'prescricao' as const };
+      return { ...state, activeConsultation: updated, consultations: state.consultations.map(c => c.id === updated.id ? updated : c) };
+    }
+
+    // Atendimento concluído sem receita (orientação, exame, encaminhamento).
+    case 'FINISH_CONSULTATION': {
+      if (!state.activeConsultation) return state;
+      const updated = { ...state.activeConsultation, status: 'concluida' as const, rascunho: undefined };
+      return { ...state, activeConsultation: updated, consultations: state.consultations.map(c => c.id === updated.id ? updated : c) };
+    }
 
     case 'UPDATE_ANAMNESIS': {
       if (!state.activeConsultation) return state;
@@ -387,6 +423,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state.activeConsultation,
         prescricao: action.payload,
         status: 'concluida' as const,
+        rascunho: undefined,
       };
       return {
         ...state,
@@ -546,6 +583,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         consultations: [],
         activeConsultation: null,
+        rascunhoRapida: undefined,
         consultationDetailStatus: {},
         consultationsPagination: INITIAL_PAGINATION,
       };
@@ -880,6 +918,8 @@ export interface SincronizarConsultaDeps {
     alertas_justificados?: AlertaJustificado[];
     idempotency_key: string;
   }) => Promise<{ id?: string }>;
+  /** Marca como concluída, no servidor, a consulta terminada sem receita (com receita, a emissão já faz isso). */
+  concluir?: (id: string) => Promise<unknown>;
   dispatch: (action: Action) => void;
   /** `false` quando a sessão/usuário mudou entre o início da chamada e a resposta chegar — nunca aplica dado nem inicia nova chamada de rede nesse caso. */
   sessaoValida: () => boolean;
@@ -1049,6 +1089,7 @@ export async function executarSincronizacaoConsulta(
   }
 
   if (!c.prescricao) {
+    if (c.status === 'concluida' && deps.concluir && deps.sessaoValida()) await deps.concluir(backendConsultaId).catch(() => undefined);   // falha aqui não perde dado: só a situação fica "em andamento"
     return { consulta: 'synced', diagnostico: diagnosticoStatus, risco: riscoStatus };
   }
 
@@ -1113,7 +1154,7 @@ export async function executarSincronizacaoConsulta(
   const medicamentos: MedicamentoPrescrito[] = itens.map((i) => ({
     molecula: i.medicamento,
     dose: i.dose_estruturada!,
-    duracao: i.duracao,
+    duracao: i.duracao?.trim() || (i.uso_continuo ? 'Uso contínuo' : i.duracao),   // o servidor exige texto; vazio era recusado
     observacoes: i.instrucoes_especiais,
   }));
 
@@ -1567,6 +1608,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         salvarRisco: (consulta_id, score, idempotency_key) =>
           consultaApi.salvarRisco(consulta_id, score, idempotency_key) as Promise<{ id?: string }>,
         criarPrescricao: (dados) => consultaApi.criarPrescricao(dados) as Promise<{ id?: string }>,
+        concluir: (id) => consultaApi.atualizar(id, { status: 'concluida' }),
         dispatch: dispatchObservado,
         sessaoValida: () => sessaoEpochRef.current === epoch,
         isAuthenticated: () => authApi.isAuthenticated(),
@@ -1657,17 +1699,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // dispara EXATAMENTE uma vez por consulta (guardado por ref), nunca a
   // cada atualização de status de sync.
   useEffect(() => {
-    const c = state.activeConsultation;
-    if (
-      c &&
-      c.status === 'concluida' &&
-      authApi.isAuthenticated() &&
-      !autoSyncDisparado.current.has(c.id)
-    ) {
+    if (!authApi.isAuthenticated()) return;
+    // Além da ativa, a receita rápida emitida com um atendimento aberto: ela nunca chega a ser a consulta ativa.
+    const novas = state.consultations.filter((c) => c.status === 'concluida' && c.prescricao && !c.sync && !isDemoConsultationId(c.id));
+    for (const c of [state.activeConsultation, ...novas]) {
+      if (!c || c.status !== 'concluida' || autoSyncDisparado.current.has(c.id)) continue;
       autoSyncDisparado.current.add(c.id);
       void sincronizarConsulta(c);
     }
-  }, [state.activeConsultation, sincronizarConsulta]);
+  }, [state.activeConsultation, state.consultations, sincronizarConsulta]);
 
   // RM-45: recuperação mínima ao voltar a ficar online — sem polling, sem
   // service worker: usa o evento nativo do navegador. Uma consulta

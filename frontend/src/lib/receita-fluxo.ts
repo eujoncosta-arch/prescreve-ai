@@ -5,6 +5,7 @@
 import { calcCrCl } from './dose-calculator';
 import { drugRepository } from './pharma-core';
 import { alertasGraves, diasDaDuracao } from './receita';
+import { reconhecerMarca } from './marcas';
 import { runSafetyCheck, type SafetyCheckInput, type SafetyCheckResult } from './safety-rules';
 import { eligibilityContextFromAnamnesis, isEligible } from './therapeutic-class-expansion';
 import type { AlergiasInput } from './safety-allergy';
@@ -51,9 +52,24 @@ export function verificarPrescricao(moleculas: string[], a: Anamnesis | undefine
   return runSafetyCheck({ moleculas: [...itens, ...emUso(a).filter((m) => !ja.has(m.toLowerCase()))], ...contextoDeSeguranca(a) });
 }
 
+/**
+ * Alertas graves que esta receita acrescenta. O que já existia só entre medicamentos que o paciente usa (e que não estão na receita)
+ * continua visível, mas não exige justificativa de quem está prescrevendo outra coisa.
+ */
+export function gravesDaReceita(moleculas: string[], a: Anamnesis | undefined): { exigem: ReturnType<typeof alertasGraves>; jaEmUso: number } {
+  const naReceita = new Set(moleculas.map((m) => m.trim().toLowerCase()));
+  const chaveDe = (x: ReturnType<typeof alertasGraves>[number]) => `${x.id}|${x.descricao}`;
+  const antes = new Set(alertasGraves(verificarPrescricao(emUso(a).filter((m) => !naReceita.has(m.toLowerCase())), a)).map(chaveDe));
+  const todos = alertasGraves(verificarPrescricao(moleculas, a));
+  const exigem = todos.filter((x) => !antes.has(chaveDe(x)));
+  return { exigem, jaEmUso: todos.length - exigem.length };
+}
+
 /** Motivos graves que pesam contra um medicamento neste paciente (alergia, contraindicação, interação com o que já usa). */
 export function motivosContra(molecula: string, a: Anamnesis | undefined): string[] {
-  const semEle = new Set(alertasGraves(verificarPrescricao(emUso(a), a)).map((x) => x.id));
+  // Compara sem o próprio medicamento: o paciente já usar espironolactona escondia o alerta de potássio dela.
+  const outros = emUso(a).filter((m) => (reconhecerMarca(m)?.molecula ?? m).toLowerCase() !== molecula.trim().toLowerCase());
+  const semEle = new Set(alertasGraves(verificarPrescricao(outros, a)).map((x) => x.id));
   const motivos = alertasGraves(verificarPrescricao([molecula], a)).filter((x) => !semEle.has(x.id)).map((x) => `${x.titulo}. ${x.descricao}`);
   const ctx = eligibilityContextFromAnamnesis(a);
   for (const e of drugRepository.getByActiveIngredient(molecula)) {

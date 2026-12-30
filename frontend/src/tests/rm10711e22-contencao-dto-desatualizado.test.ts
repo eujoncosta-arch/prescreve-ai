@@ -152,7 +152,7 @@ describe('E2.2 — dados legados e compatibilidade com o backend', () => {
     expect(resultado.prescricao).toBe('dose_estruturada_bloqueada'); expect(criarPrescricao).not.toHaveBeenCalled();
   });
   it('contrato do backend intacto: payload montado campo a campo, nenhum campo novo enviado', () => {
-    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao,\s*observacoes: i\.instrucoes_especiais,/);
+    expect(STORE).toMatch(/molecula: i\.medicamento,\s*dose: i\.dose_estruturada!,\s*duracao: i\.duracao\?\.trim\(\) \|\| [^\n]*\s*observacoes: i\.instrucoes_especiais,/);
     expect(STORE).not.toMatch(/posologia_registrada|dose_divergente|reconfirmacoes_dose/);
     for (const f of ['../lib/api-client.ts', '../components/modules/PrescriptionPrintPreview.tsx']) expect(SRC(f)).not.toMatch(/posologia_registrada|dose_divergente|reconfirmacoes_dose/);
     const dto = readFileSync(path.resolve(__dirname, '../../../backend/src/modules/consulta/dto/consulta.dto.ts'), 'utf8');

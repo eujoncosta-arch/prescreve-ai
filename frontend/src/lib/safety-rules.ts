@@ -34,6 +34,7 @@ interface SafeDrug {
   uso_gestante: string;
   uso_lactante: string;
   alertas_especiais: string[];
+  contraindicacoes: string[];
   ajuste_renal?: { tfg_lt_15: string; tfg_30_15: string };
 }
 
@@ -52,6 +53,7 @@ function toSafeDrug(e: DrugEntity): SafeDrug {
     uso_gestante: e.pregnancy,
     uso_lactante: e.lactation,
     alertas_especiais: e.alerts,
+    contraindicacoes: e.contraindications ?? [],
     ajuste_renal: renal?.detail
       ? {
           tfg_lt_15: String(renal.detail.tfg_lt_15 ?? ''),
@@ -433,6 +435,12 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
     }
   }
 
+  /** O que a própria ficha diz sobre a situação (ex.: "Gestação de 38 a 42 semanas"), sem interpretar. */
+  const daFicha = (d: SafeDrug, re: RegExp) => {
+    const linhas = d.contraindicacoes.filter((c) => re.test(c));
+    return linhas.length ? ` Na ficha: ${linhas.join('; ')}.` : '';
+  };
+
   // ── 3. Contraindicações em gestante ──────────────────────
   if (gestante) {
     for (const d of drugs) {
@@ -454,6 +462,14 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
           descricao: `${d.molecula} apresenta risco potencial na gestação.`,
           acao: 'Usar apenas se benefício superar o risco. Documentar decisão.',
         });
+      } else if (d.uso_gestante === 'avaliar') {
+        // Antes não gerava nada, e a tela dizia "nenhum alerta"
+        alerts.push({
+          id: `gest-avaliar-${d.id}`, tipo: 'gestante', severidade: 'warning',
+          titulo: `Avaliar na gestação: ${d.molecula}`,
+          descricao: `O cadastro de ${d.molecula} pede avaliação de risco e benefício na gestação.${daFicha(d, /gesta|gr[áa]vid|parto|trimestre/i)}`,
+          acao: 'Conferir a idade gestacional e a bula antes de prescrever.',
+        });
       }
     }
   }
@@ -469,6 +485,13 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
           titulo: `Risco na amamentação: ${d.molecula}`,
           descricao: `${d.molecula} não é recomendado durante a amamentação.`,
           acao: 'Considerar suspender amamentação ou substituir o medicamento.',
+        });
+      } else if (d.uso_lactante === 'risco') {
+        alerts.push({
+          id: `lact-avaliar-${d.id}`, tipo: 'lactante', severidade: 'warning',
+          titulo: `Avaliar na amamentação: ${d.molecula}`,
+          descricao: `O cadastro de ${d.molecula} indica risco possível na amamentação.${daFicha(d, /lacta|amament|rec[ée]m-nascid|neonat/i)}`,
+          acao: 'Avaliar risco e benefício e conferir a bula antes de prescrever.',
         });
       }
     }

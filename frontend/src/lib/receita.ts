@@ -5,6 +5,7 @@
  * Os campos exigidos seguem a Portaria SVS/MS 344/1998 (arts. 52 e 55) e a RDC 471/2021 (art. 6º);
  * as normas e datas consultadas estão em `receita-controle.ts`.
  */
+import { alertasDeAlergiaPendente } from './alergia-pendente';
 import { parseFrequencia } from './dose-calculator';
 import { numeroBR, paraMg } from './dose-adulto';
 import { classificarReceita, REGRAS_TIPO, type ClassificacaoReceita, type TipoReceita } from './receita-controle';
@@ -50,7 +51,42 @@ export interface ReceitaItem {
 
 export const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'] as const;
 
-export const AVISO_NAO_ASSINADA = 'Rascunho para impressão. Documento não assinado digitalmente: só vale com assinatura do médico.';
+/**
+ * A dose não se obtém com esta apresentação sólida: "875 mg" com comprimido de 500/125 mg. Associação aceita inteiros e metades; molécula única, também quartos.
+ * `false` quando não dá para comparar (líquido, unidade diferente, texto livre).
+ */
+export function doseForaDaApresentacao(e: { dose: string; concentracao: string; forma: string }): boolean {
+  if (!/comprimid|c[áa]psula|dr[áa]gea/i.test(e.forma ?? '')) return false;
+  const ler = (s: string) => {
+    const m = s.trim().match(/^(\d+(?:[.,]\d+)*)\s*(mg|mcg|g)(?:\s*\(.*\))?$/i);
+    return m ? paraMg(numeroBR(m[1]), m[2].toLowerCase()) : undefined;
+  };
+  const composta = primeiroComponente((e.concentracao ?? '').trim());
+  const c = composta ?? ler(e.concentracao ?? '');
+  const d = ler(e.dose ?? '');
+  if (!c || !d) return false;
+  const partes = (d / c) * (composta === null ? 4 : 2);
+  return partes < 0.98 || Math.abs(partes - Math.round(partes)) > 0.02;
+}
+
+const VIAS_POR_EXTENSO: Record<string, string> = { VO: 'via oral', IM: 'via intramuscular', SC: 'via subcutânea', IV: 'via intravenosa', SL: 'via sublingual' };
+
+/** Abreviações da posologia por extenso, como o paciente lê: "3x/dia (8/8h)" ⇒ "3 vezes ao dia (de 8 em 8 horas)". Números não mudam. */
+export function posologiaPorExtenso(texto: string): string {
+  return texto
+    .replace(/(?<![\p{L}\d])(\d+)\s*x\s*\/\s*(dia|semana|m[êe]s)(?!\p{L})/giu, (_, n: string, p: string) => `${n} ${n === '1' ? 'vez' : 'vezes'} ${/^s/i.test(p) ? 'por semana' : /^m/i.test(p) ? 'por mês' : 'ao dia'}`)
+    .replace(/(?<![\d/])(\d{1,2})\s*\/\s*\1\s*h(?:oras?)?(?!\p{L})/giu, 'de $1 em $1 horas')
+    .replace(/(a cada \d+)\s*h(?!\p{L})/giu, '$1 horas')
+    .replace(/(?<![\p{L}])(VO|IM|SC|IV|SL)(?![\p{L}])/gu, (v) => VIAS_POR_EXTENSO[v]);
+}
+
+/** "500 mg" com comprimido de 500 mg ⇒ "500 mg (1 comprimido)". Só quando a conta é exata. */
+export function doseComUnidades(e: { dose: string; concentracao: string; forma: string }): string {
+  const n = /\(|comprimid|c[áa]psul|dr[áa]gea/i.test(e.dose ?? '') ? null : calcularQuantidade({ ...e, frequencia: '1x/dia', duracao: '1 dia' });
+  return n ? `${e.dose} (${n})` : e.dose;
+}
+
+export const AVISO_NAO_ASSINADA = 'Documento não assinado digitalmente: só vale com assinatura do médico.';
 
 // ─── Médico ──────────────────────────────────────────────────
 
@@ -121,6 +157,12 @@ const UNIDADES_CONTAVEIS: [RegExp, string, string, boolean][] = [
   [/^dr[áa]geas?\b/, 'drágea', 'drágeas', false],
 ];
 
+/** "875/125 mg" ⇒ 875. Só associações sólidas escritas "x/y mg" ou "x mg + y mg"; `null` no resto. */
+function primeiroComponente(conc: string): number | null {
+  const m = conc.match(/^(\d+(?:[.,]\d+)?)\s*(?:mg)?\s*[/+]\s*\d+(?:[.,]\d+)?\s*mg$/i);
+  return m ? numeroBR(m[1]) : null;
+}
+
 /**
  * Quantidade total, só quando dose, apresentação, frequência e duração permitem conta exata
  * (comprimido, cápsula ou drágea; frequência diária fixa; duração em dias). Senão, `null` e o médico digita.
@@ -143,6 +185,8 @@ export function calcularQuantidade(e: { dose: string; concentracao: string; form
     unidades = numeroBR(contada[1]);
   } else if (dose && dose.replace(/\s/g, '').toLowerCase() === conc.replace(/\s/g, '').toLowerCase()) {
     unidades = 1;
+  } else if (primeiroComponente(conc) !== null && massa(dose) === primeiroComponente(conc)) {
+    unidades = 1;   // "875 mg" com comprimido de 875/125 mg: a dose da associação é escrita pelo primeiro componente
   } else {
     const d = massa(dose);
     const c = massa(conc);
@@ -282,6 +326,7 @@ export function validarReceita(r: { medico: ReceitaMedico | null | undefined; pa
     } else {
       if (!/\d/.test(item.dose)) f.push('dose');
       if (vazio(item.frequencia)) f.push('frequência');
+      if (doseForaDaApresentacao({ dose: item.dose, concentracao: item.concentracao, forma: item.forma_farmaceutica })) p.push({ alvo: 'itens', item_id: item.id, mensagem: `${item.molecula}: a dose de ${item.dose} não se obtém com ${item.concentracao}. Troque a apresentação ou a dose.` });
     }
     if (vazio(item.duracao) && !item.uso_continuo) f.push('duração');
     if (vazio(item.quantidade)) f.push('quantidade');
@@ -310,7 +355,8 @@ export function validarReceita(r: { medico: ReceitaMedico | null | undefined; pa
 // ─── Alertas que exigem justificativa ────────────────────────
 
 export function alertasGraves(r: SafetyCheckResult | null | undefined): QuickSafetyAlert[] {
-  return (r?.alertas ?? []).filter((a) => a.severidade === 'critical' || a.severidade === 'danger');
+  // Inclui a alergia que só dá para comparar por grupo, ou que não foi reconhecida: antes passava sem nenhuma confirmação.
+  return [...(r?.alertas ?? []).filter((a) => a.severidade === 'critical' || a.severidade === 'danger'), ...alertasDeAlergiaPendente(r)];
 }
 
 export const MIN_JUSTIFICATIVA = 10;

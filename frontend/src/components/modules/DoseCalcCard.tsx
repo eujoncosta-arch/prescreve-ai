@@ -36,7 +36,7 @@ interface DoseCalcCardProps {
   duracaoDefault?: string;
   onApply: (result: FullDoseResult, duracao: string) => void;
   /** RM-108: quando o motor bloqueia, o médico pode prescrever escrevendo ele mesmo dose e frequência, depois de confirmar que leu os alertas. */
-  onManual?: (p: { dose: string; frequencia: string; duracao: string }) => void;
+  onManual?: (p: { dose: string; frequencia: string; duracao: string; motivos?: string[] }) => void;
 }
 
 const POPULATION_COLORS: Record<string, string> = {
@@ -153,7 +153,7 @@ export function DoseCalcCard({
             </div>
             <div>
               <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wide">Paciente</p>
-              <p className="text-xs font-semibold text-slate-800">{idadeAnos < 1 ? `${Math.round(idadeAnos * 12)} meses` : `${idadeAnos} anos`} — {pesoKg} kg</p>
+              <p className="text-xs font-semibold text-slate-800">{idadeAnos < 1 / 12 ? `${Math.round(idadeAnos * 365.25)} dias` : idadeAnos < 1 ? `${Math.floor(idadeAnos * 12 + 0.02)} ${Math.floor(idadeAnos * 12 + 0.02) === 1 ? 'mês' : 'meses'}` : `${idadeAnos} anos`} — {pesoKg} kg</p>
               {hasBSA && (
                 <p className="text-[10px] text-violet-600 font-medium">
                   SC: {result.bsa_m2!.toFixed(2)} m²
@@ -413,7 +413,7 @@ export function DoseCalcCard({
               Li os alertas acima e defini esta posologia por minha conta.
             </label>
             <Button variant="outline" className="w-full h-8 text-xs" disabled={!manual.ciente || !/\d/.test(manual.dose) || !/[a-zA-Zµ]/.test(manual.dose) || !manual.frequencia.trim()}
-              onClick={() => onManual({ dose: manual.dose.trim(), frequencia: manual.frequencia.trim(), duracao })}>
+              onClick={() => onManual({ dose: manual.dose.trim(), frequencia: manual.frequencia.trim(), duracao, motivos: result.alertas.filter(a => a.startsWith('🚨')) })}>
               Adicionar posologia digitada
             </Button>
           </div>

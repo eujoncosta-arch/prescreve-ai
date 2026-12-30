@@ -9,14 +9,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Settings,
   Building2,
   User,
-  Bell,
-  Palette,
   CheckCircle2,
   Shield,
 } from 'lucide-react';
@@ -144,7 +142,7 @@ export default function Configuracoes() {
                   }}
                 >
                   <SelectTrigger className="w-64">
-                    <SelectValue />
+                    <SelectValue>{LABORATORIOS[form.preferencia_laboratorio] ?? form.preferencia_laboratorio}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {labOptions.map(([value, label]) => (
@@ -177,72 +175,6 @@ export default function Configuracoes() {
                   ))}
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Alertas e Notificações */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Bell className="w-4 h-4 text-orange-500" />
-                Alertas e Exibição
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                {
-                  key: 'alertas_interacao' as const,
-                  label: 'Alertas de Interação Medicamentosa',
-                  desc: 'Exibir avisos em tempo real ao adicionar medicamentos',
-                },
-                {
-                  key: 'mostrar_evidencias_painel' as const,
-                  label: 'Painel de Evidências',
-                  desc: 'Mostrar origem científica em todas as recomendações',
-                },
-              ].map(({ key, label, desc }) => (
-                <div key={key} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">{label}</p>
-                    <p className="text-xs text-slate-500">{desc}</p>
-                  </div>
-                  <Switch
-                    checked={form[key]}
-                    onCheckedChange={v => setForm(p => ({ ...p, [key]: v }))}
-                  />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          {/* Aparência */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Palette className="w-4 h-4 text-purple-500" />
-                Aparência
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-3">
-                {(['light', 'dark', 'system'] as const).map(tema => (
-                  <button
-                    key={tema}
-                    type="button"
-                    onClick={() => setForm(p => ({ ...p, tema }))}
-                    className={`flex-1 py-3 rounded-lg border-2 text-sm font-medium capitalize transition-all ${
-                      form.tema === tema
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                    }`}
-                  >
-                    {tema === 'light' ? '☀️ Claro' : tema === 'dark' ? '🌙 Escuro' : '⚙️ Sistema'}
-                  </button>
-                ))}
-              </div>
-              {form.tema === 'dark' && (
-                <p className="text-xs text-slate-400 mt-2">Dark mode em desenvolvimento — disponível em breve.</p>
-              )}
             </CardContent>
           </Card>
 

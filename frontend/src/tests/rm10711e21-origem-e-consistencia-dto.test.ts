@@ -127,6 +127,6 @@ describe('E2.1 — ausência de dados e valores legados', () => {
   });
   it('E2.1 não toca backend/store/impressão/favoritos', () => {
     for (const f of ['../lib/store.tsx', '../lib/api-client.ts', '../components/modules/PrescriptionPrintPreview.tsx']) expect(SRC(f)).not.toMatch(/posologia_registrada|dose_divergente/);
-    expect(PAGE).toContain('itens: rxItems,'); expect(PAGE).toContain('itens: fav.itens.map(semRegistroParaPersistir)');
+    expect(PAGE).toContain('itens: rxItems,'); expect(PAGE).toContain('itens: fav.itens.map(i => semRegistroParaPersistir(');
   });
 });

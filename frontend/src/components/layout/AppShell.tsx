@@ -3,6 +3,7 @@
 import { createContext, useContext, useState } from 'react';
 import { GavetaMenu, Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
+import { AtendimentoAberto } from './AtendimentoAberto';
 
 /** Evita menu duplicado quando o layout da rota e a própria página usam AppShell. */
 const DentroDoShell = createContext(false);
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onAbrirMenu={() => setMenuAberto(true)} />
         <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip p-4 outline-none md:p-6 lg:p-8">
+          <AtendimentoAberto />
           {children}
         </main>
       </div>

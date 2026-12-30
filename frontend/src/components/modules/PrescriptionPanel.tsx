@@ -1,17 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/lib/store';
-import type { Prescription, PrescriptionItem } from '@/lib/types';
+import type { Anamnesis, Prescription, PrescriptionItem } from '@/lib/types';
+import { apresentacaoParaItem, chave, frascosDoItem, marcaPreferida, marcasDaMolecula, quantidadesDaEmbalagem, reconhecerMarca, sugerirMedicamentos, type ApresentacaoOpcao, type MarcaOpcao } from '@/lib/marcas';
+import { useGuardarRascunho } from '@/lib/use-rascunho';
 import { mapFrequenciaParaContrato, mapUnidadeParaContrato } from '@/lib/dose-calculator';
 import { drugRepository } from '@/lib/pharma-core';
 import {
-  alertasGraves, classificarItem, doseEstruturadaDoTexto, faltasDoMedico, formatarCrm, itemDaConsulta, montarJustificativas,
+  classificarItem, doseEstruturadaDoTexto, doseForaDaApresentacao, faltasDoMedico, formatarCrm, idadeEmAnos, itemDaConsulta, montarJustificativas,
   pacienteDaPrescricao, quantidadeDoItem, tipoLegado, validarReceita, type ReceitaMedico,
 } from '@/lib/receita';
 import { REGRAS_TIPO, TIPOS_CONFIRMAVEIS, type TipoReceita } from '@/lib/receita-controle';
-import { duracaoDoPlano, escolhidosDoPlano, motivoParaNaoPreencher, posologiaEmAberto, verificarPrescricao } from '@/lib/receita-fluxo';
+import { duracaoDoPlano, escolhidosDoPlano, gravesDaReceita, motivoParaNaoPreencher, posologiaEmAberto, verificarPrescricao } from '@/lib/receita-fluxo';
 import { AlertasDaPrescricao, JustificativaAlertas, PrescriptionPrintPreview } from './PrescriptionPrintPreview';
 import { registroDeRecomendacaoTexto, registroDeInclusaoManual, registrarEdicaoPosologica, prepararItemParaStore, reconfirmarDoseEstruturada, doseEstruturadaDesatualizada } from '@/lib/prescricao-proveniencia';
 import { avaliarIntegridadeDto } from '@/lib/posologia-consistencia';
@@ -41,6 +43,7 @@ import { formatDate } from '@/lib/utils';
 
 interface PrescriptionPanelProps {
   onComplete: () => void;
+  onConcluirSemReceita?: () => void;
 }
 
 /**
@@ -103,9 +106,14 @@ function PrescriptionSyncBadge() {
 
 const MAPEAR = { unidade: mapUnidadeParaContrato, frequencia: mapFrequenciaParaContrato };
 
-/** Apresentações cadastradas da molécula (ou só da marca escolhida). Servem de sugestão; nada é escolhido sozinho. */
-function apresentacoesDe(molecula: string, marca?: string): { concentracao: string; forma: string }[] {
+/** Marca do catálogo com este nome, para esta molécula. */
+const marcaDoCatalogo = (molecula: string, marca?: string): MarcaOpcao | undefined => marca ? marcasDaMolecula(molecula).find(m => chave(m.nome) === chave(marca)) : undefined;
+
+/** Apresentações cadastradas da molécula (ou só da marca escolhida). */
+function apresentacoesDe(molecula: string, marca?: string): ApresentacaoOpcao[] {
   if (!molecula.trim()) return [];
+  const doCatalogo = marcaDoCatalogo(molecula, marca);
+  if (doCatalogo) return doCatalogo.apresentacoes;
   const pares = drugRepository.getByActiveIngredient(molecula.trim()).flatMap(d => {
     const daMarca = marca && new Set(d.brands.filter(b => b.name.toLowerCase() === marca.toLowerCase()).map(b => b.brandId));
     // Sem embalagem cadastrada, a forma do repositório é presumida ("comprimido"): só a concentração é aproveitada.
@@ -115,11 +123,32 @@ function apresentacoesDe(molecula: string, marca?: string): { concentracao: stri
 }
 
 /** Quantidade calculada só com dose, apresentação, frequência e duração exatas; senão `''` e o médico digita. */
-const quantidadeExata = (i: PrescriptionItem) => (doseEstruturadaDesatualizada(i) ? null : quantidadeDoItem(i)) ?? '';
+const quantidadeExata = (i: PrescriptionItem) => (doseEstruturadaDesatualizada(i) ? null : quantidadeDoItem(i) ?? frascosDoItem(i, embalagemDe(i))) ?? '';
+
+const doseNaoFecha = (i: PrescriptionItem) => !!i.dose_estruturada && doseForaDaApresentacao({ dose: `${String(i.dose_estruturada.valor).replace('.', ',')} ${i.dose_estruturada.unidade}`, concentracao: i.concentracao, forma: i.forma_farmaceutica });
+
+function embalagemDe(i: PrescriptionItem): string | undefined {
+  return apresentacoesDe(i.medicamento, i.marca).find(a => a.concentracao === i.concentracao && a.forma === i.forma_farmaceutica)?.embalagem;
+}
+
+/** Marca e, quando só uma apresentação serve para a idade e a dose, a apresentação. Troca de marca descarta a apresentação que ela não tem. */
+function comMarca(item: PrescriptionItem, marca: { nome: string; laboratorio?: string } | null, idade: number | undefined): PrescriptionItem {
+  const lista = marca ? apresentacoesDe(item.medicamento, marca.nome) : [];
+  const mantem = !marca || lista.length === 0 || lista.some(a => a.concentracao === item.concentracao && a.forma === item.forma_farmaceutica);
+  const nova = mantem ? null : apresentacaoParaItem(lista, idade, item);
+  const depois: PrescriptionItem = {
+    ...item, marca: marca?.nome, laboratorio: marca?.laboratorio,
+    ...(mantem ? {} : { concentracao: nova?.concentracao ?? '', forma_farmaceutica: nova?.forma ?? '' }),
+  };
+  return comQuantidade(item, item.concentracao && !mantem && nova?.concentracao !== item.concentracao
+    ? { ...depois, posologia_registrada: registrarEdicaoPosologica(item.posologia_registrada, 'concentracao', item.concentracao, depois.concentracao) }
+    : depois);
+}
 
 /** Refaz a quantidade apenas quando ela está vazia ou era a calculada pelo sistema. */
 function comQuantidade(antes: PrescriptionItem, depois: PrescriptionItem): PrescriptionItem {
   if (depois.quantidade !== antes.quantidade || (antes.quantidade !== '' && antes.quantidade !== quantidadeExata(antes))) return depois;
+
   return { ...depois, quantidade: quantidadeExata(depois) };
 }
 
@@ -138,10 +167,34 @@ function CampoAoSair({ id, valor, onConfirmar, lista, placeholder }: { id: strin
   );
 }
 
-/** Dose digitada pelo médico para item sem dose estruturada. */
-function DefinirDose({ item, onDefinir }: { item: PrescriptionItem; onDefinir: (dose: string, frequencia: string) => void }) {
-  const [dose, setDose] = useState('');
-  const [freq, setFreq] = useState('');
+/** Marca comercial: lista do catálogo, com o laboratório preferido primeiro, ou texto livre. */
+function CampoMarca({ item, preferencia, onMarca }: { item: PrescriptionItem; preferencia: string | undefined; onMarca: (m: { nome: string; laboratorio?: string } | null) => void }) {
+  const [livre, setLivre] = useState(false);
+  const marcas = marcasDaMolecula(item.medicamento, preferencia);
+  const id = `marca-${item.id}`;
+  if (livre || marcas.length === 0) return <CampoAoSair id={id} valor={item.marca ?? ''} placeholder="Opcional" lista={marcas.map(m => m.nome)} onConfirmar={v => { onMarca(v ? marcas.find(m => chave(m.nome) === chave(v)) ?? { nome: v } : null); setLivre(false); }} />;
+  return (
+    <select id={id} className="mt-1 h-9 w-full rounded-md border border-input bg-white px-2 text-sm" value={item.marca ?? ''}
+      onChange={e => { if (e.target.value === '__outra') setLivre(true); else onMarca(marcas.find(m => m.nome === e.target.value) ?? null); }}>
+      <option value="">Sem marca (genérico)</option>
+      {item.marca && !marcas.some(m => m.nome === item.marca) && <option value={item.marca}>{item.marca}</option>}
+      {marcas.map(m => <option key={m.nome} value={m.nome}>{m.nome} ({m.laboratorio})</option>)}
+      <option value="__outra">Outra marca (escrever)</option>
+    </select>
+  );
+}
+
+/** "500 mg a cada 8 horas" ⇒ dose e frequência, só quando o texto inteiro diz isso e nada mais. Preenche os campos; quem confirma é o médico. */
+export function doseEscrita(texto: string): { dose: string; frequencia: string } | null {
+  const m = (texto ?? '').trim().match(/^(\d+(?:,\d+)?\s*(?:mg|mcg|g|ml|gotas?|ui|comprimidos?|c[áa]psulas?))\s*,?\s*(?:(?:VO|por via oral|via oral)\s*,?\s*)?(?:(?:a cada|de)\s+(\d{1,2})(?:\s+em\s+\2)?\s*h(?:oras?)?|(\d{1,2}\s*\/\s*\d{1,2}\s*h|\d\s*x\s*\/\s*dia))\.?$/i);
+  return m ? { dose: m[1], frequencia: m[2] ? `${m[2]}/${m[2]}h` : m[3].replace(/\s/g, '') } : null;
+}
+
+/** Dose digitada pelo médico para item sem dose estruturada, ou com texto alterado depois dela. */
+export function DefinirDose({ item, onDefinir }: { item: Pick<PrescriptionItem, 'id' | 'via'> & { posologia?: string }; onDefinir: (dose: string, frequencia: string) => void }) {
+  const escrita = doseEscrita(item.posologia ?? '');
+  const [dose, setDose] = useState(escrita?.dose ?? '');
+  const [freq, setFreq] = useState(escrita?.frequencia ?? '');
   const pronta = doseEstruturadaDoTexto(dose, freq, item.via, MAPEAR) !== null;
   return (
     <div className="rounded-md border border-slate-300 bg-slate-50 p-2 text-xs text-slate-800 space-y-2" data-testid={`definir-dose-${item.id}`}>
@@ -155,7 +208,22 @@ function DefinirDose({ item, onDefinir }: { item: PrescriptionItem; onDefinir: (
   );
 }
 
-export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
+/** O que originou os itens vindos do plano: se mudar, eles são refeitos na volta. */
+const baseDoPlano = (a: unknown, selecionados: unknown) => JSON.stringify([a ?? null, selecionados ?? null]);
+
+/**
+ * Texto final da posologia quando o médico escreve a dose por tomada: mantém o que ele já tinha escrito. `null` = o texto diz outra dose.
+ */
+export function textoComDose(texto: string, dose: string, frequencia: string): string | null {
+  const junto = (s: string) => s.toLowerCase().replace(/\s/g, '');
+  if (!texto) return `${dose}, ${frequencia}`;
+  // Limite à esquerda: "5 mg" não está dentro de "25 mg".
+  const alvo = junto(dose); const t = junto(texto);
+  for (let p = t.indexOf(alvo); p >= 0; p = t.indexOf(alvo, p + 1)) if (!/[\d.,/]/.test(t[p - 1] ?? '')) return texto;
+  return /\d\s*(?:mg|mcg|µg|g|ml|ui)\b/i.test(texto) ? null : `${dose}, ${frequencia}. ${texto}`;
+}
+
+export function PrescriptionPanel({ onComplete, onConcluirSemReceita }: PrescriptionPanelProps) {
   const { state, dispatch, auth } = useApp();
   const plano = state.activeConsultation?.plano_terapeutico;
   const anamnese = state.activeConsultation?.anamnese;
@@ -163,21 +231,24 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(false);
   const [tentou, setTentou] = useState(false);
-  const [textosJustificativa, setTextosJustificativa] = useState<Record<string, string>>({});
+  const rascunho = state.activeConsultation?.rascunho;
+  const base = baseDoPlano(anamnese, plano?.selecionados);
+  const preferencia = plano?.preferencia_laboratorio && plano.preferencia_laboratorio !== 'sem_preferencia' ? plano.preferencia_laboratorio : state.settings?.preferencia_laboratorio;
+  const nomeAoEntrar = useRef('');
+  const [busca, setBusca] = useState('');
+  const [textosJustificativa, setTextosJustificativa] = useState<Record<string, string>>(rascunho?.justificativas ?? {});
   const [confirmandoLocal, setConfirmandoLocal] = useState(false);
-  /** Item → motivo pelo qual a posologia do plano não veio preenchida. */
-  const [avisos] = useState<Record<string, string>>(() => Object.fromEntries(escolhidosDoPlano(plano).flatMap(({ med }) => {
-    const motivo = motivoParaNaoPreencher(med, anamnese);
-    return motivo ? [[med.id, motivo]] : [];
-  })));
-
   const [prescricao, setPrescricao] = useState<Prescription>(() => {
+    const guardada = rascunho?.prescricao;
+    if (guardada && rascunho?.base === base) return { ...guardada, medico };
     // RM-108: só entram os medicamentos que o médico marcou no plano.
     const itens: PrescriptionItem[] = escolhidosDoPlano(plano).map(({ med: m, escolha }) => {
-      const apresentacoes = apresentacoesDe(m.molecula, escolha.marca);
-      const unica = escolha.marca && apresentacoes.length === 1 ? apresentacoes[0] : null;
+      const sugerida = (dose?: PrescriptionItem['dose_estruturada'], posologia = '') => {
+        const a = escolha.marca ? apresentacaoParaItem(apresentacoesDe(m.molecula, escolha.marca), anamnese?.idade, { posologia, dose_estruturada: dose }) : null;
+        return { concentracao: a?.concentracao ?? '', forma_farmaceutica: a?.forma ?? '' };
+      };
       const base = {
-        id: m.id, medicamento: m.molecula, concentracao: unica?.concentracao ?? '', forma_farmaceutica: unica?.forma ?? '', quantidade: '', via: m.dose.via,
+        id: m.id, medicamento: m.molecula, ...sugerida(), quantidade: '', via: m.dose.via,
         ...(escolha.marca ? { marca: escolha.marca, laboratorio: escolha.laboratorio } : {}),
         ...duracaoDoPlano(m.dose.duracao),
       };
@@ -188,6 +259,7 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
       const doseEstruturada = doseEstruturadaDoTexto(texto, m.dose.frequencia, m.dose.via, MAPEAR) ?? undefined;
       const item: PrescriptionItem = {
         ...base,
+        ...sugerida(doseEstruturada, m.posologia_completa),
         posologia: m.posologia_completa,
         dose_estruturada: doseEstruturada,
         // RM-107.1.1-E2 (F2): texto de recomendação ⇒ não avaliada; nada é promovido nem inferido como confirmado.
@@ -199,6 +271,11 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
       return comQuantidade(item, item);
     });
 
+    if (guardada) {
+      // A anamnese ou as escolhas mudaram: itens do plano refeitos; o que o médico incluiu à mão e os dados da receita ficam.
+      const doPlano = new Set(plano?.farmacologico.map(m => m.id));
+      return { ...guardada, medico, diagnostico: plano?.diagnostico_selecionado ?? state.activeConsultation?.diagnostico_selecionado, itens: [...itens, ...guardada.itens.filter(i => !doPlano.has(i.id) && i.id.startsWith('m-'))] };
+    }
     return {
       tipo: 'simples',
       paciente: {
@@ -210,19 +287,33 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
       medico,
       itens,
       data_emissao: new Date().toISOString(),
-      diagnostico: plano?.diagnostico_selecionado,
+      diagnostico: plano?.diagnostico_selecionado ?? state.activeConsultation?.diagnostico_selecionado,
     };
   });
+  useGuardarRascunho(() => ({ prescricao, justificativas: textosJustificativa, base }));
+
+  /** Nascimento e sexo corrigidos na receita também valem para os alertas e para a idade usada na dose. */
+  const idadeAtual = idadeEmAnos(prescricao.paciente.data_nascimento) ?? anamnese?.idade;
+  const sexoAtual = prescricao.paciente.sexo === 'Feminino' ? 'F' as const : prescricao.paciente.sexo === 'Masculino' ? 'M' as const : undefined;
+  const contexto = useMemo<Anamnesis | undefined>(() => anamnese && ({
+    ...anamnese, idade: idadeAtual, sexo: sexoAtual, ...(sexoAtual === 'M' ? { gestante: undefined, lactante: undefined } : {}),
+  }), [anamnese, idadeAtual, sexoAtual]);
+  const doPlano = new Map(escolhidosDoPlano(plano).map(({ med }) => [med.id, med]));
+  /** Motivo pelo qual a dose do plano não serve para este paciente. */
+  const avisoDoItem = (i: PrescriptionItem) => {
+    const med = doPlano.get(i.id);
+    return med && med.molecula === i.medicamento ? motivoParaNaoPreencher(med, contexto) : null;
+  };
 
   const itensReceita = prescricao.itens.map(itemDaConsulta);
   const paciente = pacienteDaPrescricao(prescricao);
-  const pendencias = validarReceita({ medico, paciente, itens: itensReceita });
+  const pendencias = [...validarReceita({ medico, paciente, itens: itensReceita }), ...prescricao.itens.filter(doseNaoFecha).map(i => ({ alvo: 'itens' as const, item_id: i.id, mensagem: `${i.medicamento}: a dose de ${i.dose_estruturada!.valor} ${i.dose_estruturada!.unidade} não se obtém com ${i.concentracao}. Troque a apresentação ou a dose.` }))];
   /** Texto do plano ainda intocado que oferece faixa ou alternativas: o médico precisa escolher. */
-  const emAberto = (i: PrescriptionItem) => plano?.farmacologico.some(m => m.id === i.id && m.posologia_completa === i.posologia) === true && posologiaEmAberto(i.posologia);
+  const emAberto = (i: PrescriptionItem) => plano?.farmacologico.some(m => m.id === i.id && m.posologia_completa === i.posologia) === true && (posologiaEmAberto(i.posologia) || avisoDoItem(i) !== null);
   const abertas = prescricao.itens.filter(emAberto);
   const moleculas = JSON.stringify(prescricao.itens.map(i => i.medicamento));
-  const seguranca = useMemo(() => verificarPrescricao(JSON.parse(moleculas) as string[], anamnese), [moleculas, anamnese]);
-  const graves = alertasGraves(seguranca);
+  const seguranca = useMemo(() => verificarPrescricao(JSON.parse(moleculas) as string[], contexto), [moleculas, contexto]);
+  const { exigem: graves, jaEmUso } = useMemo(() => gravesDaReceita(JSON.parse(moleculas) as string[], contexto), [moleculas, contexto]);
   const semEmissao = auth?.cadastro?.pode_emitir === false;
 
   const updateItem = (id: string, field: string, value: string | boolean | null) => {
@@ -243,13 +334,17 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
   /** Dose e frequência digitadas pelo médico viram a dose estruturada do item. */
   const definirDose = (id: string, dose: string, frequencia: string) => {
     setConfirmandoLocal(false);
+    const alvo = prescricao.itens.find(i => i.id === id);
+    const texto = alvo && !emAberto(alvo) ? alvo.posologia.trim() : '';
+    const conferir = textoComDose(texto, dose, frequencia);
+    if (conferir === null) { toast.error('O texto da posologia diz outra dose. Corrija o texto ou a dose para ficarem iguais.'); return; }
     setPrescricao(prev => ({
       ...prev,
       itens: prev.itens.map(item => {
         if (item.id !== id) return item;
         const doseEstruturada = doseEstruturadaDoTexto(dose, frequencia, item.via, MAPEAR);
         if (!doseEstruturada) return item;
-        const posologia = `${dose}, ${frequencia}`;
+        const posologia = conferir;   // o que o médico já escreveu é mantido
         return comQuantidade(item, {
           ...item, posologia,
           dose_estruturada: doseEstruturada,
@@ -268,13 +363,44 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
     }));
   };
 
+  const mudarItem = (id: string, f: (i: PrescriptionItem) => PrescriptionItem) => {
+    setConfirmandoLocal(false);
+    setPrescricao(prev => ({ ...prev, itens: prev.itens.map(i => i.id === id ? f(i) : i) }));
+  };
+
+  /** Ao sair do campo: marca digitada vira princípio ativo + marca; trocar de medicamento descarta marca, apresentação e dose do anterior. */
+  const confirmarMedicamento = (item: PrescriptionItem) => {
+    const antes = nomeAoEntrar.current.trim();
+    const nome = item.medicamento.trim();
+    if (nome === antes || !nome) return;
+    const marcaDigitada = reconhecerMarca(nome);
+    const molecula = marcaDigitada?.molecula ?? nome;
+    const marca = marcaDigitada?.marca ?? marcaPreferida(molecula, preferencia);
+    const tinhaDados = !!antes && [item.marca, item.concentracao, item.forma_farmaceutica, item.posologia, item.quantidade].some(Boolean);
+    mudarItem(item.id, i => {
+      const limpo: PrescriptionItem = tinhaDados
+        ? { id: i.id, via: i.via, duracao: i.duracao, uso_continuo: i.uso_continuo, medicamento: molecula, marca: undefined, laboratorio: undefined, concentracao: '', forma_farmaceutica: '', quantidade: '', posologia: '', posologia_registrada: registroDeInclusaoManual({ texto: '', campos_padrao: ['via'] }) }
+        : { ...i, medicamento: molecula };
+      return marca && !limpo.marca ? comMarca(limpo, marca, idadeAtual) : limpo;
+    });
+    if (tinhaDados) toast.info('Medicamento trocado: marca, apresentação e dose do anterior foram retiradas.');
+  };
+
+  const escolherApresentacao = (id: string, a: ApresentacaoOpcao) => mudarItem(id, i => {
+    if (i.concentracao === a.concentracao && i.forma_farmaceutica === a.forma) return i;
+    const trocou = (i.concentracao !== '' && i.concentracao !== a.concentracao) || (i.forma_farmaceutica !== '' && i.forma_farmaceutica !== a.forma);
+    // Quantidade em comprimidos não vale para frasco (e vice-versa): recomeça vazia ao trocar.
+    const depois = { ...i, concentracao: a.concentracao, forma_farmaceutica: a.forma, ...(trocou ? { posologia_registrada: registrarEdicaoPosologica(i.posologia_registrada, 'concentracao', `${i.concentracao} ${i.forma_farmaceutica}`, `${a.concentracao} ${a.forma}`) } : {}) };
+    return trocou ? { ...depois, quantidade: quantidadeExata(depois) } : comQuantidade(i, depois);
+  });
+
   const addItem = () => {
     setPrescricao(prev => ({
       ...prev,
       itens: [
         ...prev.itens,
         {
-          id: Date.now().toString(),
+          id: `m-${Date.now()}`,
           medicamento: '',
           concentracao: '',
           forma_farmaceutica: '',
@@ -297,15 +423,19 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
 
   // RM-107.1.1-E2.3: itens cuja dose estruturada é DIVERGENTE do texto editado e não foi reconfirmada (política central de integridade).
   const itensDivergentes = prescricao.itens.filter(doseEstruturadaDesatualizada);
+  /** Sem dose estruturada o servidor não recebe a prescrição: o médico precisa saber antes de finalizar. */
+  const itensSemDose = prescricao.itens.filter(i => !i.dose_estruturada);
+  const itensRetidos = itensDivergentes.length + itensSemDose.length;
 
   // Finaliza de fato. "somenteLocal" só é true após a decisão EXPLÍCITA do prescritor de finalizar sem enviar o DTO divergente.
   const finalizar = async (somenteLocal: boolean) => {
     const emissao = new Date().toISOString();
     const justificados = montarJustificativas(graves, textosJustificativa, emissao);
     if (!justificados || pendencias.length > 0 || abertas.length > 0 || semEmissao) return;
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 800));
     const consultaId = state.activeConsultation?.id;
+    if (!consultaId) { toast.error('Este atendimento não está mais aberto nesta aba. Nada foi emitido. Copie o que precisar e abra o atendimento de novo.'); return; }
+    setLoading(true);
+    await new Promise(r => setTimeout(r, 300));
     // O registro nunca sai do estado local. Item com DTO divergente segue com a dose estruturada PRESERVADA e marcada (bloqueio_dto):
     // a sincronização a recusa. Texto e demais campos legados seguem inalterados.
     for (const item of prescricao.itens) {
@@ -324,7 +454,7 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
     setConfirmandoLocal(false);
     if (somenteLocal) {
       // Distinção explícita: finalizada LOCALMENTE ≠ registrada no servidor. Não afirma registro nem sincronização.
-      toast.warning('Prescrição finalizada SOMENTE neste dispositivo. Ela NÃO será enviada ao servidor enquanto a dose estruturada divergente do texto não for reconfirmada.', { duration: 10000 });
+      toast.warning('Prescrição finalizada SOMENTE neste dispositivo. Ela NÃO será enviada ao servidor enquanto a dose estruturada divergente do texto não for reconfirmada ou a dose que falta não for escrita.', { duration: 10000 });
     } else {
       // Honesto quanto ao estado real: o dado só está confirmado localmente neste momento. A sincronização com o backend acontece em
       // seguida (ver AppProvider.sincronizarConsulta) — o resultado real é refletido pelo <PrescriptionSyncBadge>, nunca por este toast.
@@ -338,7 +468,7 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
     if (semEmissao) { toast.error('Seu cadastro ainda não foi aprovado. A emissão fica liberada depois da conferência do CRM.'); return; }
     if (pendencias.length > 0 || abertas.length > 0) { toast.error('Complete os campos indicados antes de finalizar.'); return; }
     if (!montarJustificativas(graves, textosJustificativa, '')) { toast.error('Escreva a justificativa de cada alerta grave ou retire o medicamento.'); return; }
-    if (itensDivergentes.length > 0) {
+    if (itensRetidos > 0) {
       // Nada é despachado: o estado local fica preservado no painel e o prescritor decide (reutilizar a estrutura anterior ou finalizar só localmente).
       setConfirmandoLocal(true);
       return;
@@ -370,6 +500,7 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
       )}
 
       <AlertasDaPrescricao resultado={seguranca} />
+      {jaEmUso > 0 && <p className="text-xs text-slate-600" data-testid="alertas-ja-em-uso">{jaEmUso === 1 ? 'Um alerta grave é' : `${jaEmUso} alertas graves são`} entre medicamentos que o paciente já usa e não depende desta receita: não exige justificativa.</p>}
 
       {/* Edição da receita */}
       <div>
@@ -444,7 +575,10 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
             {/* Diagnóstico */}
             {prescricao.diagnostico && (
               <div className="p-3 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500">Diagnóstico (opcional)</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">Diagnóstico (opcional)</p>
+                  <button type="button" className="text-xs text-brand underline" onClick={() => setPrescricao(prev => ({ ...prev, diagnostico: undefined }))}>Não imprimir na receita</button>
+                </div>
                 <p className="text-sm text-slate-700">{prescricao.diagnostico}</p>
               </div>
             )}
@@ -459,7 +593,7 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
               </div>
 
               {prescricao.itens.length === 0 && (
-                <p className="mb-3 rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-600">Nenhum medicamento escolhido no plano. Use &quot;Adicionar Item&quot; para escrever.</p>
+                <p className="mb-3 rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-600">Nenhum medicamento escolhido no plano. Use &quot;Adicionar Item&quot; para escrever{onConcluirSemReceita ? ' ou conclua sem receita no fim da página' : ''}.</p>
               )}
               <div className="space-y-4">
                 {prescricao.itens.map((item, index) => {
@@ -495,16 +629,45 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                         )}
                       </div>
                     )}
-                    {avisos[item.id] && <p role="alert" data-testid={`dose-nao-preenchida-${index}`} className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{avisos[item.id]}</p>}
+                    {avisoDoItem(item) && <p role="alert" data-testid={`dose-nao-preenchida-${index}`} className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{avisoDoItem(item)}</p>}
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                       <div className="col-span-2">
-                        <Label className="text-xs text-slate-500">Medicamento (genérico)</Label>
+                        <Label className="text-xs text-slate-500">Medicamento (princípio ativo)</Label>
                         <Input
                           className="mt-1 font-medium"
+                          aria-label={`Medicamento do item ${index + 1}`}
+                          placeholder="Princípio ativo ou marca"
+                          list={`med-${item.id}-lista`}
                           value={item.medicamento}
-                          onChange={e => updateItem(item.id, 'medicamento', e.target.value)}
+                          onFocus={() => { nomeAoEntrar.current = item.medicamento; setBusca(''); }}
+                          onChange={e => { setBusca(e.target.value); updateItem(item.id, 'medicamento', e.target.value); }}
+                          onBlur={() => confirmarMedicamento(item)}
                         />
+                        <datalist id={`med-${item.id}-lista`}>{busca === item.medicamento && sugerirMedicamentos(busca).map(s => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}</datalist>
                       </div>
+                      <div>
+                        <Label htmlFor={`marca-${item.id}`} className="text-xs text-slate-500">Marca</Label>
+                        <CampoMarca item={item} preferencia={preferencia} onMarca={m => mudarItem(item.id, i => comMarca(i, m, idadeAtual))} />
+                      </div>
+                    </div>
+                    {apresentacoes.length > 0 && apresentacoes.length <= 12 && (
+                      <div data-testid={`apresentacoes-${index}`}>
+                        <p className="text-xs text-slate-500">Apresentação{item.marca ? ` de ${item.marca}` : ''}</p>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {apresentacoes.map(a => {
+                            const ativa = a.concentracao === item.concentracao && (!a.forma || a.forma === item.forma_farmaceutica);
+                            return (
+                              <button key={`${a.concentracao}|${a.forma}`} type="button" aria-pressed={ativa} onClick={() => escolherApresentacao(item.id, a)}
+                                className={`rounded-lg border px-3 py-2 text-left text-xs ${ativa ? 'border-brand bg-brand text-brand-foreground' : 'border-slate-300 bg-white text-slate-800 hover:border-brand'}`}>
+                                <span className="font-medium">{[a.forma, a.concentracao].filter(Boolean).join(' ')}</span>
+                                {a.embalagem && <span className="block">{a.embalagem}</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
                         <Label htmlFor={`conc-${item.id}`} className="text-xs text-slate-500">Concentração</Label>
                         <CampoAoSair
@@ -516,8 +679,6 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                           }}
                         />
                       </div>
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                       <div>
                         <Label htmlFor={`forma-${item.id}`} className="text-xs text-slate-500">Forma Farmacêutica</Label>
                         <CampoAoSair
@@ -535,6 +696,9 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                           value={item.quantidade}
                           onChange={e => updateItem(item.id, 'quantidade', e.target.value)}
                         />
+                        {quantidadesDaEmbalagem(embalagemDe(item)).filter(q => q !== item.quantidade).map(q => (
+                          <button key={q} type="button" className="mr-2 mt-1 text-xs text-brand underline" onClick={() => updateItem(item.id, 'quantidade', q)}>Usar 1 embalagem: {q}</button>
+                        ))}
                       </div>
                       <div>
                         <Label className="text-xs text-slate-500">Via</Label>
@@ -555,7 +719,8 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                       />
                       {emAberto(item) && <p data-testid={`posologia-aberta-${index}`} className="mt-1 text-xs text-amber-900">O texto oferece mais de uma dose ou frequência. Escreva exatamente o que o paciente vai tomar.</p>}
                     </div>
-                    {!item.dose_estruturada && item.medicamento.trim() && <DefinirDose item={item} onDefinir={(d, f) => definirDose(item.id, d, f)} />}
+                    {!item.dose_estruturada && item.medicamento.trim() && <DefinirDose key={item.posologia} item={item} onDefinir={(d, f) => definirDose(item.id, d, f)} />}
+                    {doseNaoFecha(item) && <p role="alert" data-testid={`dose-nao-fecha-${index}`} className="rounded border border-red-300 bg-red-50 p-2 text-xs text-red-900">A dose de {item.dose_estruturada!.valor} {item.dose_estruturada!.unidade} não se obtém com {item.concentracao}. Troque a apresentação ou a dose.</p>}
                     {doseEstruturadaDesatualizada(item) && item.dose_estruturada && (
                       <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 space-y-1.5" role="alert" data-testid="aviso-dto-divergente">
                         <p className="font-semibold">A posologia foi editada depois de a dose estruturada ser registrada.</p>
@@ -576,6 +741,8 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                         <Button type="button" variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal text-left text-xs" onClick={() => reconfirmarDose(item.id)}>
                           Reutilizar a dose estruturada anterior
                         </Button>
+                        <p>Se a dose mudou, escreva a nova:</p>
+                        <DefinirDose key={item.posologia} item={item} onDefinir={(d, f) => definirDose(item.id, d, f)} />
                       </div>
                     )}
                     <div className="flex items-center gap-4">
@@ -587,13 +754,13 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
                           onChange={e => updateItem(item.id, 'duracao', e.target.value)}
                         />
                       </div>
-                      <div className="flex items-center gap-2 mt-5">
+                      <label className="flex items-center gap-2 mt-5">
                         <Switch
                           checked={item.uso_continuo}
-                          onCheckedChange={v => updateItem(item.id, 'uso_continuo', v)}
+                          onCheckedChange={v => mudarItem(item.id, i => ({ ...i, uso_continuo: v, duracao: v ? i.duracao.trim() || 'Uso contínuo' : /^uso cont/i.test(i.duracao) ? '' : i.duracao, posologia_registrada: registrarEdicaoPosologica(i.posologia_registrada, 'uso_continuo', i.uso_continuo, v) }))}
                         />
-                        <Label className="text-xs text-slate-600">Uso contínuo</Label>
-                      </div>
+                        <span className="text-xs font-medium text-slate-600">Uso contínuo</span>
+                      </label>
                     </div>
                   </div>
                   );
@@ -603,8 +770,14 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
 
             {/* Orientações gerais */}
             <div>
-              <Label className="text-xs text-slate-500">Orientações ao Paciente</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="rx-orientacoes" className="text-xs text-slate-500">Orientações ao Paciente</Label>
+                {!!plano?.nao_farmacologico?.length && !prescricao.orientacoes_gerais?.includes(plano.nao_farmacologico[0]) && (
+                  <button type="button" className="text-xs text-brand underline" onClick={() => setPrescricao(prev => ({ ...prev, orientacoes_gerais: [prev.orientacoes_gerais?.trim(), ...plano.nao_farmacologico].filter(Boolean).join('\n') }))}>Trazer medidas não farmacológicas do plano</button>
+                )}
+              </div>
               <Textarea
+                id="rx-orientacoes"
                 className="mt-1"
                 rows={3}
                 value={prescricao.orientacoes_gerais ?? ''}
@@ -641,11 +814,12 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
       <PrescriptionSyncBadge />
 
       {/* RM-107.1.1-E2.3: decisão explícita quando há dose estruturada divergente do texto e não reutilizada. Nada foi despachado ainda. */}
-      {confirmandoLocal && itensDivergentes.length > 0 && (
+      {confirmandoLocal && itensRetidos > 0 && (
         <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 space-y-2" role="alertdialog" aria-label="Dose estruturada divergente" data-testid="confirmacao-finalizacao-local">
-          <p className="font-semibold">
+          {itensDivergentes.length > 0 && <p className="font-semibold">
             {itensDivergentes.length} medicamento(s) com dose estruturada divergente do texto editado.
-          </p>
+          </p>}
+          {itensSemDose.length > 0 && <p className="font-semibold" data-testid="itens-sem-dose">Sem dose por tomada e frequência: {itensSemDose.map(i => i.medicamento).join(', ')}. Volte e preencha &quot;Dose por tomada&quot; e &quot;Frequência&quot; para enviar ao servidor.</p>}
           <p>
             Se você finalizar agora, a prescrição ficará finalizada <strong>somente neste dispositivo</strong> e <strong>não será enviada ao servidor</strong>.
             Seus dados continuam preservados. Para enviá-la, volte e use &quot;Reutilizar a dose estruturada anterior&quot; em cada item indicado.
@@ -669,6 +843,13 @@ export function PrescriptionPanel({ onComplete }: PrescriptionPanelProps) {
             {abertas.map(i => <li key={`a-${i.id}`}>{i.medicamento}: escreva a dose e a frequência exatas.</li>)}
           </ul>
           {pendencias.some(p => p.alvo === 'medico') && <Link href="/configuracoes" className="underline font-medium">Abrir Configurações</Link>}
+        </div>
+      )}
+
+      {onConcluirSemReceita && prescricao.itens.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs text-slate-700">Atendimento sem medicamento? Conclua sem receita. Fica guardado o atendimento; orientações escritas aqui não são impressas nem guardadas.</p>
+          <Button variant="outline" size="sm" onClick={() => { dispatch({ type: 'FINISH_CONSULTATION' }); onConcluirSemReceita(); }}>Concluir sem receita</Button>
         </div>
       )}
 

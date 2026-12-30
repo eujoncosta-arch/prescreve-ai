@@ -1064,7 +1064,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     },
     esquemas: [
       { rotulo: 'FA não valvar', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
-      { rotulo: 'FA com ≥ 2 critérios de redução', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Critérios: idade ≥ 80 anos, peso ≤ 60 kg, creatinina ≥ 1,5 mg/dL.', fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'FA com ≥ 2 critérios de redução', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], instrucoes: 'Critérios: idade ≥ 80 anos, peso ≤ 60 kg, creatinina ≥ 1,5 mg/dL.', fonte: 'https://consultaremedios.com.br/eliquis/bula' },
       { rotulo: 'TVP/EP, primeiros 7 dias', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
       { rotulo: 'TVP/EP, após 7 dias', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
       { rotulo: 'Prevenção de TEV recorrente (após ≥ 6 meses)', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },

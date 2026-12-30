@@ -6,13 +6,16 @@ import { useApp } from '@/lib/store';
 import type { Consultation, PrescriptionItem, DoseEstruturada } from '@/lib/types';
 import { classificarSincronizacaoPrescricao } from '@/lib/sincronizacao-prescricao';
 import { avaliarIntegridadeDto } from '@/lib/posologia-consistencia';
-import { itemParaRevisao, prepararItemParaStore, reconfirmarDoseEstruturada, registrarEdicaoPosologica } from '@/lib/prescricao-proveniencia';
+import { itemParaRevisao, prepararItemParaStore, reconfirmarDoseEstruturada, registrarEdicaoPosologica, registroDeInclusaoManual } from '@/lib/prescricao-proveniencia';
 import { registrarEventoSessao } from '@/lib/trilha-sessao-posologia';
 import {
   consultaPertenceAoUsuario, contarRegistrosLegadosSemProprietario, reivindicarLegadoVerificado, carregarPendencias,
   descartarPendenciasAtomico, descartarLegadosAtomico,
 } from '@/lib/pendencias-locais';
 import { consultaApi } from '@/lib/api-client';
+import { mapFrequenciaParaContrato, mapUnidadeParaContrato } from '@/lib/dose-calculator';
+import { doseEstruturadaDoTexto } from '@/lib/receita';
+import { DefinirDose, textoComDose } from './PrescriptionPanel';
 import { normalizarProveniencia, ROTULO_ORIGEM, ROTULO_ESTRUTURA } from '@/lib/proveniencia-persistida';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -63,6 +66,15 @@ function RevisaoDaPrescricao({ c, onFechar }: { c: Consultation; onFechar: () =>
     setSalvo(false);
     setItens(prev => prev.map(i => i.id === id ? { ...i, posologia_registrada: reconfirmarDoseEstruturada(i.posologia_registrada) ?? i.posologia_registrada } : i));
   };
+  /** Dose escrita agora pelo médico: é ela que segue para o servidor. */
+  const definirDose = (id: string, dose: string, frequencia: string) => {
+    const alvo = itens.find(i => i.id === id);
+    const d = alvo && doseEstruturadaDoTexto(dose, frequencia, alvo.via, { unidade: mapUnidadeParaContrato, frequencia: mapFrequenciaParaContrato });
+    const texto = alvo ? textoComDose(alvo.posologia.trim(), dose, frequencia) : null;
+    if (!d || texto === null) { toast.error('O texto da posologia diz outra dose. Corrija o texto ou a dose para ficarem iguais.'); return; }
+    setSalvo(false);
+    setItens(prev => prev.map(i => i.id === id ? { ...i, posologia: texto, dose_estruturada: d, bloqueio_dto: undefined, posologia_registrada: { ...registroDeInclusaoManual({ texto }), dose: d } } as ItemRevisao : i));
+  };
   const salvar = () => {
     if (!c.prescricao) return;
     const preparados = itens.map(prepararItemParaStore) as PrescriptionItem[];
@@ -107,6 +119,7 @@ function RevisaoDaPrescricao({ c, onFechar }: { c: Consultation; onFechar: () =>
             {!dto && (
               <p className="text-xs text-red-700" role="alert">Não há dose estruturada preservada para reutilizar: a prescrição não pode ser enviada ao servidor enquanto este item não tiver dose estruturada (o sistema não a reconstrói a partir do texto).</p>
             )}
+            {(!dto || divergenteComDto) && <DefinirDose key={item.posologia} item={item} onDefinir={(d, f) => definirDose(item.id, d, f)} />}
             {parecer.estado !== 'divergente' && !!dto && (
               <p className="text-xs text-slate-500">
                 {item.posologia_registrada.reconfirmacoes_dose?.length ? 'Reutilização da dose estruturada anterior registrada nesta revisão (decisão do prescritor; sem validação clínica).' : 'Sem bloqueio de integridade neste item.'}

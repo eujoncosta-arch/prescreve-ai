@@ -450,9 +450,9 @@ describe('RM-105.2.2 — tela: idade com unidade explícita', () => {
     const user = userEvent.setup();
     montarPagina();
     await user.type(screen.getByPlaceholderText('Nome completo'), 'Bebê Teste');
+    await adicionarMedicamento(user, 'Losartana');   // RM-109: menor de 18 sem peso não adiciona direto; aqui a idade vem depois
     await user.type(screen.getByTestId('idade-valor'), '10');
     await escolher(user, 'idade-unidade', 'Dias');
-    await adicionarMedicamento(user, 'Losartana');
     for (const [rotulo, texto] of [['Concentração', '50 mg'], ['Forma farmacêutica', 'Comprimido'], ['Quantidade', '30 comprimidos']]) {
       const campo = screen.getByLabelText(rotulo); await user.clear(campo); await user.type(campo, texto);
     }
@@ -466,9 +466,9 @@ describe('RM-105.2.2 — tela: idade com unidade explícita', () => {
   it('a faixa pediátrica aparece como limitação na aba de segurança (sem selo verde)', async () => {
     const user = userEvent.setup();
     montarPagina();
+    await adicionarMedicamento(user, 'Losartana');
     await user.type(screen.getByTestId('idade-valor'), '6');
     await escolher(user, 'idade-unidade', 'Meses');
-    await adicionarMedicamento(user, 'Losartana');
     await user.click(screen.getByRole('tab', { name: /segurança/i }));
     const cobertura = await screen.findByTestId('safety-coverage');
     expect(cobertura.textContent).toContain('Faixa etária pediátrica/neonatal sem estratificação específica');

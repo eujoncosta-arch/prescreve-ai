@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useApp } from '@/lib/store';
-import { getProdutosByMolecula, EUROFARMA_CATALOG } from '@/lib/eurofarma-sync';
+import Link from 'next/link';
+import { labCorresponde, marcasDaMolecula } from '@/lib/marcas';
+import { LABORATORIOS } from '@/lib/utils';
+import type { EscolhaTerapeutica } from '@/lib/types';
 import { BulaViewer } from './BulaViewer';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -23,44 +25,23 @@ interface MedRef {
 
 interface PrescricaoPorMarcaProps {
   med: MedRef;
+  /** Escolha atual do plano; a tela só mostra o que está valendo. */
+  escolha?: EscolhaTerapeutica;
+  preferencia: string;
   onChoice: (choice: { tipo: 'molecula' | 'marca'; marca?: string; laboratorio?: string; produto_id?: string }) => void;
 }
 
-export function PrescricaoPorMarca({ med, onChoice }: PrescricaoPorMarcaProps) {
-  const { state } = useApp();
-  const labPref = state.settings.preferencia_laboratorio;
+export function PrescricaoPorMarca({ med, escolha, preferencia: labPref, onChoice }: PrescricaoPorMarcaProps) {
   const [expanded, setExpanded] = useState(false);
-  const [selected, setSelected] = useState<'molecula' | 'marca' | null>(null);
-  const [selectedProduto, setSelectedProduto] = useState<string | null>(null);
-
-  // Busca produtos Eurofarma para esta molécula
-  const produtos = getProdutosByMolecula(med.molecula);
-
-  // Ordena: preferência do médico primeiro
-  const produtosOrdenados = [...produtos].sort((a, b) => {
-    const aPref = labPref !== 'sem_preferencia' && a.lab_id === labPref ? -1 : 0;
-    const bPref = labPref !== 'sem_preferencia' && b.lab_id === labPref ? -1 : 0;
-    return aPref - bPref;
-  });
+  const selected = !escolha ? null : escolha.marca ? 'marca' : 'molecula';
+  // Marcas de todos os laboratórios do catálogo, com o preferido primeiro.
+  const produtosOrdenados = marcasDaMolecula(med.molecula, labPref);
 
   const handleSelectMolecula = () => {
-    setSelected('molecula');
-    setSelectedProduto(null);
     onChoice({ tipo: 'molecula' });
   };
 
-  const handleSelectMarca = (produtoId: string) => {
-    const produto = EUROFARMA_CATALOG.find(p => p.id === produtoId);
-    if (!produto) return;
-    setSelected('marca');
-    setSelectedProduto(produtoId);
-    onChoice({
-      tipo: 'marca',
-      marca: produto.nome_comercial,
-      laboratorio: produto.lab_id,
-      produto_id: produto.id,
-    });
-  };
+  const handleSelectMarca = (m: (typeof produtosOrdenados)[number]) => onChoice({ tipo: 'marca', marca: m.nome, laboratorio: m.laboratorio, produto_id: m.produto_id });
 
   return (
     <div className="mt-3 pt-3 border-t border-slate-100">
@@ -72,7 +53,7 @@ export function PrescricaoPorMarca({ med, onChoice }: PrescricaoPorMarcaProps) {
         Prescrever por molécula ou marca?
         {selected && (
           <span className="ml-2 text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">
-            {selected === 'molecula' ? '✓ Molécula' : `✓ ${EUROFARMA_CATALOG.find(p => p.id === selectedProduto)?.nome_comercial}`}
+            {selected === 'molecula' ? '✓ Molécula' : `✓ ${escolha?.marca}`}
           </span>
         )}
         <span className="ml-auto">{expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}</span>
@@ -134,16 +115,17 @@ export function PrescricaoPorMarca({ med, onChoice }: PrescricaoPorMarcaProps) {
           {produtosOrdenados.length > 0 ? (
             <div>
               <p className="text-xs text-slate-500 mb-1.5 ml-1">
-                Marcas disponíveis{labPref !== 'sem_preferencia' ? ` (preferência: ${labPref})` : ''}:
+                Marcas disponíveis{labPref !== 'sem_preferencia' ? ` (preferência: ${LABORATORIOS[labPref] ?? labPref})` : ''}:
               </p>
               <div className="space-y-1.5">
                 {produtosOrdenados.map(produto => {
-                  const isPreferred = labPref !== 'sem_preferencia' && produto.lab_id === labPref;
-                  const isSelected = selectedProduto === produto.id;
+                  const isPreferred = labCorresponde(produto, labPref);
+                  const isSelected = escolha?.marca === produto.nome;
                   return (
                     <button
-                      key={produto.id}
-                      onClick={() => handleSelectMarca(produto.id)}
+                      key={produto.nome}
+                      type="button"
+                      onClick={() => handleSelectMarca(produto)}
                       className={`w-full flex items-center gap-3 p-2.5 rounded-lg border-2 text-left transition-all ${
                         isSelected
                           ? 'border-violet-500 bg-violet-50'
@@ -158,21 +140,21 @@ export function PrescricaoPorMarca({ med, onChoice }: PrescricaoPorMarcaProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold text-slate-800">{produto.nome_comercial}</p>
+                          <p className="text-sm font-semibold text-slate-800">{produto.nome}</p>
                           {isPreferred && (
                             <span className="text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-medium">★ Preferência</span>
                           )}
                         </div>
                         <p className="text-xs text-slate-500">
-                          {produto.lab_id.charAt(0).toUpperCase() + produto.lab_id.slice(1)} ·{' '}
-                          {produto.apresentacoes.map(a => a.concentracao).join(', ')}
+                          {produto.laboratorio} ·{' '}
+                          {produto.apresentacoes.map(a => [a.forma, a.concentracao, a.embalagem].filter(Boolean).join(' ')).join('; ')}
                         </p>
                       </div>
-                      <BulaViewer produtoId={produto.id} trigger={
+                      {produto.produto_id && <BulaViewer produtoId={produto.produto_id} trigger={
                         <span className="flex items-center gap-1 text-xs text-indigo-500 hover:text-indigo-700">
                           <BookOpen className="w-3 h-3" />Bula
                         </span>
-                      } />
+                      } />}
                     </button>
                   );
                 })}
@@ -181,10 +163,10 @@ export function PrescricaoPorMarca({ med, onChoice }: PrescricaoPorMarcaProps) {
           ) : (
             <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 text-center">
               <p className="text-xs text-slate-400">
-                Nenhuma marca cadastrada para {med.molecula} na Biblioteca Eurofarma.
+                Nenhuma marca cadastrada para {med.molecula} no catálogo.
               </p>
               <p className="text-xs text-slate-400 mt-0.5">
-                Consulte a <a href="/biblioteca" className="text-violet-600 underline">Biblioteca Farmacológica</a>.
+                Consulte a <Link href="/biblioteca" target="_blank" className="text-violet-600 underline">Biblioteca Farmacológica</Link>.
               </p>
             </div>
           )}

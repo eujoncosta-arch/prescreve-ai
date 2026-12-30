@@ -13,6 +13,9 @@ import { getProductsByMolecule } from '@/lib/lab-catalog';
 import type { EscolhaTerapeutica, LaboratoryPreference, TherapeuticSuggestion } from '@/lib/types';
 import { motivosContra, verificarPrescricao } from '@/lib/receita-fluxo';
 import { AlertasDaPrescricao } from './PrescriptionPrintPreview';
+import { marcaPreferida } from '@/lib/marcas';
+import { useGuardarRascunho } from '@/lib/use-rascunho';
+import { avaliarRiscoSeguro } from '@/lib/clinical-panel-safety';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -47,13 +50,15 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
   const plano = state.activeConsultation?.plano_terapeutico;
   const anamnese = state.activeConsultation?.anamnese;
   const globalLabPref = state.settings.preferencia_laboratorio;
-  const [labPref, setLabPref] = useState<LaboratoryPreference>(globalLabPref);
+  const rascunho = state.activeConsultation?.rascunho;
+  const [labPref, setLabPref] = useState<LaboratoryPreference>(rascunho?.preferencia_laboratorio ?? globalLabPref);
   const [expanded, setExpanded] = useState<string | null>(
     plano?.farmacologico[0]?.id ?? null
   );
   const [loading, setLoading] = useState(false);
   // RM-108: nada vem marcado. O médico escolhe o que entra na receita.
-  const [escolhas, setEscolhas] = useState<EscolhaTerapeutica[]>(plano?.selecionados ?? []);
+  const [escolhas, setEscolhas] = useState<EscolhaTerapeutica[]>(() => (rascunho?.escolhas ?? plano?.selecionados ?? []).filter(e => plano?.farmacologico.some(m => m.id === e.id)));
+  useGuardarRascunho(() => ({ escolhas, preferencia_laboratorio: labPref }));
   const motivos = useMemo(
     () => new Map((plano?.farmacologico ?? []).map(m => [m.id, motivosContra(m.molecula, anamnese)])),
     [plano, anamnese],
@@ -74,21 +79,32 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
     );
   }
 
-  const alternar = (id: string) => setEscolhas(p => p.some(e => e.id === id) ? p.filter(e => e.id !== id) : [...p, { id }]);
+  /** Marca do laboratório preferido; sem preferência ou sem marca dele no catálogo, prescreve pela molécula. */
+  const comMarca = (id: string, pref: string): EscolhaTerapeutica => {
+    const med = plano.farmacologico.find(m => m.id === id);
+    const m = med ? marcaPreferida(med.molecula, pref, { idade: anamnese?.idade, dose: /[a-zµ]/i.test(med.dose.dose_padrao) ? med.dose.dose_padrao : `${med.dose.dose_padrao} ${med.dose.unidade}` }) : null;
+    return m ? { id, marca: m.nome, laboratorio: m.laboratorio, ...(m.produto_id ? { produto_id: m.produto_id } : {}), automatica: true } : { id };
+  };
+  const alternar = (id: string) => setEscolhas(p => p.some(e => e.id === id) ? p.filter(e => e.id !== id) : [...p, comMarca(id, labPref)]);
+  /** Trocar a preferência refaz só as marcas que o sistema tinha trazido; a que o médico escolheu fica. */
+  const mudarPreferencia = (v: LaboratoryPreference) => {
+    setLabPref(v);
+    setEscolhas(p => p.map(e => (!e.marca && !e.por_molecula) || e.automatica ? comMarca(e.id, v) : e));
+  };
   const marcas = escolhas.map(e => e.marca).filter(Boolean).join(', ');
 
   const handleProceed = async () => {
     setLoading(true);
     await new Promise(r => setTimeout(r, 800));
     dispatch({ type: 'UPDATE_THERAPEUTIC', payload: { ...plano, preferencia_laboratorio: labPref, selecionados: escolhas } });
+    // O risco foi calculado antes de haver medicamento escolhido: refeito agora, com os escolhidos.
+    if (state.activeConsultation?.risco_calculado) {
+      const r = avaliarRiscoSeguro(anamnese, plano.farmacologico.filter(m => escolhas.some(e => e.id === m.id)));
+      if (r.status === 'ok' && r.dados) dispatch({ type: 'SET_RISCO_CALCULADO', payload: r.dados });
+    }
     setLoading(false);
     toast.success(escolhas.length === 0 ? 'Nenhum medicamento escolhido. Você pode escrever a prescrição.' : `${escolhas.length} medicamento(s) escolhido(s). Revise a prescrição.`);
     onComplete();
-  };
-
-  const getMarcasByLab = (marcas: typeof plano.farmacologico[0]['marcas']) => {
-    if (!marcas || labPref === 'sem_preferencia') return marcas ?? [];
-    return marcas.filter(m => m.laboratorio.toLowerCase() === LABORATORIOS[labPref]?.toLowerCase());
   };
 
   return (
@@ -133,7 +149,7 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
           )}
           <p className="text-sm text-slate-700">Marque os medicamentos que você quer prescrever. Nenhum vem marcado.</p>
           {plano.farmacologico.map(med => {
-            const marcasFiltradas = getMarcasByLab(med.marcas);
+            const escolha = escolhas.find(e => e.id === med.id);
             const contra = motivos.get(med.id) ?? [];
             const escolhido = escolhas.some(e => e.id === med.id);
             const isOpen = expanded === med.id;
@@ -144,6 +160,11 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                     <input type="checkbox" className="h-4 w-4" checked={escolhido} onChange={() => alternar(med.id)} aria-label={`Prescrever ${med.molecula}`} />
                     Prescrever {med.molecula}
                   </label>
+                  {escolhido && labPref !== 'sem_preferencia' && (
+                    <p className="text-xs text-slate-700" data-testid={`marca-${med.id}`}>
+                      {escolha?.marca ? <>Marca: <strong>{escolha.marca}</strong> ({escolha.laboratorio}). Para trocar, abra o medicamento.</> : escolha?.por_molecula ? 'Prescrição pela molécula, sem marca.' : `Sem marca ${LABORATORIOS[labPref]} no catálogo: prescrição pela molécula.`}
+                    </p>
+                  )}
                   {contra.length > 0 && (
                     <div role="alert" data-testid={`contra-${med.id}`} className="rounded border border-red-300 bg-red-50 p-2 text-xs text-red-900">
                       <p className="font-semibold">Não indicado para este paciente. Se prescrever, será preciso justificar.</p>
@@ -276,6 +297,8 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
 
                     {/* Prescrição por marca — Atualização 12 */}
                     <PrescricaoPorMarca
+                      escolha={escolha}
+                      preferencia={labPref}
                       med={{
                         molecula: med.molecula,
                         classe_terapeutica: med.classe_terapeutica,
@@ -285,7 +308,7 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                           grau: med.evidencia.nivel_evidencia.grau,
                         },
                       }}
-                      onChoice={c => setEscolhas(p => [...p.filter(e => e.id !== med.id), { id: med.id, ...(c.tipo === 'marca' ? { marca: c.marca, laboratorio: c.laboratorio, produto_id: c.produto_id } : {}) }])}
+                      onChoice={c => setEscolhas(p => [...p.filter(e => e.id !== med.id), { id: med.id, ...(c.tipo === 'marca' ? { marca: c.marca, laboratorio: c.laboratorio, produto_id: c.produto_id } : { por_molecula: true }) }])}
                     />
 
                     {/* Comparador de marcas + preferência — Atualização 7 */}
@@ -296,14 +319,6 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                           marcas={med.marcas}
                           preferencia={labPref}
                         />
-                        {marcasFiltradas.length > 0 && labPref !== 'sem_preferencia' && (
-                          <div className="flex items-center gap-2">
-                            <Building2 className="w-3 h-3 text-slate-400" />
-                            <span className="text-xs text-slate-600 font-medium">
-                              {LABORATORIOS[labPref]}: {marcasFiltradas[0]?.nome_comercial}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     )}
                   </CardContent>
@@ -393,9 +408,9 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
                 <label className="text-sm font-medium text-slate-700 block mb-2">
                   Selecione o laboratório de preferência:
                 </label>
-                <Select value={labPref} onValueChange={v => setLabPref(v as LaboratoryPreference)}>
+                <Select value={labPref} onValueChange={v => mudarPreferencia(v as LaboratoryPreference)}>
                   <SelectTrigger className="w-64">
-                    <SelectValue />
+                    <SelectValue>{LABORATORIOS[labPref]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {Object.entries(LABORATORIOS).map(([value, label]) => (
@@ -408,8 +423,8 @@ export function TherapeuticPanel({ onComplete }: TherapeuticPanelProps) {
               {labPref !== 'sem_preferencia' && (
                 <div className="p-3 bg-slate-50 rounded-lg">
                   <p className="text-xs text-slate-500">
-                    As marcas do laboratório <strong>{LABORATORIOS[labPref]}</strong> serão exibidas
-                    na aba &quot;Farmacológico&quot; para cada medicamento quando disponíveis.
+                    As marcas do laboratório <strong>{LABORATORIOS[labPref]}</strong> entram
+                    nos medicamentos que você marcar, quando existirem no catálogo. Você pode trocar em cada um.
                   </p>
                 </div>
               )}

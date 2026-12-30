@@ -10,8 +10,12 @@ import { BotaoReceita } from '@/components/modules/PrescriptionPrintPreview';
 import { CancelarReceita } from '@/components/modules/CancelarReceita';
 import { documentoParaImpressao, itemDaConsulta, pacienteDaPrescricao, separarDocumentos } from '@/lib/receita';
 import { REGRAS_TIPO } from '@/lib/receita-controle';
-import { FileText, FilePlus2, Clock, RotateCw } from 'lucide-react';
+import { Copy, FileText, FilePlus2, Clock, RotateCw } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { rascunhoParaRepetir } from '@/lib/repetir-receita';
 import type { Consultation, DoseEstruturada } from '@/lib/types';
 
 const ROTULO_STATUS: Record<string, string> = { rascunho: 'Rascunho', finalizada: 'Emitida', cancelada: 'Cancelada' };
@@ -94,6 +98,7 @@ function PrescricaoRecuperadaCard({ c }: { c: Consultation }) {
                       bloqueio={p.status === 'cancelada' ? 'Prescrição cancelada ou substituída: não pode ser impressa.' : p.integridade === 'invalida' ? 'A integridade do documento não confere. Refaça a prescrição.' : null}
                     />
                   ) : <span>O servidor não tem cópia da receita deste registro.</span>}
+                  {doc && p.integridade !== 'invalida' && <RepetirReceita nome={doc.patient.nome} diagnostico={doc.patient.diagnostico} orientacoes={p.documento!.orientacoes_gerais} retorno={p.documento!.retorno} itens={doc.items} doses={p.medicamentos} />}
                   {p.status === 'finalizada' && !p.substituida_por_id && <CancelarReceita consulta={c} prescricaoId={p.id} />}
                 </div>
               );
@@ -108,25 +113,41 @@ function PrescricaoRecuperadaCard({ c }: { c: Consultation }) {
   );
 }
 
+/** Leva os medicamentos para uma receita nova na Prescrição rápida. */
+function RepetirReceita(props: Parameters<typeof rascunhoParaRepetir>[0]) {
+  const { state, dispatch } = useApp();
+  const router = useRouter();
+  return (
+    <Button variant="outline" size="sm" className="gap-1 text-xs" data-testid="repetir-receita" onClick={() => {
+      const aberto = state.rascunhoRapida as { emissao?: unknown } | undefined;   // já emitida não é trabalho a perder
+      if (aberto && !aberto.emissao && !window.confirm('Há uma prescrição rápida em preenchimento. Substituir por esta?')) return;
+      dispatch({ type: 'SAVE_QUICK_DRAFT', payload: rascunhoParaRepetir(props) });
+      router.push('/prescricao-rapida');
+    }}><Copy className="w-3 h-3" /> Repetir receita</Button>
+  );
+}
+
 export default function Prescricoes() {
   const { state, auth } = useApp();
+  const [busca, setBusca] = useState('');
+  const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   // RM-43: inclui tanto prescrições criadas NESTA sessão (`c.prescricao`,
   // objeto completo) quanto consultas históricas cujo backend confirma
   // uma prescrição real (`temPrescricaoNoBackend`) — mesmo antes do
   // detalhe ter sido carregado. Nunca inclui uma consulta sem nenhum dos
   // dois sinais (isso seria assumir prescrição onde não há confirmação).
-  const comPrescricao = state.consultations.filter(c => c.prescricao || c.temPrescricaoNoBackend);
+  const comPrescricao = state.consultations.filter(c => (c.prescricao || c.temPrescricaoNoBackend) && semAcento(c.paciente_nome).includes(semAcento(busca.trim())));
 
   return (
     <AppShell>
-      <div className="p-8">
-        <div className="flex items-center justify-between mb-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-6 h-6 text-purple-600" />
               Prescrições Emitidas
             </h1>
-            <p className="text-slate-500 text-sm mt-1">{comPrescricao.length === 1 ? '1 prescrição emitida' : `${comPrescricao.length} prescrições emitidas`}</p>
+            <p className="text-slate-500 text-sm mt-1">{comPrescricao.length === 1 ? '1 receita na lista' : `${comPrescricao.length} receitas na lista`}</p>
           </div>
           <Link href="/consulta/nova">
             <Button className="bg-blue-600 hover:bg-blue-700 gap-2">
@@ -139,6 +160,7 @@ export default function Prescricoes() {
         {/* RM-107.1.1-E2.4: prescrições finalizadas somente neste dispositivo (bloqueadas/falha/não confirmadas) — recuperação e revisão */}
         <PrescricoesLocaisPendentes />
 
+        <Input className="mb-4 max-w-md" aria-label="Buscar receita por paciente" placeholder="Buscar por nome do paciente" value={busca} onChange={e => setBusca(e.target.value)} />
         <div className="space-y-3">
           {comPrescricao.map(c => c.prescricao && !c.prescricoesRecuperadas?.some(p => p.status === 'cancelada') ? (
             <Card key={c.id} className="hover:shadow-sm transition-shadow">
@@ -168,6 +190,7 @@ export default function Prescricoes() {
                       dataEmissao={c.prescricao.data_emissao} orientacoes={c.prescricao.orientacoes_gerais} retorno={c.prescricao.retorno}
                       justificativas={c.prescricao.alertas_justificados} bloqueio={auth.cadastro?.pode_emitir === false ? CADASTRO_EM_ANALISE : null}
                     />
+                    <RepetirReceita nome={c.paciente_nome} diagnostico={c.prescricao.diagnostico} orientacoes={c.prescricao.orientacoes_gerais} retorno={c.prescricao.retorno} itens={c.prescricao.itens.map(itemDaConsulta)} doses={c.prescricao.itens.map(i => ({ molecula: i.medicamento, dose: i.dose_estruturada }))} />
                     {c.sync?.prescricao?.status === 'synced' && c.sync.prescricao.backend_id && <CancelarReceita consulta={c} prescricaoId={c.sync.prescricao.backend_id} />}
                   </div>
                 </div>
@@ -180,7 +203,7 @@ export default function Prescricoes() {
           {comPrescricao.length === 0 && (
             <div className="text-center py-16 text-slate-400">
               <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Nenhuma prescrição emitida ainda</p>
+              <p className="text-sm">{busca.trim() ? 'Nenhuma receita desse paciente entre as carregadas' : 'Nenhuma prescrição emitida ainda'}</p>
               <Link href="/consulta/nova">
                 <Button variant="outline" className="mt-4 gap-2">
                   <FilePlus2 className="w-4 h-4" />

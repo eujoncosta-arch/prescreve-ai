@@ -3523,9 +3523,19 @@ function normalizarBusca(s: string): string {
   return dobrarAcentos(s.toLowerCase());
 }
 
+const compactar = (t: string) => normalizarBusca(t).replace(/[^a-z0-9]/g, '');
+const COMPACTOS = new WeakMap<QuickDrug, string[]>();
+/** Molécula e marcas só com letras e números, calculadas uma vez por ficha (a busca roda a cada tecla). */
+function nomesCompactos(d: QuickDrug): string[] {
+  let n = COMPACTOS.get(d);
+  if (!n) COMPACTOS.set(d, n = [d.molecula, ...d.marcas.map(b => b.nome)].map(compactar));
+  return n;
+}
+
 export function searchDrugs(query: string, labPreference?: string): QuickDrug[] {
   if (!query || query.length < 2) return [];
   const q = normalizarBusca(query.trim());
+  const compacta = compactar(q.replace(/\s+(?:com|e)\s+/g, ' '));
 
   // Match apenas no início de palavras (após espaço, hífen, parêntese, + ou início de string).
   // Evita que "astro" retorne "Gastroparesia" ou "Antagonista".
@@ -3546,6 +3556,8 @@ export function searchDrugs(query: string, labPreference?: string): QuickDrug[] 
     // Molécula e nome genérico — substring livre (nomes técnicos longos)
     if (normalizarBusca(drug.molecula).includes(q)) return true;
     if (normalizarBusca(drug.nome_generico).includes(q)) return true;
+    // "sinotclav", "sinot-clav", "amoxicilina+clavulanato", "amoxicilina com clavulanato" e marcas com ® no meio do nome
+    if (compacta.length >= 4 && nomesCompactos(drug).some(n => n.includes(compacta))) return true;
     // Sinonimos — word-start (evita falsos positivos entre sinônimos similares)
     if (drug.sinonimos.some(s => wordMatch(s) || normalizarBusca(s) === q)) return true;
     // Classe — word-start (impede "astro" → "Antagonista")
@@ -3567,6 +3579,8 @@ export function searchDrugs(query: string, labPreference?: string): QuickDrug[] 
     else if (normalizarBusca(drug.molecula).includes(q)) score += 60;
     if (drug.marcas.some(b => normalizarBusca(b.nome).startsWith(q))) score += 80;
     if (drug.sinonimos.some(s => normalizarBusca(s).startsWith(q))) score += 50;
+    // "losartana" traz primeiro a losartana isolada; a associação só vem antes quando foi ela a procurada
+    if (/[+/]/.test(drug.molecula) && !/[+/]|\scom\s/.test(q)) score -= 120;
     if (labPreference && labPreference !== 'sem_preferencia') {
       if (drug.marcas.some(m => m.lab_id === labPreference)) score += 30;
     }
@@ -3687,6 +3701,8 @@ export function getPreferredConcentration(
     const liquida = brand.concentracoes.find(isConcLiquida);
     if (liquida) return liquida;
   }
+  // Adulto: a primeira da lista podia ser a suspensão (Sinot Clav abria em 400/57 mg/5 mL). Havendo sólida, ela vem antes.
+  if (idadeAnos === undefined || idadeAnos >= 18) return brand.concentracoes.find(c => !isConcLiquida(c)) ?? brand.concentracoes[0] ?? '';
   return brand.concentracoes[0] ?? '';
 }
 

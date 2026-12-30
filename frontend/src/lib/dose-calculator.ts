@@ -894,7 +894,7 @@ export function calcFullDose(
     alertas.push(`🚨 GESTAÇÃO: ${drug.uso_gestante === 'contraindicado' ? 'CONTRAINDICADO' : 'Risco potencial — avaliar'}`);
   }
   if (lactante && (drug.uso_lactante === 'contraindicado' || drug.uso_lactante === 'risco')) {
-    alertas.push(`🍼 LACTAÇÃO: ${drug.uso_lactante === 'contraindicado' ? 'CONTRAINDICADO' : 'Risco — avaliar'}`);
+    alertas.push(`${drug.uso_lactante === 'contraindicado' ? '🚨' : '🍼'} LACTAÇÃO: ${drug.uso_lactante === 'contraindicado' ? 'CONTRAINDICADO' : 'Risco — avaliar'}`);
   }
 
   // Alertas especiais relevantes

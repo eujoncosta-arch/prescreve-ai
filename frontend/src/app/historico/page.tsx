@@ -1,7 +1,8 @@
 'use client';
 
 import { AppShell } from '@/components/layout/AppShell';
-import { useApp } from '@/lib/store';
+import { consultaEmAndamento, useApp } from '@/lib/store';
+import { linkDeRetomada } from '@/components/layout/AtendimentoAberto';
 import { ClientDate } from '@/components/ui/client-date';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,12 +35,14 @@ const STATUS_ICONS: Record<string, React.ElementType> = {
   concluida: CheckCircle2,
 };
 
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export default function Historico() {
   const { state, auth, carregarMaisConsultas, carregarPrimeiraPagina } = useApp();
   const [search, setSearch] = useState('');
 
   const filtered = state.consultations.filter(c =>
-    c.paciente_nome.toLowerCase().includes(search.toLowerCase())
+    semAcento(c.paciente_nome).includes(semAcento(search.trim()))
   );
 
   // RM-44: a paginação só é relevante quando há backend real por trás da
@@ -138,6 +141,8 @@ export default function Historico() {
                           <Icon className="w-3 h-3" />
                           {STATUS_LABELS[c.status]}
                         </span>
+                        {consultaEmAndamento(c) && <Link href={linkDeRetomada(c.id)} className="text-xs font-medium text-brand underline">Continuar</Link>}
+                        {(c.prescricao || c.temPrescricaoNoBackend) && <Link href="/prescricoes" className="text-xs font-medium text-brand underline">Ver receita</Link>}
                       </div>
                     </div>
                   </CardContent>
@@ -151,14 +156,14 @@ export default function Historico() {
                 <Activity className="w-10 h-10 mx-auto mb-3 opacity-30" />
                 <p className="text-sm">
                   {search
-                    ? 'Nenhuma consulta encontrada para esta busca'
+                    ? hasNextPage && paginacaoAtiva ? 'Nenhuma entre as consultas já carregadas. Use "Carregar mais" para procurar nas anteriores.' : 'Nenhuma consulta encontrada para esta busca'
                     : 'Nenhuma consulta encontrada'}
                 </p>
               </div>
             )}
 
             {/* Paginação: carregar mais / carregando mais / fim do histórico / falha ao carregar mais */}
-            {paginacaoAtiva && !search && state.consultations.length > 0 && (
+            {paginacaoAtiva && state.consultations.length > 0 && (
               <div className="pt-4 text-center">
                 {isLoadingMore && (
                   <p className="text-xs text-slate-400 flex items-center justify-center gap-1">

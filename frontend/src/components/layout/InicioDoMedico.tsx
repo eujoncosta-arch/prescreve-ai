@@ -4,7 +4,8 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CloudOff, FilePlus2, RotateCw, Search, Zap } from 'lucide-react';
-import { consultaTemPendenciaLocal, useApp } from '@/lib/store';
+import { consultaEmAndamento, consultaTemPendenciaLocal, useApp } from '@/lib/store';
+import { linkDeRetomada } from './AtendimentoAberto';
 import { drugRepository } from '@/lib/pharma-core';
 import type { Consultation } from '@/lib/types';
 import { ClientDate } from '@/components/ui/client-date';
@@ -29,7 +30,7 @@ export function InicioDoMedico() {
   // Relógio lido só no cliente: evita divergência de hidratação (RM-52).
   const cumprimento = useSyncExternalStore(() => () => {}, saudacao, () => 'Olá');
 
-  const ativa = state.activeConsultation && state.activeConsultation.status !== 'concluida' ? state.activeConsultation : null;
+  const ativa = consultaEmAndamento(state.activeConsultation) ? state.activeConsultation : null;
   const naoEnviadas = state.consultations.filter(consultaTemPendenciaLocal);
   const recentes = state.consultations.slice(0, 6);
   const { isLoading, error, currentPage } = state.consultationsPagination;
@@ -57,7 +58,7 @@ export function InicioDoMedico() {
                 icon={ArrowRight}
                 titulo={`Consulta em andamento: ${ativa.paciente_nome || 'paciente sem nome'}`}
                 texto={ETAPA[ativa.status]}
-                href="/consulta/nova"
+                href={linkDeRetomada(ativa.id)}
                 acao="Continuar"
               />
             )}

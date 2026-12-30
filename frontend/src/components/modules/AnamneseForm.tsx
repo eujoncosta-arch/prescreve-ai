@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { Plus, Trash2, AlertTriangle, Loader2, CheckCircle } from 'lucide-react';
 import { analyzeClinical } from '@/lib/clinical-decision-support';
 import { idadeEmAnos } from '@/lib/receita';
+import { useGuardarRascunho } from '@/lib/use-rascunho';
 
 const COMORBIDADES_COMUNS = [
   'Hipertensão Arterial', 'Diabetes Mellitus Tipo 2', 'Dislipidemia', 'Obesidade',
@@ -32,11 +33,12 @@ interface AnamneseFormProps {
 }
 
 export function AnamneseForm({ onComplete }: AnamneseFormProps) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const consulta = state?.activeConsultation;
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('queixa');
 
-  const [form, setForm] = useState<Anamnesis>({
+  const [form, setForm] = useState<Anamnesis>(() => consulta?.rascunho?.anamnese ?? consulta?.anamnese ?? {
     queixa_principal: '',
     hda: '',
     hpp: '',
@@ -53,6 +55,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
     funcao_renal: {},
     funcao_hepatica: {},
   });
+  useGuardarRascunho(() => ({ anamnese: form }));
 
   const imc = form.peso && form.altura ? calcIMC(form.peso, form.altura) : null;
 
@@ -343,7 +346,7 @@ export function AnamneseForm({ onComplete }: AnamneseFormProps) {
               <div>
                 <Label className="text-xs text-slate-600">Classificação IMC</Label>
                 <div className="mt-1 h-9 px-3 border rounded-md bg-slate-50 flex items-center text-xs text-slate-600">
-                  {imc ? classifyIMC(imc) : '—'}
+                  {!imc ? '—' : form.idade !== undefined && form.idade < 18 ? 'Use a curva de crescimento' : classifyIMC(imc)}
                 </div>
               </div>
             </CardContent>

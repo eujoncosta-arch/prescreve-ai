@@ -1,15 +1,18 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { Suspense, useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { useApp } from '@/lib/store';
+import { consultaEmAndamento, useApp } from '@/lib/store';
+import type { EtapaConsulta } from '@/lib/types';
+import { ClientDate } from '@/components/ui/client-date';
 import { AnamneseForm } from '@/components/modules/AnamneseForm';
 import { DiagnosticPanel } from '@/components/modules/DiagnosticPanel';
 import { TherapeuticPanel } from '@/components/modules/TherapeuticPanel';
 import { PrescriptionPanel } from '@/components/modules/PrescriptionPanel';
 import { StatusRegistroPrescricao } from '@/components/modules/StatusRegistroPrescricao';
 import { BotaoReceita } from '@/components/modules/PrescriptionPrintPreview';
-import { itemDaConsulta, pacienteDaPrescricao } from '@/lib/receita';
+import { faltasDoMedico, itemDaConsulta, pacienteDaPrescricao } from '@/lib/receita';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +39,7 @@ import { newIdempotencyKey } from '@/lib/sync-engine';
 import type { AvaliacaoRiscoClinico, NivelRisco } from '@/lib/clinical-risk-engine';
 import { dadosQueFaltam, dimensoesAcimaDoRiscoGlobal } from '@/lib/clinical-risk-engine';
 import type { ConflitoGuideline, GrauConflito } from '@/lib/guideline-conflict-engine';
+import { chave } from '@/lib/marcas';
 import { avaliarRiscoSeguro, avaliarConflitosSeguro } from '@/lib/clinical-panel-safety';
 import {
   calcularScoresPlano, scoreGlobalPlano,
@@ -51,7 +55,7 @@ import { EVIDENCE_DB, type DiagnosticoEvidencia } from '@/lib/evidence-engine';
 // TYPES & CONSTANTS
 // ══════════════════════════════════════════════════════════════
 
-type Step = 'paciente' | 'anamnese' | 'diagnostico' | 'inteligencia' | 'terapeutico' | 'prescricao' | 'validacao' | 'concluida';
+type Step = EtapaConsulta;
 
 const STEPS: { id: Step; label: string; icon: React.ElementType; description: string }[] = [
   { id: 'paciente',     label: 'Paciente',      icon: User,          description: 'Identificação' },
@@ -121,7 +125,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
 
   // Find selected hypothesis id
   const selectedHipotese = useMemo(() =>
-    hipoteses.find(h => `${h.nome} (${h.cid10 ?? ''})` === diagnosticoSelecionado) ?? hipoteses[0],
+    hipoteses.find(h => `${h.nome} (${h.cid10 ?? ''})` === diagnosticoSelecionado) ?? (diagnosticoSelecionado ? undefined : hipoteses[0]),
     [hipoteses, diagnosticoSelecionado]
   );
   const diagnosticoId = selectedHipotese?.id ?? '';
@@ -154,7 +158,7 @@ function IntelligencePanel({ onComplete }: { onComplete: () => void }) {
   );
 
   const evidenciaDiag: DiagnosticoEvidencia | undefined = useMemo(() =>
-    EVIDENCE_DB.find(d => d.id === diagnosticoId || d.nome.toLowerCase().includes(diagnosticoId)),
+    diagnosticoId ? EVIDENCE_DB.find(d => d.id === diagnosticoId || d.nome.toLowerCase().includes(diagnosticoId)) : undefined,
     [diagnosticoId]
   );
 
@@ -630,7 +634,10 @@ function ValidacaoPanel({ onComplete }: { onComplete: (avaliadas: number) => voi
   // RM-108: avalia-se o que foi prescrito. Antes a tela pedia (e registrava) as opções não escolhidas também.
   const suggestionsRaw = consultation?.plano_terapeutico?.farmacologico;
   const escolhidas = consultation?.plano_terapeutico?.selecionados;
-  const suggestions = useMemo(() => (suggestionsRaw ?? []).filter(s => escolhidas?.some(e => e.id === s.id)), [suggestionsRaw, escolhidas]);
+  const itensEmitidos = consultation?.prescricao?.itens;
+  const suggestions = useMemo(() => (suggestionsRaw ?? []).filter(s => escolhidas?.some(e => e.id === s.id)
+    // o que foi retirado da receita não entra na avaliação
+    && (!itensEmitidos || itensEmitidos.some(i => chave(i.medicamento) === chave(s.molecula)))), [suggestionsRaw, escolhidas, itensEmitidos]);
   const hipotesesRaw = consultation?.apoio_diagnostico?.hipoteses;
   const hipoteses = useMemo(() => hipotesesRaw ?? [], [hipotesesRaw]);
   const diagnosticoSelecionado = consultation?.diagnostico_selecionado ?? '';
@@ -645,7 +652,7 @@ function ValidacaoPanel({ onComplete }: { onComplete: (avaliadas: number) => voi
   const [saved, setSaved] = useState(false);
 
   const selectedHipotese = useMemo(() =>
-    hipoteses.find(h => `${h.nome} (${h.cid10 ?? ''})` === diagnosticoSelecionado) ?? hipoteses[0],
+    hipoteses.find(h => `${h.nome} (${h.cid10 ?? ''})` === diagnosticoSelecionado) ?? (diagnosticoSelecionado ? undefined : hipoteses[0]),
     [hipoteses, diagnosticoSelecionado]
   );
   const diagnosticoId = selectedHipotese?.id ?? '';
@@ -893,17 +900,40 @@ function ValidacaoPanel({ onComplete }: { onComplete: (avaliadas: number) => voi
 // ══════════════════════════════════════════════════════════════
 
 export default function NovaConsulta() {
+  // `useSearchParams` exige um limite de Suspense na página estática.
+  return <Suspense fallback={null}><Atendimento /></Suspense>;
+}
+
+function Atendimento() {
   const { state, dispatch, auth } = useApp();
+  const retomar = useSearchParams()?.get('retomar') ?? null;
+  const abertos = state.consultations.filter(consultaEmAndamento);
+  const aRetomar = retomar ? abertos.find(c => c.id === retomar) : undefined;
   const prescricao = state.activeConsultation?.prescricao;
   const [avaliadas, setAvaliadas] = useState(0);
-  const [step, setStep] = useState<Step>('paciente');
+  const [step, setStep] = useState<Step>(aRetomar ? aRetomar.rascunho?.etapa ?? 'anamnese' : 'paciente');
   const [pacienteNome, setPacienteNome] = useState('');
-  const [consultationId, setConsultationId] = useState<string | null>(null);
+  const [consultationId, setConsultationId] = useState<string | null>(aRetomar?.id ?? null);
+
+  // A etapa fica guardada para a retomada. "Concluída" e "paciente" não são pontos de retorno.
+  useEffect(() => {
+    if (consultationId && step !== 'paciente' && step !== 'concluida') dispatch({ type: 'SAVE_DRAFT', payload: { id: consultationId, rascunho: { etapa: step } } });
+  }, [step, consultationId, dispatch]);
+
+  const retomarAtendimento = (c: (typeof abertos)[number]) => {
+    dispatch({ type: 'SET_ACTIVE_CONSULTATION', payload: c });
+    setConsultationId(c.id);
+    setStep(c.rascunho?.etapa ?? 'anamnese');
+  };
 
   // Cada etapa começa no topo; antes o médico caía no meio da tela seguinte.
   useEffect(() => { window.scrollTo?.({ top: 0 }); }, [step]);
 
   const stepIndex = STEPS.findIndex(s => s.id === step);
+  const emEdicao = step !== 'paciente' && consultaEmAndamento(state.activeConsultation);
+  const medico = state.settings.medico;
+  const faltaNoPerfil = [...faltasDoMedico(medico), ...(!medico?.endereco?.trim() ? ['endereço'] : []), ...(!medico?.telefone?.trim() ? ['telefone'] : [])];
+  const semEmissao = auth?.cadastro?.pode_emitir === false;
 
   const initConsultation = () => {
     if (!pacienteNome.trim()) return;
@@ -942,7 +972,7 @@ export default function NovaConsulta() {
           </Link>
           <ChevronRight className="w-3 h-3 text-slate-300" />
           <h1 className="text-xl font-bold text-slate-900">Nova Consulta</h1>
-          {state.activeConsultation && (
+          {step !== 'paciente' && state.activeConsultation && (
             <>
               <ChevronRight className="w-3 h-3 text-slate-300" />
               <span className="text-slate-600">{state.activeConsultation.paciente_nome}</span>
@@ -959,14 +989,14 @@ export default function NovaConsulta() {
             const Icon   = s.icon;
             return (
               <div key={s.id} className="flex-1 flex flex-col items-center relative z-10 min-w-[88px] px-1">
-                <div className={cn(
+                <button type="button" disabled={!done || !emEdicao || s.id === 'paciente'} onClick={() => setStep(s.id)} aria-label={`Voltar para ${s.label}`} className={cn(
                   'w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all',
                   done   ? 'bg-green-500 border-green-500 text-white' :
                   active ? 'bg-blue-600  border-blue-600  text-white' :
                            'bg-white     border-slate-200 text-slate-400'
                 )}>
                   {done ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-3.5 h-3.5" />}
-                </div>
+                </button>
                 <p className={cn('text-[10px] font-medium mt-1 text-center',
                   active ? 'text-blue-700' : done ? 'text-green-600' : 'text-slate-400')}>{s.label}</p>
                 <p className="hidden sm:block text-center text-[9px] text-slate-400">{s.description}</p>
@@ -974,6 +1004,31 @@ export default function NovaConsulta() {
             );
           })}
         </div>
+
+        {emEdicao && step !== 'anamnese' && (
+          <Button variant="ghost" size="sm" className="mb-3 gap-1" onClick={() => setStep(STEPS[stepIndex - 1].id)}>
+            <ArrowLeft className="w-3 h-3" /> Voltar para {STEPS[stepIndex - 1].label}
+          </Button>
+        )}
+
+        {step === 'paciente' && abertos.length > 0 && (
+          <Card className="max-w-lg mx-auto mb-4" data-testid="atendimentos-abertos">
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Continuar um atendimento aberto</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="divide-y divide-border">
+                {abertos.map(c => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 text-sm"><strong className="block truncate">{c.paciente_nome}</strong><span className="text-xs text-muted-foreground">{STEPS.find(s => s.id === (c.rascunho?.etapa ?? 'anamnese'))?.label} · <ClientDate date={c.data} /></span></span>
+                    <Button size="sm" onClick={() => retomarAtendimento(c)}>Continuar</Button>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
+        {step === 'paciente' && retomar && !aRetomar && (
+          <p role="alert" className="max-w-lg mx-auto mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Este atendimento não está mais aberto. O que foi digitado fica só na memória desta aba e se perde ao recarregar ou fechar a página.</p>
+        )}
 
         {/* ── STEP: paciente ────────────────────────────────── */}
         {step === 'paciente' && (
@@ -997,6 +1052,12 @@ export default function NovaConsulta() {
                   autoFocus
                 />
               </div>
+              {(faltaNoPerfil.length > 0 || semEmissao) && (
+                <p role="alert" data-testid="aviso-perfil" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                  {semEmissao && <>Seu cadastro ainda não foi aprovado: você pode atender, mas não emitir receita. </>}
+                  {faltaNoPerfil.length > 0 && <>Complete antes de emitir receita: {faltaNoPerfil.join(', ')}. Endereço e telefone são exigidos em antibióticos e controlados. <Link href="/configuracoes" className="underline font-medium">Abrir Configurações</Link></>}
+                </p>
+              )}
               {!auth.currentUser && (
                 <p role="alert" data-testid="aviso-sem-login" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                   Você não entrou na sua conta. Esta consulta não será guardada: ao recarregar ou fechar a página, ela se perde. <Link href="/login" className="underline font-medium">Entrar</Link>
@@ -1039,10 +1100,23 @@ export default function NovaConsulta() {
 
         {/* ── STEP: prescricao ──────────────────────────────── */}
         {step === 'prescricao' && (
-          <PrescriptionPanel onComplete={() => setStep('validacao')} />
+          <PrescriptionPanel onComplete={() => setStep('validacao')} onConcluirSemReceita={() => setStep('concluida')} />
         )}
 
         {/* ── STEP: validacao (NEW) ─────────────────────────── */}
+        {step === 'validacao' && prescricao && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4" data-testid="receita-pronta">
+            <p className="text-sm text-green-900">Receita finalizada. Você já pode imprimir; a avaliação abaixo é opcional.</p>
+            <div className="flex flex-wrap gap-2">
+              <BotaoReceita
+                patient={pacienteDaPrescricao(prescricao)} items={prescricao.itens.map(itemDaConsulta)} medico={prescricao.medico}
+                dataEmissao={prescricao.data_emissao} orientacoes={prescricao.orientacoes_gerais} retorno={prescricao.retorno}
+                justificativas={prescricao.alertas_justificados}
+              />
+              <Button variant="outline" onClick={() => { setAvaliadas(0); setStep('concluida'); }}>Pular avaliação</Button>
+            </div>
+          </div>
+        )}
         {step === 'validacao' && (
           <ValidacaoPanel onComplete={n => { setAvaliadas(n); setStep('concluida'); }} />
         )}
@@ -1055,10 +1129,12 @@ export default function NovaConsulta() {
                 <CheckCircle2 className="w-8 h-8 text-green-600" />
               </div>
               <h2 className="text-xl font-bold text-slate-900">Consulta Concluída!</h2>
-              <StatusRegistroPrescricao />   {/* RM-107.1.1-E2.3: finalizada localmente ≠ registrada no servidor */}
-              <p data-testid="resumo-validacao" className="text-xs text-slate-600">
+              {prescricao
+                ? <StatusRegistroPrescricao />   /* RM-107.1.1-E2.3: finalizada localmente ≠ registrada no servidor */
+                : <p data-testid="concluida-sem-receita" className="text-sm text-slate-600">Atendimento de <strong>{state.activeConsultation?.paciente_nome}</strong> concluído sem receita. {!auth.backendMode ? 'Ele existe só neste aparelho.' : state.activeConsultation?.sync?.consulta?.status === 'synced' ? 'Confirmado pelo servidor.' : 'Ainda não confirmado pelo servidor.'}</p>}
+              {prescricao && <p data-testid="resumo-validacao" className="text-xs text-slate-600">
                 {avaliadas > 0 ? `Você avaliou ${avaliadas} recomendação(ões) do sistema.` : 'Você não avaliou as recomendações do sistema.'}
-              </p>
+              </p>}
               {prescricao && (
                 <BotaoReceita
                   patient={pacienteDaPrescricao(prescricao)} items={prescricao.itens.map(itemDaConsulta)} medico={prescricao.medico}

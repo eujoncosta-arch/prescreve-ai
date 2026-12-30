@@ -43,8 +43,8 @@ vi.mock('react', async (importOriginal) => {
     useReducer: (...args: unknown[]) => {
       const [state, dispatch] = (actual.useReducer as (...a: unknown[]) => [unknown, (a: unknown) => void])(...args);
       if (args[0] !== appReducer) return [state, dispatch];
-      // RM-108: carregar as configurações da conta (UPDATE_SETTINGS) não é ação clínica.
-      const wrapped = (action: unknown) => { if ((action as { type?: string }).type !== 'UPDATE_SETTINGS') dispatchSpy(action); return dispatch(action); };
+      // RM-108: carregar as configurações da conta (UPDATE_SETTINGS) não é ação clínica. RM-109: guardar o rascunho em memória ao sair da tela (SAVE_QUICK_DRAFT) também não.
+      const wrapped = (action: unknown) => { if (!['UPDATE_SETTINGS', 'SAVE_QUICK_DRAFT'].includes((action as { type: string }).type)) dispatchSpy(action); return dispatch(action); };
       return [state, wrapped];
     },
   };

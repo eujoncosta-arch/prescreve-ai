@@ -239,6 +239,10 @@ export interface EscolhaTerapeutica {
   marca?: string;
   laboratorio?: string;
   produto_id?: string;
+  /** Marca trazida pela preferência de laboratório (não escolhida à mão). */
+  automatica?: boolean;
+  /** O médico pediu explicitamente pela molécula. */
+  por_molecula?: boolean;
 }
 
 /** Alerta que o médico leu e decidiu manter, com o motivo digitado por ele. */
@@ -475,6 +479,19 @@ export interface DiagnosticoEstruturado {
  */
 export type RiscoCalculado = import('./clinical-risk-engine').AvaliacaoRiscoClinico;
 
+export type EtapaConsulta = 'paciente' | 'anamnese' | 'diagnostico' | 'inteligencia' | 'terapeutico' | 'prescricao' | 'validacao' | 'concluida';
+
+export interface RascunhoConsulta {
+  etapa?: EtapaConsulta;
+  anamnese?: Anamnesis;
+  escolhas?: EscolhaTerapeutica[];
+  preferencia_laboratorio?: LaboratoryPreference;
+  prescricao?: Prescription;
+  justificativas?: Record<string, string>;
+  /** Anamnese e escolhas que geraram `prescricao`: se mudarem, os itens vindos do plano são refeitos. */
+  base?: string;
+}
+
 export interface Consultation {
   id: string;
   status: 'anamnese' | 'diagnostico' | 'terapeutico' | 'prescricao' | 'concluida';
@@ -494,6 +511,8 @@ export interface Consultation {
   seguranca?: SafetyCheck;
   prescricao?: Prescription;
   prognostico?: PrognosisData;
+  /** O que o médico já digitou e ainda não concluiu, para voltar ao mesmo ponto. Só em memória: nunca vai ao servidor nem ao armazenamento do aparelho. */
+  rascunho?: RascunhoConsulta;
   /** Estado real de persistência no backend — nunca inferido pelo estado local/UI. */
   sync?: ConsultationSync;
   /**
