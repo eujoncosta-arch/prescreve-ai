@@ -760,7 +760,7 @@ for (let i = 6; i <= 20; i++) {
 // ─── CATEGORY 15: CARDIOLOGIA (CA01–CA20) ────────────────────────────────────
 
 const cardioCasesArr: Array<{ patient: string; age: number; meds: string[]; rx: string }> = [
-  { patient:'IC-FEr avançada NYHA IV, 68 anos', age:68, meds:['sacubitril-valsartana','carvedilol','espironolactona','dapagliflozina','furosemida'], rx:'Quadrupla terapia IC-FEr: ARNI+BB+MRA+SGLT2i' },
+  { patient:'IC-FEr avançada NYHA IV, 68 anos', age:68, meds:['sacubitril-valsartana','carvedilol','espironolactona','dapagliflozina','furosemida'], rx:'Terapia quádrupla na IC-FEr (ARNI + BB + MRA + SGLT2i)' },
   { patient:'Valvulopatia aórtica grave EuroSCORE alto, 75 anos', age:75, meds:['betabloqueador','diuretico'], rx:'Indicação TAVI; betabloqueador até procedimento; evitar vasodilatadores' },
   { patient:'Cardiopatia chagásica NYHA III BCRDE, 62 anos', age:62, meds:['enalapril','carvedilol','espironolactona'], rx:'Enalapril 10 mg 2×/dia + Carvedilol 25 mg 2×/dia + Espironolactona 25 mg' },
   { patient:'HAS resistente 4 medicamentos, 55 anos', age:55, meds:['amlodipino','losartana','hidroclorotiazida','espironolactona'], rx:'Espironolactona 25 mg (4ª droga — PATHWAY-2)' },
