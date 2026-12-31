@@ -235,12 +235,18 @@ jobs:
       - name: Buscar segredos (gitleaks, versão fixa)
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # Em caso de falha, anota regra, arquivo e linha. O valor nunca aparece (--redact).
         run: |
-          leaks() { docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 "$@" --config /repo/.github/gitleaks.toml --redact --no-banner --exit-code 1; }
-          leaks dir /repo
+          set -o pipefail
+          OPCOES="--config /repo/.github/gitleaks.toml --redact --verbose --no-color --no-banner --exit-code 1"
+          avisar() {
+            grep -E '^(RuleID|File|Line|Commit):|FTL|ERR|leaks found' /tmp/segredos.txt | tr -s ' ' | sed 's/^RuleID/\nRuleID/' | paste -sd' ' | sed 's/ RuleID/\nRuleID/g' | cut -c1-300 | head -9 | sed 's/^/::error::/'
+            exit 1
+          }
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 dir /repo $OPCOES > /tmp/segredos.txt 2>&1 || avisar
           if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             docker run --rm --entrypoint sh -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 -c \
-              "git config --global --add safe.directory /repo && gitleaks git /repo --log-opts='$BASE..HEAD' --config /repo/.github/gitleaks.toml --redact --no-banner --exit-code 1"
+              "git config --global --add safe.directory /repo && gitleaks git /repo --log-opts='$BASE..HEAD' $OPCOES" > /tmp/segredos.txt 2>&1 || avisar
           fi
 
   # RM-49: gate agregador — usado como "required check" único no branch
