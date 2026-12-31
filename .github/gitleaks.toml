@@ -20,3 +20,10 @@ paths = [
   '''\.spec\.ts$''',
   '''(^|/)\.github/workflows/ci\.yml$''',
 ]
+
+# Nomes de chaves do localStorage (não são segredos) e os textos de exemplo do .env.example. O valor INTEIRO precisa ter este formato.
+[[rules.allowlists]]
+regexes = [
+  '''^prescreve_ai_[a-z_]+_v[0-9]+$''',
+  '''^troque-por-[a-z0-9-]+$''',
+]
