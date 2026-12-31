@@ -219,7 +219,7 @@ describe('RM-105.1 — palavras que contêm partes de nomes farmacológicos (fal
       nitrato: ['nitrato-fenticonazol', 'tinidazol_miconazol'],
       escitalopram: ['citalopram'],
     };
-    const ESPERADO_POR_ALVO: Record<string, number> = { ieca: 3, bra: 7, aine: 7, isrs: 6, imao: 2, nitrato: 2, escitalopram: 1, sildenafila: 1, hidroclorotiazida: 3, tramadol: 3, sacubitril: 1, litio: 1 };
+    const ESPERADO_POR_ALVO: Record<string, number> = { ieca: 4 /* RM-110: + captopril */, bra: 7, aine: 7, isrs: 6, imao: 2, nitrato: 2, escitalopram: 1, sildenafila: 1, hidroclorotiazida: 3, tramadol: 3, sacubitril: 1, litio: 1 };
     const todos = getAllDrugs();
     for (const [chave, n] of Object.entries(ESPERADO_POR_ALVO)) {
       const alvo = alvoDe(chave);
@@ -278,7 +278,9 @@ describe('RM-105.1 — identidade por ID explícito', () => {
   });
 
   it('as variantes de contexto continuam entidades independentes: cada uma resolve a si mesma, para todas as variantes da base', () => {
-    const variantes = ['prednisolona_asma', 'azitromicina_dpoc', 'fenobarbital-neonatal', 'midazolam-uti', 'amiodarona-pcr', 'tramadol-paliativo', 'fentanil-transdermico',
+    // RM-110: prednisolona_asma e azitromicina_dpoc foram unidas a prednisolona e azitromicina; o id antigo resolve para a ficha mantida.
+    expect([porIds(['prednisolona_asma']), porIds(['azitromicina_dpoc'])].map(r => r.moleculas_verificadas[0].entidade_id)).toEqual(['prednisolona', 'azitromicina']);
+    const variantes = ['fenobarbital-neonatal', 'midazolam-uti', 'amiodarona-pcr', 'tramadol-paliativo', 'fentanil-transdermico',
       'midazolam-paliativo', 'fenobarbital-paliativo', 'haloperidol-paliativo', 'lorazepam-paliativo', 'metoclopramida-paliativa', 'ondansetrona-paliativa', 'gabapentina-paliativa',
       'amitriptilina-paliativa', 'naloxona-antidoto-opioide', 'desogestrel-75mcg', 'bicarbonato-sodio-pcr'];
     for (const id of variantes) {
@@ -379,7 +381,8 @@ describe('RM-105.1 — preservação de alertas e de severidade', () => {
       const ids = baseline[d.molecula];
       if (!ids) continue;
       const esperado = ids.filter(x => !(DOC[d.molecula] ?? []).includes(x));
-      expect(idsAlertas(runSafetyCheck({ moleculas: [d.molecula], entidade_ids: [d.id] })).sort(), d.id).toEqual(esperado);
+      // RM-110: IECA/BRA/ARNI sem potássio informado ganham o aviso informativo `sraa-k-nao-informado` (testado em rm110-hipertensao); fica fora da comparação com o baseline.
+      expect(idsAlertas(runSafetyCheck({ moleculas: [d.molecula], entidade_ids: [d.id] })).filter(x => x !== 'sraa-k-nao-informado').sort(), d.id).toEqual(esperado);
       comparados++;
     }
     expect(comparados).toBeGreaterThan(300);
@@ -407,7 +410,7 @@ describe('RM-105.1 — preservação de alertas e de severidade', () => {
       const entradas = k.split('||');
       if (entradas.some(e => termosClasse.has(e.toLowerCase()))) continue;
       const esperado = aplicar106(k, ids.filter(x => !(DOC[k] ?? []).includes(x)));
-      expect(idsAlertas(runSafetyCheck({ moleculas: entradas })).sort(), k).toEqual(esperado);
+      expect(idsAlertas(runSafetyCheck({ moleculas: entradas })).filter(x => x !== 'sraa-k-nao-informado').sort(), k).toEqual(esperado);
     }
   });
 

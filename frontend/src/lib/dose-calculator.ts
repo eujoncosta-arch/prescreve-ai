@@ -781,7 +781,7 @@ export interface FullDoseInput {
   uso_lactante: string;
 }
 
-export interface PosologiaPorConcentracao { concentracoes: string[]; habitual: string; frequencias: string[]; instrucoes?: string }
+export interface PosologiaPorConcentracao { concentracoes: string[]; habitual: string; unidade?: string; frequencias: string[]; instrucoes?: string }
 
 export interface FullDoseResult {
   population: PopulationProfile;
@@ -1030,7 +1030,7 @@ export function calcFullDose(
     freqTextoCadastro = (especifica?.frequencias ?? drug.dose_adulto.frequencias)[0] ?? '';
     if (especifica) passos.push(`Posologia específica desta apresentação: ${habitual} — ${freqTextoCadastro}${especifica.instrucoes ? ` (${especifica.instrucoes})` : ''}`);
 
-    const interp = interpretarDoseAdulto(habitual, drug.dose_adulto.unidade);
+    const interp = interpretarDoseAdulto(habitual, especifica?.unidade ?? drug.dose_adulto.unidade);
     const freq = parseFrequencia(freqTextoCadastro);
     tomadasFaixa = freq.tomadasFaixa;
     if (freq.tipo === 'nao_diaria') periodicidade = 'nao_diaria';

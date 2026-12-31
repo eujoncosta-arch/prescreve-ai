@@ -60,7 +60,7 @@ export function montarLimitacoes(contexto: CoberturaContextual, alergias: Avalia
     l.push({ codigo: 'idade_formato_legado', severidade: 'informativa', descricao: LIMITACAO_IDADE_LEGADA });
   }
   if (alergias.registros.length > 0) {
-    l.push({ codigo: 'reatividade_cruzada_nao_avaliada', severidade: 'relevante', descricao: 'Reatividade cruzada entre moléculas ou classes NÃO é avaliada: nenhuma regra com fonte documentada foi cadastrada. O cruzamento de alergias é só por identidade molecular.' });
+    l.push({ codigo: 'reatividade_cruzada_nao_avaliada', severidade: 'relevante', descricao: 'Reatividade cruzada NÃO é avaliada por completo: há avisos só para alguns grupos com fonte cadastrada. A ausência de aviso não exclui reação.' });
   }
   if (alergias.registros.some(r => r.valido && r.identificacao_molecular === 'classe_farmacologica')) {
     l.push({ codigo: 'alergia_a_classe_sem_avaliacao_molecular', severidade: 'relevante', descricao: 'Há alergia registrada a uma classe farmacológica: informação relevante AINDA NÃO avaliada molecularmente.' });

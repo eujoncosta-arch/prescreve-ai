@@ -70,7 +70,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     mecanismo_acao: 'BRA bloqueia SRAA reduzindo pressão intraglomerular; iSGLT2 reduz reabsorção tubular de glicose e sódio com efeitos hemodinâmicos renais e cardíacos independentes de HbA1c',
     achados_favoraveis: [
       { texto: 'Proteinúria ≥ 300 mg/g (indicação forte de BRA)', peso: 'alto' },
-      { texto: 'TFGe 25–75 mL/min/1,73m² (faixa alvo para iSGLT2)', peso: 'alto' },
+      { texto: 'TFGe ≥ 20 mL/min/1,73m² (limite para iniciar iSGLT2; dapagliflozina ≥ 25)', peso: 'alto' },
       { texto: 'DM2 com controle glicêmico subótimo', peso: 'alto' },
       { texto: 'IC concomitante (benefício adicional do iSGLT2)', peso: 'medio' },
       { texto: 'PA sistólica > 130 mmHg não controlada', peso: 'medio' },
@@ -105,8 +105,8 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     ],
     diretrizes: [
       { sociedade: 'KDIGO', ano: 2024, titulo: 'KDIGO 2024 Clinical Practice Guideline for CKD', classe: 'I', nivel: 'A' },
-      { sociedade: 'ADA', ano: 2024, titulo: 'Standards of Care in Diabetes 2024', classe: 'I', nivel: 'A' },
-      { sociedade: 'ESC/ESH', ano: 2023, titulo: 'ESC/ESH 2023 Guidelines for Hypertension', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBD', ano: 2026, titulo: 'Diretriz SBD 2026 — Doença renal do diabetes', classe: 'I', nivel: 'A' },
+      { sociedade: 'ESH', ano: 2023, titulo: '2023 ESH Guidelines for the management of arterial hypertension', classe: 'I', nivel: 'A' },
       // RM-85: citação desatualizada ("Diretrizes Brasileiras de HAS 2023") corrigida para DBHA 2025 (RM-81).
       { sociedade: 'SBC/SBN/SBH', ano: 2025, titulo: 'Diretriz Brasileira de Hipertensão Arterial – 2025 (DBHA 2025)', classe: 'I', nivel: 'A' },
     ],
@@ -158,7 +158,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { fator: 'Síndrome metabólica concomitante', impacto: 'desfavoravel', magnitude: 'medio' },
     ],
     diretrizes: [
-      { sociedade: 'ESC/ESH', ano: 2023, titulo: 'ESC/ESH 2023 Guidelines for Hypertension', classe: 'I', nivel: 'A' },
+      { sociedade: 'ESH', ano: 2023, titulo: '2023 ESH Guidelines for the management of arterial hypertension', classe: 'I', nivel: 'A' },
       // RM-85: citação desatualizada ("Diretrizes Brasileiras de HAS 2023") corrigida para DBHA 2025 (RM-81).
       { sociedade: 'SBC/SBN/SBH', ano: 2025, titulo: 'Diretriz Brasileira de Hipertensão Arterial – 2025 (DBHA 2025)', classe: 'I', nivel: 'A' },
       { sociedade: 'JNC 8', ano: 2014, titulo: 'Evidence-Based Guideline for Management of HTN in Adults', classe: 'I', nivel: 'A' },
@@ -183,13 +183,13 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     mecanismo_acao: 'Inibição do cotransportador SGLT2 no túbulo proximal renal; natriurese osmótica, redução de pré-carga e pós-carga, cetose leve, efeitos anti-inflamatórios miocárdicos',
     achados_favoraveis: [
       { texto: 'IC-FEr com DM2 (indicação Classe I-A)', peso: 'alto' },
-      { texto: 'DRC com TFGe 25–75 (proteção renal)', peso: 'alto' },
+      { texto: 'DRC com TFGe ≥ 25 para iniciar a dapagliflozina (proteção renal)', peso: 'alto' },
       { texto: 'DM2 com evento CV prévio', peso: 'alto' },
       { texto: 'HbA1c 7,5–9% sem hipoglicemia', peso: 'medio' },
       { texto: 'Obesidade com DM2 (perda de 2–3 kg)', peso: 'medio' },
     ],
     achados_desfavoraveis: [
-      { texto: 'TFGe < 20 mL/min/1,73m²', peso: 'alto' },
+      { texto: 'TFGe < 25 mL/min/1,73m² (não iniciar dapagliflozina; se já usa, manter)', peso: 'alto' },
       { texto: 'DM1 (risco de CAD euglicêmica)', peso: 'alto' },
       { texto: 'Infecções genitais recorrentes', peso: 'medio' },
       { texto: 'Dieta muito pobre em carboidratos (< 50g/dia)', peso: 'medio' },
@@ -205,10 +205,9 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { fator: 'Síndrome metabólica não tratada', impacto: 'desfavoravel', magnitude: 'medio' },
     ],
     diretrizes: [
-      { sociedade: 'ADA', ano: 2024, titulo: 'Standards of Care in Diabetes — Pharmacologic Approaches', classe: 'I', nivel: 'A' },
       { sociedade: 'ESC', ano: 2023, titulo: 'ESC 2023 Guidelines on Diabetes and CVD', classe: 'I', nivel: 'A' },
       { sociedade: 'KDIGO', ano: 2024, titulo: 'KDIGO 2024 Guideline for CKD', classe: 'I', nivel: 'A' },
-      { sociedade: 'SBD', ano: 2023, titulo: 'Diretrizes da Sociedade Brasileira de Diabetes', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBD', ano: 2026, titulo: 'Diretriz da Sociedade Brasileira de Diabetes 2026 — Manejo do DM2', classe: 'I', nivel: 'A' },
     ],
     estudos_principais: [
       { nome: 'DECLARE-TIMI 58', ano: 2019, revista: 'NEJM', nnt: 67, descricao: 'Dapagliflozina: redução de hospitalização por IC e morte CV' },
@@ -216,7 +215,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { nome: 'DAPA-CKD', ano: 2020, revista: 'NEJM', nnt: 19, descricao: 'Dapagliflozina reduziu progressão renal em DRC com e sem DM2' },
     ],
     monitoramento: [
-      { parametro: 'HbA1c', frequencia: 'A cada 3 meses até estável', alerta: 'Meta individualizada (6,5–7,5%)' },
+      { parametro: 'HbA1c', frequencia: 'A cada 3 meses até estável', alerta: 'Meta < 7,0%; idoso com boa saúde 7,0–7,5%; idoso frágil < 8,5% (SBD 2026)' },
       { parametro: 'TFGe', frequencia: 'Após início e a cada 6 meses' },
       { parametro: 'Sinais de candidíase genital / ITU', frequencia: 'A cada consulta' },
       { parametro: 'PA e peso', frequencia: 'A cada consulta' },
@@ -254,7 +253,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { fator: 'Hipoglicemia frequente (monitorar com sulfonilureias)', impacto: 'desfavoravel', magnitude: 'medio' },
     ],
     diretrizes: [
-      { sociedade: 'ADA', ano: 2024, titulo: 'Standards of Care — Obesity and Weight Management', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBD', ano: 2026, titulo: 'Diretriz SBD 2026 — Manejo do DM2 (AR GLP-1 ou tirzepatida se IMC ≥ 30)', classe: 'I', nivel: 'A' },
       { sociedade: 'AACE', ano: 2023, titulo: 'Comprehensive Type 2 Diabetes Management Algorithm', classe: 'I', nivel: 'A' },
     ],
     estudos_principais: [
@@ -328,10 +327,10 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     cids: ['I48'],
     condicao: 'Fibrilação Atrial',
     conduta: 'Anticoagulação oral com NOAC (Apixabana, Rivaroxabana, Dabigatrana)',
-    hipotese_principal: 'Prevenção de AVC cardioembólico em FA não valvar com escore CHA₂DS₂-VASc ≥ 2',
+    hipotese_principal: 'Prevenção de AVC cardioembólico em FA não valvar com escore CHA₂DS₂-VA ≥ 2',
     mecanismo_acao: 'Inibição direta do fator Xa (apixabana, rivaroxabana) ou trombina (dabigatrana) interrompendo a cascata de coagulação sem necessidade de monitoramento do INR',
     achados_favoraveis: [
-      { texto: 'CHA₂DS₂-VASc ≥ 2 em homens ou ≥ 3 em mulheres', peso: 'alto' },
+      { texto: 'CHA₂DS₂-VA ≥ 2 (com 1 ponto, considerar caso a caso)', peso: 'alto' },
       { texto: 'FA persistente ou permanente documentada no ECG', peso: 'alto' },
       { texto: 'AVC/TIA prévio (escore ≥ 2 automaticamente)', peso: 'alto' },
       { texto: 'HAS, DM2, IC como comorbidades (aumentam escore)', peso: 'medio' },
@@ -346,7 +345,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { condicao: 'Flutter atrial', probabilidade: 'media', diferenciador: 'ECG: ondas F regulares 300/min com condução variável' },
       { condicao: 'Taquicardia atrial multifocal', probabilidade: 'baixa', diferenciador: 'Múltiplas morfologias de onda P, DPOC frequente' },
     ],
-    exames_recomendados: ['ECG 12 derivações + Holter 24h', 'Ecocardiograma transtorácico', 'TSH (excluir hipertireoidismo)', 'Função renal + eletrólitos', 'CHA₂DS₂-VASc + HAS-BLED'],
+    exames_recomendados: ['ECG 12 derivações + Holter 24h', 'Ecocardiograma transtorácico', 'TSH (excluir hipertireoidismo)', 'Função renal + eletrólitos', 'CHA₂DS₂-VA + HAS-BLED'],
     fatores_prognosticos: [
       { fator: 'Controle de FC < 80 bpm em repouso', impacto: 'favoravel', magnitude: 'medio' },
       { fator: 'Anticoagulação mantida sem interrupções', impacto: 'favoravel', magnitude: 'alto' },
@@ -355,7 +354,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     diretrizes: [
       { sociedade: 'ESC', ano: 2020, titulo: 'ESC 2020 Guidelines for Atrial Fibrillation', classe: 'I', nivel: 'A' },
       { sociedade: 'AHA/ACC', ano: 2023, titulo: 'ACC/AHA 2023 Guidelines for AF Diagnosis and Management', classe: 'I', nivel: 'A' },
-      { sociedade: 'SBC', ano: 2023, titulo: 'Diretriz Brasileira de FA 2023', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBC', ano: 2025, titulo: 'Diretriz Brasileira de Fibrilação Atrial – 2025', classe: 'I', nivel: 'A' },
     ],
     estudos_principais: [
       { nome: 'ARISTOTLE', ano: 2011, revista: 'NEJM', nnt: 167, descricao: 'Apixabana superior à Warfarina: menos AVC, hemorragias e mortalidade' },
@@ -374,7 +373,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     cids: ['E78', 'I25', 'Z82.4'],
     condicao: 'Dislipidemia de alto risco cardiovascular',
     conduta: 'Estatina de alta intensidade (Rosuvastatina 20–40mg ou Atorvastatina 40–80mg)',
-    hipotese_principal: 'Redução de LDL-c ≥ 50% para meta < 55 mg/dL em pacientes de muito alto risco (DCV aterosclerótica estabelecida)',
+    hipotese_principal: 'Redução de LDL-c ≥ 50% para meta < 50 mg/dL no muito alto risco (DCV aterosclerótica estabelecida) e < 40 mg/dL no risco extremo',
     mecanismo_acao: 'Inibição da HMG-CoA redutase hepática reduz síntese de colesterol → upregulation de receptores LDL → clearance de LDL-c plasmático. Efeitos pleiotrópicos anti-inflamatórios e estabilizadores de placa',
     achados_favoraveis: [
       { texto: 'IAM, AVC ou DCV aterosclerótica prévia (muito alto risco)', peso: 'alto' },
@@ -394,14 +393,14 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     ],
     exames_recomendados: ['Lipidograma em jejum', 'CPK basal', 'TGO/TGP', 'TSH', 'Glicemia (estatina aumenta risco DM2)', 'Score de cálcio coronário (se indicado)'],
     fatores_prognosticos: [
-      { fator: 'LDL-c < 55 mg/dL atingido', impacto: 'favoravel', magnitude: 'alto' },
+      { fator: 'LDL-c na meta (< 50 mg/dL no muito alto risco; < 40 mg/dL no extremo)', impacto: 'favoravel', magnitude: 'alto' },
       { fator: 'Redução de LDL-c ≥ 50%', impacto: 'favoravel', magnitude: 'alto' },
       { fator: 'Tabagismo ativo (aumenta risco residual)', impacto: 'desfavoravel', magnitude: 'alto' },
     ],
     diretrizes: [
       { sociedade: 'ESC/EAS', ano: 2019, titulo: 'ESC/EAS 2019 Dyslipidaemias Guidelines', classe: 'I', nivel: 'A' },
       { sociedade: 'AHA/ACC', ano: 2019, titulo: 'AHA/ACC 2019 Guideline on Cholesterol', classe: 'I', nivel: 'A' },
-      { sociedade: 'SBC', ano: 2023, titulo: 'Diretriz Brasileira de Dislipidemias 2023', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBC', ano: 2025, titulo: 'Diretriz Brasileira de Dislipidemias e Prevenção da Aterosclerose – 2025', classe: 'I', nivel: 'A' },
     ],
     estudos_principais: [
       { nome: 'CTT Meta-análise', ano: 2010, revista: 'Lancet', nnt: 50, descricao: 'Cada 39 mg/dL de redução de LDL-c reduz 22% de eventos CV maiores' },
@@ -409,7 +408,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
       { nome: 'IMPROVE-IT', ano: 2015, revista: 'NEJM', nnt: 50, descricao: 'Adição de Ezetimiba à Sinvastatina reduziu eventos em ACS' },
     ],
     monitoramento: [
-      { parametro: 'Lipidograma', frequencia: '6–8 semanas após início, depois anual', alerta: 'LDL-c meta < 55 mg/dL (muito alto risco) ou < 70 mg/dL (alto risco)' },
+      { parametro: 'Lipidograma', frequencia: '6–8 semanas após início, depois anual', alerta: 'LDL-c meta < 40 mg/dL (risco extremo), < 50 mg/dL (muito alto risco) ou < 70 mg/dL (alto risco)' },
       { parametro: 'TGO/TGP', frequencia: 'Basal e se sintomas hepáticos', alerta: 'Suspender se > 3x LSN' },
       { parametro: 'CPK', frequencia: 'Se mialgia ou fraqueza muscular', alerta: 'Suspender se > 10x LSN ou miopatia sintomática' },
       { parametro: 'Glicemia/HbA1c', frequencia: 'Anual (estatinas aumentam levemente risco de DM2)' },
@@ -447,7 +446,7 @@ export const RACIONAIS_CLINICOS: RacionalTerapeutico[] = [
     ],
     diretrizes: [
       { sociedade: 'KDIGO', ano: 2024, titulo: 'KDIGO 2024 CKD Guideline', classe: 'I', nivel: 'A' },
-      { sociedade: 'ADA', ano: 2024, titulo: 'ADA 2024 — Microvascular Complications', classe: 'I', nivel: 'A' },
+      { sociedade: 'SBD', ano: 2026, titulo: 'Diretriz SBD 2026 — Doença renal do diabetes', classe: 'I', nivel: 'A' },
     ],
     estudos_principais: [
       { nome: 'RENAAL', ano: 2001, revista: 'NEJM', nnt: 16, descricao: 'Losartana reduziu 25% progressão para DRET em DM2' },

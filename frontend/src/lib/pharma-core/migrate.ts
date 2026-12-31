@@ -13,6 +13,8 @@
 import { getAllDrugs, getATCCode } from '../pharma-database';
 import { sinonimosParaReconhecimento } from '../nomes-reconhecidos';
 import type { QuickDrug } from '../pharma-database';
+// Ids de fichas unidas: receitas salvas ainda trazem o id antigo (RM-110)
+export { idVigente } from '../pharma-database';
 import { EUROFARMA_CATALOG } from '../eurofarma-sync';
 import { getAllLabProducts } from '../lab-catalog';
 import type { ProdutoComercial } from '../types';

@@ -70,13 +70,13 @@ export const TERATOGENICITY_DB: TeratogenicityData[] = [
   },
   {
     drugId: 'labetalol',
-    drugName: 'Labetalol',
+    drugName: 'Labetalol (não disponível no Brasil)',
     categoriaFDA: 'C',
     riscoTrimestre1: 'Evitar (betabloqueio no 1T pode causar RCIU)',
     riscoTrimestre2: 'Uso justificado em HAS grave refratária',
     riscoTrimestre3: 'Monitorar: bradicardia neonatal, hipoglicemia RN',
     efeitosConhecidos: ['Bradicardia fetal', 'Hipoglicemia neonatal', 'RCIU com uso prolongado no 1T'],
-    alternativaSegura: 'Metildopa (preferível no 1T)',
+    alternativaSegura: 'Labetalol não está disponível no Brasil (DBHA 2025): usar metildopa ou nifedipino de ação prolongada',
     monitoramentoGestante: 'BCF, glicemia neonatal ao nascer',
     fontes: ['ACOG 2019'],
   },
@@ -89,7 +89,7 @@ export const TERATOGENICITY_DB: TeratogenicityData[] = [
     riscoTrimestre3: 'CONTRAINDICADO — anúria fetal, hipoplasia pulmonar, morte fetal',
     mecanismoRisco: 'Bloqueio do SRA fetal → insuficiência renal fetal → oligoâmnio → hipoplasia pulmonar',
     efeitosConhecidos: ['Oligoâmnio', 'Hipoplasia pulmonar fetal', 'Crânio fetal defeituoso', 'Anúria neonatal', 'Morte fetal'],
-    alternativaSegura: 'Metildopa, nifedipino XL, labetalol',
+    alternativaSegura: 'Metildopa, nifedipino de ação prolongada, anlodipino',
     fontes: ['FDA Teratology Advisory 2006', 'ACOG 2019'],
   },
   {
@@ -442,7 +442,7 @@ export const LACTATION_DB: LactationData[] = [
   { drugId: 'ciprofloxacino', drugName: 'Ciprofloxacino', categoriaHale: 'L3', seguranca: 'precaucao', passagemLeite: 'moderada', efeitoLactente: 'Teórico: artropatia, disbiose', alternativaSegura: 'Cefalexina, amoxicilina/clavulanato', recomendacao: 'Evitar se alternativa disponível. Se necessário: monitorar diarreia no lactente.', fontes: ['LactMed 2024'] },
   { drugId: 'doxiciclina', drugName: 'Doxiciclina', categoriaHale: 'L3', seguranca: 'precaucao', passagemLeite: 'moderada', efeitoLactente: 'Teórico: dentes (risco baixo — quelação com cálcio do leite)', recomendacao: 'Curso curto (< 3 semanas): aceitável. Uso prolongado: avaliar alternativa.', fontes: ['LactMed 2024'] },
   // Cardiovascular
-  { drugId: 'metildopa', drugName: 'Metildopa', categoriaHale: 'L2', seguranca: 'compativel', passagemLeite: 'muito baixa', recomendacao: 'Compatível com amamentação. Anti-hipertensivo preferido no puerpério.', fontes: ['LactMed 2024'] },
+  { drugId: 'metildopa', drugName: 'Metildopa', categoriaHale: 'L2', seguranca: 'compativel', passagemLeite: 'muito baixa', recomendacao: 'Compatível com amamentação, mas não é a preferida no puerpério (sintomas depressivos). Preferir nifedipino, enalapril ou captopril.', fontes: ['LactMed 2024', 'DBHA 2025', 'PCDT/MS de HAS 2025', 'Arq Bras Cardiol 2026;123(8):e20260047'] },
   { drugId: 'nifedipino', drugName: 'Nifedipino', categoriaHale: 'L2', seguranca: 'compativel', passagemLeite: 'baixa (< 5%)', recomendacao: 'Compatível com amamentação.', fontes: ['LactMed 2024'] },
   { drugId: 'captopril', drugName: 'IECA (captopril, enalapril)', categoriaHale: 'L2', seguranca: 'compativel', passagemLeite: 'muito baixa', recomendacao: 'Captopril e enalapril: compatíveis na lactação. Preferir captopril — mais estudado.', fontes: ['LactMed 2024'] },
   { drugId: 'propranolol', drugName: 'Propranolol / Betabloqueadores', categoriaHale: 'L2', seguranca: 'compativel', passagemLeite: 'baixa', efeitoLactente: 'Monitorar bradicardia', recomendacao: 'Compatível. Monitorar FC do lactente nas primeiras semanas.', fontes: ['LactMed 2024'] },
@@ -494,12 +494,15 @@ export const PRE_ECLAMPSIA_PROTOCOL: Record<string, PreEclampsiaProtocol> = {
       'Ausência de critérios de gravidade',
     ],
     tratamentoHipertensao: {
-      firstLine: 'Iniciar anti-hipertensivo se PA ≥ 160/110 mmHg',
-      alvo: 'PAS 130–155 mmHg | PAD 80–105 mmHg',
+      // RM-110: limiar 140/90 e alvo de PAD ~85 — PCDT/MS de HAS (Portaria 49/2025), ESC 2024, ISH 2026.
+      // Divergência: a DBHA 2025 admite iniciar só acima de 150–160/100–110 (recomendação fraca).
+      // Labetalol retirado: não disponível no Brasil (DBHA 2025).
+      firstLine: 'Iniciar anti-hipertensivo se PA ≥ 140/90 mmHg persistente',
+      alvo: 'PAS < 140 mmHg | PAD 80–90 mmHg (em torno de 85)',
       dosagens: [
-        { drug: 'Nifedipino XL', dose: '30–60 mg/dia VO', via: 'VO' },
-        { drug: 'Metildopa', dose: '250–500 mg 8/8h VO (máx 3 g/dia)', via: 'VO' },
-        { drug: 'Labetalol', dose: '100–200 mg 12/12h VO', via: 'VO' },
+        { drug: 'Metildopa', dose: '250 mg 8/8h VO, até 2 g/dia (máximo absoluto 3 g/dia, com risco de hipotensão postural)', via: 'VO' },
+        { drug: 'Nifedipino Retard', dose: '20 mg 12/12h VO (20–60 mg/dia)', via: 'VO' },
+        { drug: 'Anlodipino', dose: '5–10 mg/dia VO (não associar ao nifedipino)', via: 'VO' },
       ],
     },
     profilaxiaEclamsia: {
@@ -529,12 +532,11 @@ export const PRE_ECLAMPSIA_PROTOCOL: Record<string, PreEclampsiaProtocol> = {
       'Oligúria < 500 mL/24h',
     ],
     tratamentoHipertensao: {
-      firstLine: 'EMERGÊNCIA: iniciar anti-hipertensivo IV imediatamente se PA ≥ 160/110',
-      alvo: 'PAS 130–155 mmHg | PAD 80–105 mmHg (redução gradual — evitar hipotensão brusca)',
+      firstLine: 'EMERGÊNCIA: iniciar nifedipino oral ou hidralazina IV imediatamente se PA ≥ 160/110',
+      alvo: 'Reduzir 15–25%: PAS 140–150 mmHg | PAD 90–100 mmHg (evitar queda brusca)',
       dosagens: [
-        { drug: 'Hidralazina', dose: '5 mg IV lento → repetir 5 mg a cada 20 min (máx 20 mg)', via: 'IV' },
-        { drug: 'Labetalol', dose: '20 mg IV → 40 mg → 80 mg a cada 10 min (máx 300 mg total)', via: 'IV' },
-        { drug: 'Nifedipino', dose: '10 mg VO (NÃO sublingual) → repetir 10 mg em 30 min (máx 30 mg)', via: 'VO' },
+        { drug: 'Nifedipino', dose: '10 mg VO (NÃO sublingual) → repetir 10 mg a cada 20–30 min (máx 30 mg)', via: 'VO' },
+        { drug: 'Hidralazina', dose: '5 mg IV lento → repetir 5 mg a cada 20 min (máx 20 mg; DBHA 2025 limita a 15 mg, PCDT/MS e FEBRASGO 2025 admitem 30 mg)', via: 'IV' },
       ],
     },
     profilaxiaEclamsia: {
@@ -561,8 +563,7 @@ export const PRE_ECLAMPSIA_PROTOCOL: Record<string, PreEclampsiaProtocol> = {
       firstLine: 'Controle de PA imediato após controle da crise convulsiva',
       alvo: 'PAS < 160 mmHg | PAD < 110 mmHg',
       dosagens: [
-        { drug: 'Hidralazina', dose: '5 mg IV a cada 20 min', via: 'IV' },
-        { drug: 'Labetalol', dose: '20–80 mg IV a cada 10 min', via: 'IV' },
+        { drug: 'Hidralazina', dose: '5 mg IV a cada 20 min (máx 20 mg)', via: 'IV' },
       ],
     },
     profilaxiaEclamsia: {
@@ -675,12 +676,12 @@ export const CONTRACEPTIVES: ContraceptiveProfile[] = [
     desvantagens: ['Risco tromboembólico (↑ com tabagismo, obesidade)', 'Não protege contra ISTs', 'Requer uso diário regular'],
     contraindicacoes: [
       'Enxaqueca com aura (MEC 4)',
-      'Tabagismo ≥ 35 anos (MEC 4)',
+      'Tabagismo com 35 anos ou mais: ≥ 15 cigarros/dia (MEC 4); < 15 cigarros/dia (MEC 3)',
       'TVP/TEP atual ou histórico (MEC 4)',
       'HAS grave (PAS ≥ 160 ou PAD ≥ 100) (MEC 4)',
       'Cardiopatia isquêmica ou AVC (MEC 4)',
       'Amamentação < 6 semanas pós-parto (MEC 4)',
-      'Hepatite viral ativa (MEC 4)',
+      'Hepatite viral aguda ou em atividade (MEC 3 ou 4 para iniciar; 2 para continuar)',
       'Câncer de mama atual (MEC 4)',
     ],
     instrucoes: '1 comprimido/dia em horário fixo. Iniciar no 1º dia da menstruação (efeito imediato) ou Quick Start (preservativo por 7 dias). Pílula ativa × 21 dias → 7 dias pausa (monofásico) ou uso contínuo.',
@@ -693,7 +694,7 @@ export const CONTRACEPTIVES: ContraceptiveProfile[] = [
     eficacia: 'Pearl: 0,4% (uso perfeito) a 9% (uso típico)',
     vantagens: ['Segura na lactação', 'Enxaqueca sem aura com restrição a ACO', 'Sem risco tromboembólico estrogênio-dependente', 'Pode ser usada em cardiopatas'],
     desvantagens: ['Spotting irregular frequente', 'Requer uso contínuo (sem pausa)', 'Janela de horário restrita (3h — para desogestrel, 12h)'],
-    contraindicacoes: ['Câncer de mama atual (MEC 4)', 'Cirrose grave (MEC 4)', 'TVP/TEP ativo (MEC 3)'],
+    contraindicacoes: ['Câncer de mama atual (MEC 4)', 'Cirrose descompensada (MEC 3)', 'TVP/TEP ativo (MEC 3)'],
     instrucoes: 'Desogestrel 75 mcg: 1 cp/dia contínuo sem pausa. Janela de 12h. Iniciar em qualquer momento do ciclo (preservativo por 2 dias se não for no 1–5º dia).',
     retornoFertilidade: 'Imediato após pausa',
   },
@@ -734,11 +735,11 @@ export const CONTRACEPTIVES: ContraceptiveProfile[] = [
     id: 'contracep-emergencia',
     nome: 'Contracepção de Emergência (Levonorgestrel 1,5 mg)',
     tipo: 'emergência',
-    eficacia: 'Reduz gravidez em 85–89% se usada em até 72h. Eficácia ↓ após 72h (ainda válida até 120h).',
-    vantagens: ['Não requer prescrição (OTC)', 'Atrasa ou inibe ovulação (NÃO é abortiva)', 'Sem contraindicação absoluta'],
+    eficacia: 'Reduz gravidez em 85–89% se usada em até 72 h (prazo da bula). A eficácia cai com o tempo; o uso entre 72 e 120 h é fora de bula.',
+    vantagens: ['Dose única (venda sob prescrição médica, conforme a bula brasileira)', 'Atrasa ou inibe ovulação (NÃO é abortiva)', 'Sem contraindicação absoluta'],
     desvantagens: ['Não é método regular', 'Irregularidade menstrual após uso', 'Menor eficácia em peso > 75–80 kg'],
     contraindicacoes: [],
-    instrucoes: 'LNG 1,5 mg: dose única. Quanto mais precoce, mais eficaz. Usar até 120h. Peso > 75 kg: DIU de cobre é alternativa mais eficaz.',
+    instrucoes: 'LNG 1,5 mg: dose única. Quanto mais precoce, mais eficaz. Prazo da bula: 72 h; entre 72 e 120 h o uso é fora de bula. Peso > 75 kg: DIU de cobre é alternativa mais eficaz.',
     retornoFertilidade: 'Imediato',
   },
   {

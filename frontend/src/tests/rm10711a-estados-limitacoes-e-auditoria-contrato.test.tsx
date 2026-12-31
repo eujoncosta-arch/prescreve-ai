@@ -134,7 +134,8 @@ describe('RM-107.1.1-A — C-06: apresentação não interpretada e dose não aj
     }
     // RM-108: eram 266; caiu porque concentrações sem bula saíram das marcas Eurofarma e várias fichas ficaram com uma só concentração.
     // Depois subiu para 266 com as 40 fichas de pharma-database-rm108-essenciais.ts e a Aspirina Prevent (100 e 300 mg).
-    expect(n).toBe(266);
+    // RM-110: 270. Entraram fichas com mais de uma concentração (edoxabana, finerenona, clotrimazol, isoconazol, simeticona) e saíram as duplicadas unidas.
+    expect(n).toBe(270);
   });
 
   it('a limitação não decide dependência clínica: cita D10 como pendente', () => {

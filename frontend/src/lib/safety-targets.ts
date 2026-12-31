@@ -56,8 +56,10 @@ const NITRATOS = ['nitroglicerina', 'isossorbida mononitrato', 'mononitrato de i
 /** Todos os alvos usados pelas regras fixas, por chave (as chaves dos pares são as mesmas de antes — ids de alerta preservados). */
 export const ALVOS_REGRAS: Readonly<Record<string, AlvoRegra>> = Object.freeze({
   // classes cadastradas
-  ieca: classe('ieca'),
+  // RM-110: nomes declarados porque a classe cadastrada do captopril ("Inibidor da ECA (IECA)") não começa por "ieca".
+  ieca: classe('ieca', { nomes_ativos: ['captopril', 'enalapril', 'ramipril', 'perindopril', 'lisinopril', 'benazepril'] }),
   bra: classe('bra'),
+  arni: classe('arni'),
   aine: classe('aine'),
   isrs: classe('isrs'),
   imao: classe('imao'),

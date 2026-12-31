@@ -5,6 +5,9 @@
 
 import { QuickDrug } from './pharma-database';
 
+/** Alerta de classe da FDA (07/2025) para opioides em uso prolongado. */
+export const OPIOIDE_LONGO_PRAZO = '⚠ Uso prolongado: risco de dependência e overdose, maior com a dose (FDA, 07/2025). Usar a menor dose eficaz; reservar liberação prolongada para dor intensa e persistente; discutir naloxona; não reduzir rápido nem suspender de forma abrupta';
+
 export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
 
   // ══════════════════════════════════════════════════════════
@@ -48,6 +51,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Metabolizadores ultra-rápidos CYP2D6: toxicidade opioide (morfina excess); lentos: ineficácia',
       'Não há vantagem sobre morfina em baixas doses em paliativo avançado — rota para degrau 3',
       'Antídoto: naloxona (efeito opioide) — não reverte componente serotonérgico',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -95,6 +99,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Pró-fármaco: convertida a morfina por CYP2D6 (polimorfismo). Metabolizadores ultra-rápidos: toxicidade grave por acúmulo de morfina',
       'Menos previsível que morfina direta — em paliativo avançado, preferir morfina',
       'Tosse: 10–20 mg q4–6h (antitussígeno)',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -154,6 +159,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Dispneia: morfina 2,5–5 mg SC q4h alivia sem depressão respiratória em doses analgésicas',
       'Tolerância física: após 1–2 semanas — titular pela necessidade de resgates',
       'As contraindicações respiratórias são as da bula; no uso paliativo para dispneia, decisão individualizada com monitorização',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
@@ -206,6 +212,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Targin (oxicodona LP + naloxona LP): naloxona oral atua localmente no intestino → menos constipação; CONTRAINDICADA na insuficiência hepática moderada ou grave (naloxona é absorvida e pode reverter a analgesia)',
       'LP: nunca partir, mastigar ou dissolver (risco de dose dump)',
       'Menos náusea que morfina em alguns pacientes (evidência moderada)',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -256,6 +263,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
     ],
     alertas_especiais: [
       '⚠ NÃO cortar o adesivo (altera cinética de liberação)',
+      OPIOIDE_LONGO_PRAZO,
       'Retirada: meia-vida TD prolongada (~20h após remoção) — sintomas de abstinência podem surgir apenas no D2',
       'IR grave: menos de 10% é excretado inalterado pelo rim, mas a bula pede vigilância de toxicidade e redução se necessário',
       'Descarte: dobrar adesivo usado sobre si mesmo (fentanil residual) e descartar em local seguro (crianças e animais)',
@@ -301,6 +309,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Agonista PARCIAL µ: teto de efeito analgésico em altas doses — para dor muito intensa, considerar rotação para agonista pleno',
       'Naloxona é eficaz como antídoto mesmo com agonismo parcial (doses maiores podem ser necessárias)',
       'Sublingual (comprimido): alternativa para ajuste de dose',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -344,6 +353,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       'Potência SC: ~5× maior que morfina SC — atenção ao converter (erros de dose graves)',
       'Metabólito H3G: neuroexcitatório — monitorar mioclonias/agitação em IR moderada',
       'Alta concentração: vantagem em infusões SC (volume menor)',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -394,6 +404,7 @@ export const PHARMA_DB_PALLIATIVE: QuickDrug[] = [
       '⚠ ECG OBRIGATÓRIO: antes, 24–72h após início e a cada aumento de dose',
       'VANTAGEM: custo baixo, antagonismo NMDA (dor neuropática refratária), sem metabólito acumulável em IR',
       'CONVERTER APENAS COM ESPECIALISTA em cuidados paliativos ou dor',
+      OPIOIDE_LONGO_PRAZO,
     ],
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',

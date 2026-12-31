@@ -203,14 +203,48 @@ const curb65: ScoreDefinition = {
   referencia: 'Lim WS et al. Thorax. 2003;58(5):377-382.',
 };
 
-// ─── 5. CHA2DS2-VASc ─────────────────────────────────────────
+// ─── 5. CHA2DS2-VA (diretriz brasileira de FA 2025) ──────────
+
+const simNao = (pontos: number) => [{ label: 'Não', valor: 0 }, { label: 'Sim', valor: pontos }];
+
+const cha2ds2va: ScoreDefinition = {
+  id: 'cha2ds2va',
+  nome: 'Indicação de Anticoagulação na Fibrilação Atrial',
+  sigla: 'CHA₂DS₂-VA',
+  categoria: 'cardiovascular',
+  descricao: 'Escore adotado pela Diretriz Brasileira de Fibrilação Atrial de 2025 para indicar anticoagulação oral na FA não valvar. Não pontua o sexo.',
+  formula_desc: 'C=IC ou disfunção de VE(1) · H=HAS(1) · A₂=Idade≥75(2) · D=DM(1) · S₂=AVC/AIT/embolia(2) · V=Doença vascular(1) · A=Idade 65-74(1)\nMáximo: 8 pontos',
+  variaveis: [
+    { id: 'icc', label: 'Insuficiência cardíaca ou disfunção ventricular esquerda', tipo: 'boolean', opcoes: simNao(1) },
+    { id: 'has', label: 'Hipertensão arterial sistêmica', tipo: 'boolean', opcoes: simNao(1) },
+    { id: 'idade75', label: 'Idade ≥ 75 anos', tipo: 'boolean', opcoes: simNao(2) },
+    { id: 'dm', label: 'Diabetes mellitus', tipo: 'boolean', opcoes: simNao(1) },
+    { id: 'avc', label: 'AVC, AIT ou embolia sistêmica prévia', tipo: 'boolean', opcoes: simNao(2) },
+    { id: 'dcv', label: 'Doença vascular (IAM prévio, DAP, placa aórtica)', tipo: 'boolean', opcoes: simNao(1) },
+    { id: 'idade65', label: 'Idade 65–74 anos', tipo: 'boolean', opcoes: simNao(1) },
+  ],
+  // As duas faixas de idade se excluem: ≥ 75 prevalece.
+  calcular: (v) => (v.icc ?? 0) + (v.has ?? 0) + (v.dm ?? 0) + (v.avc ?? 0) + (v.dcv ?? 0) + (v.idade75 ? v.idade75 : (v.idade65 ?? 0)),
+  interpretar: (r) => {
+    if (r === 0) return { pontuacao: r, interpretacao: 'Baixo risco', risco: 'baixo', cor: 'green', conduta: 'Sem indicação de anticoagulação pelo escore.' };
+    if (r === 1) return { pontuacao: r, interpretacao: 'Risco intermediário', risco: 'moderado', cor: 'yellow', conduta: 'Considerar anticoagulação. Decisão individual: benefício, risco de sangramento, forma da FA e preferência do paciente.' };
+    return { pontuacao: r, interpretacao: 'Risco elevado', risco: 'alto', cor: 'red', conduta: 'Anticoagulação oral recomendada. Preferir DOAC à varfarina, exceto em prótese mecânica ou estenose mitral moderada a grave. Calcular HAS-BLED.' };
+  },
+  evidencia: 'Recomendação de anticoagular com escore ≥ 2: classe I, nível A. Escore 1: classe IIa, nível B. FA com miocardiopatia hipertrófica, amiloidose cardíaca ou hipertireoidismo: anticoagular independentemente do escore.',
+  diretriz: 'Diretriz Brasileira de Fibrilação Atrial 2025',
+  sociedade: 'SBC / SOBRAC',
+  ano: 2025,
+  referencia: 'Diretriz Brasileira de Fibrilação Atrial – 2025. Arq Bras Cardiol. doi:10.36660/abc.20250618.',
+};
+
+// ─── 5b. CHA2DS2-VASc (clássico) ─────────────────────────────
 
 const cha2ds2vasc: ScoreDefinition = {
   id: 'cha2ds2vasc',
-  nome: 'Risco de AVC em Fibrilação Atrial',
-  sigla: 'CHA₂DS₂-VASc',
+  nome: 'Risco de AVC em Fibrilação Atrial (escore clássico, com sexo)',
+  sigla: 'CHA₂DS₂-VASc (clássico)',
   categoria: 'cardiovascular',
-  descricao: 'Estratifica o risco de AVC e eventos tromboembólicos em pacientes com fibrilação atrial não valvar, orientando a indicação de anticoagulação oral.',
+  descricao: 'Versão anterior, que soma 1 ponto para o sexo feminino. Mantida para consulta e comparação; para indicar anticoagulação, a diretriz brasileira de 2025 usa o CHA₂DS₂-VA. Os limiares e o risco anual abaixo valem só para este escore.',
   formula_desc: 'C=ICC/FEVE<40%(1) · H=HAS(1) · A₂=Idade≥75(2) · D=DM(1) · S₂=AVC/AIT/TEE(2) · V=DCV(1) · A=Idade 65-74(1) · Sc=Sexo F(1)\nMáximo: 9 pontos',
   variaveis: [
     { id: 'icc', label: 'IC com FEVE reduzida ou FEVE < 40%', tipo: 'boolean', opcoes: [{ label: 'Não', valor: 0 }, { label: 'Sim', valor: 1 }] },
@@ -226,17 +260,17 @@ const cha2ds2vasc: ScoreDefinition = {
   interpretar: (r, v) => {
     const isFem = v?.sexoF === 1;
     // Annual stroke risk estimates: 0=0%, 1=1,3%, 2=2,2%, 3=3,2%, 4=4%, 5=6,7%, 6=9,8%, 7=9,6%, 8=12,5%, 9=15,2%
-    const strokeRisk = [0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 12.5, 15.2];
+    const strokeRisk = [0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 6.7, 15.2];
     const risco = strokeRisk[clamp(r, 0, 9)];
 
-    if (r === 0 && !isFem) return { pontuacao: r, interpretacao: `Risco muito baixo — ${risco}%/ano`, risco: 'baixo', cor: 'green', conduta: 'Anticoagulação NÃO indicada. Nenhuma intervenção tromboembólica.' };
+    if (r === 0 || (r === 1 && isFem)) return { pontuacao: r, interpretacao: `Risco muito baixo — ${risco}%/ano`, risco: 'baixo', cor: 'green', conduta: 'Anticoagulação NÃO indicada. Nenhuma intervenção tromboembólica.' };
     if ((r === 1 && !isFem) || (r <= 2 && isFem)) return { pontuacao: r, interpretacao: `Risco baixo-moderado — ~${risco}%/ano`, risco: 'moderado', cor: 'yellow', conduta: 'Anticoagulação pode ser considerada. Discussão individualizada (risco-benefício vs sangramento).' };
     return { pontuacao: r, interpretacao: `Risco elevado — ~${risco}%/ano`, risco: 'alto', cor: 'red', conduta: `Anticoagulação oral recomendada. Preferir NOAC (rivaroxabana, apixabana, dabigatrana) sobre warfarina. Calcular HAS-BLED.` };
   },
   evidencia: 'Derivado em 1.733 pacientes com FA — Lip GY et al. (2010). Validado extensivamente.',
-  diretriz: 'Diretriz Brasileira de Fibrilação Atrial — SBC 2023 / ESC 2020',
-  sociedade: 'SBC / ESC',
-  ano: 2023,
+  diretriz: 'ESC 2020 (escore clássico; substituído pelo CHA₂DS₂-VA na diretriz brasileira de 2025)',
+  sociedade: 'ESC',
+  ano: 2020,
   referencia: 'Lip GY et al. Chest. 2010;137(2):263-272.',
 };
 
@@ -264,12 +298,12 @@ const hasBled: ScoreDefinition = {
   interpretar: (r) => {
     if (r <= 2) return { pontuacao: r, interpretacao: `Risco baixo de sangramento — ~${r === 0 ? '1' : r === 1 ? '1,1' : '1,9'}%/ano`, risco: 'baixo', cor: 'green', conduta: 'Anticoagular com segurança. Monitorar fatores modificáveis regularmente.' };
     if (r === 3) return { pontuacao: r, interpretacao: 'Risco moderado — ~3,7%/ano', risco: 'moderado', cor: 'yellow', conduta: 'Anticoagular com cautela. Corrigir fatores modificáveis: controle pressórico, suspender AINEs, revisar INR.' };
-    return         { pontuacao: r, interpretacao: `Risco alto — estimado >4%/ano`, risco: 'alto', cor: 'red', conduta: `⚠ Score ≥ 3 NÃO contraindica anticoagulação se CHA₂DS₂-VASc ≥ 2. Identificar e corrigir fatores modificáveis (H, A parcial, L, D). Discutir com paciente.` };
+    return         { pontuacao: r, interpretacao: `Risco alto — estimado >4%/ano`, risco: 'alto', cor: 'red', conduta: `⚠ Score ≥ 3 NÃO contraindica anticoagulação se CHA₂DS₂-VA ≥ 2. Identificar e corrigir fatores modificáveis (H, A parcial, L, D). Discutir com paciente.` };
   },
   evidencia: 'Derivado em 3.978 pacientes europeus com FA (EuroHeart Survey) — Pisters R et al. (2010)',
-  diretriz: 'ESC 2020 AF Guidelines / SBC 2023 FA',
-  sociedade: 'ESC / SBC',
-  ano: 2023,
+  diretriz: 'Diretriz Brasileira de Fibrilação Atrial 2025',
+  sociedade: 'SBC / SOBRAC',
+  ano: 2025,
   referencia: 'Pisters R et al. Chest. 2010;138(5):1093-1100.',
 };
 
@@ -554,6 +588,7 @@ export const SCORES: ScoreDefinition[] = [
   cockcroftGault,
   ckdEpi,
   riscoCV,
+  cha2ds2va,
   cha2ds2vasc,
   hasBled,
   curb65,

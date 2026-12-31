@@ -206,7 +206,7 @@ export function gerarExplanacao(
       }
     }
     if (temComorbidade(anamnese, 'fibrilação atrial', 'fa ', 'flutter')) {
-      achados.push({ texto: 'Fibrilação atrial — relevante para decisão de anticoagulação (calcular CHA₂DS₂-VASc)', fonte: 'comorbidade', tipo: 'neutro' });
+      achados.push({ texto: 'Fibrilação atrial — relevante para decisão de anticoagulação (calcular CHA₂DS₂-VA)', fonte: 'comorbidade', tipo: 'neutro' });
     }
     if (temComorbidade(anamnese, 'dislipidemia', 'hipercolesterol', 'hipertriglicerid')) {
       if (ind.includes('dislipid') || ind.includes('ldl') || ind.includes('colesterol')) {

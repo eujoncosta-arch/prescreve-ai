@@ -67,7 +67,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     alertas_especiais: [
       'NÃO interromper abruptamente — desmame gradual (rebote/isquemia)',
       'Hidrofílico com excreção renal — ajustar na DRC (acúmulo)',
-      'Gestação: associado a restrição de crescimento intrauterino — evitar; preferir metildopa/labetalol',
+      'Gestação: associado a restrição de crescimento intrauterino — evitar; preferir metildopa ou nifedipino de ação prolongada',
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
@@ -84,7 +84,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'ramipril',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — IECA 1a linha (Classe I)', 'ESC 2021 IC — IECA pilar (Classe I-A)', 'Estudo HOPE'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — IECA 1ª linha (Classe I-A)', 'Diretriz Brasileira de Insuficiência Cardíaca 2026 — IECA na IC com FE reduzida (forte, certeza alta)', 'Estudo HOPE'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Ramipril',
@@ -152,7 +152,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'perindopril',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — IECA 1a linha (Classe I)', 'Estudo EUROPA/ADVANCE'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — IECA 1ª linha (Classe I-A)', 'Estudo EUROPA/ADVANCE'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Perindopril',
@@ -220,7 +220,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'telmisartana',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — BRA 1a linha (Classe I)', 'Estudo ONTARGET'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — BRA 1ª linha (Classe I-A)', 'Estudo ONTARGET'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Telmisartana',
@@ -255,7 +255,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     contraindicacoes_rapidas: [
       'Gravidez (2º e 3º trimestres)',
       'Uso concomitante com IECA (duplo SRAA)',
-      'Hipercalemia grave',
+      'Hipercalemia (K+ > 5,5 mEq/L)',
       'Colestase e obstrução biliar',
       'Insuficiência hepática grave',
       'Uso com alisquireno em diabetes ou TFG < 60',
@@ -272,6 +272,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       'Vantagem: sem tosse (diferente dos IECAs)',
       'ONTARGET: igual ao ramipril em DCV estabelecida; combinação IECA+BRA → mais eventos adversos, sem benefício adicional',
       'Metabolismo hepático (CYP nenhum — excreção biliar) — vantagem em insuficiência renal leve-moderada',
+      'Angioedema intestinal (raro): dor abdominal, náusea, vômito e diarreia — suspender e acompanhar até resolver (EMA/PRAC 2024)',
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -287,7 +288,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'sacubitril_valsartana',
-    guidelines_referencia: ['ESC 2021 IC — ARNI substitui IECA na IC-FEr (Classe I-B)', 'PARADIGM-HF'],
+    guidelines_referencia: ['Diretriz Brasileira de Insuficiência Cardíaca 2026 — substituir IECA/BRA na IC com FE reduzida ainda sintomática (forte, certeza moderada); início sem IECA prévio (fraca, certeza baixa)', 'PARADIGM-HF'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -432,7 +433,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'nifedipino',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — BCC di-hidropiridinico 1a linha (Classe I)'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — BCC di-hidropiridínico 1ª linha (Classe I-A)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Nifedipino',
@@ -441,7 +442,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     categoria: 'antihipertensivo',
     classe: 'BCC',
     subclasse: 'Di-hidropiridínico — ação predominante vascular',
-    indicacoes_principais: ['HAS', 'Angina estável', 'Fenômeno de Raynaud', 'Crise hipertensiva em gestante (VO)', 'HAS na gestação (2ª linha após metildopa)'],
+    indicacoes_principais: ['HAS', 'Angina estável', 'Fenômeno de Raynaud', 'Crise hipertensiva em gestante (VO)', 'HAS na gestação (1ª linha, em forma de ação prolongada, ao lado da metildopa)'],
     dose_adulto: {
       habitual: '30 mg 1x/dia (LP)',
       min: '10 mg 2x/dia',
@@ -453,6 +454,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     },
     esquemas: [
       { rotulo: 'Oros (LP), HAS ou angina', via: 'VO', habitual: '30 mg', max: '120 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Engolir inteiro. Aumentar gradualmente.', fonte: 'https://consultaremedios.com.br/adalat-oros/bula' },
+      { rotulo: 'Hipertensão na gestação, comprimido Retard (não é Oros)', via: 'VO', habitual: '20 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Engolir inteiro; nunca sublingual. A FEBRASGO 2025 admite até 120 mg/dia. Antes de 20 semanas, a bula do Adalat contraindica, e o PCDT/MS 2025 repete essa contraindicação; DBHA e FEBRASGO 2025 não trazem a restrição.', fonte: 'https://docs.bvsalud.org/biblioref/2025/09/1612584/femina-2025-532-117-123.pdf' },
       { rotulo: 'Cápsula 10 mg de ação imediata', via: 'VO', habitual: '10 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['3x/dia'], instrucoes: 'Não usar para controle crônico da HAS.', fonte: 'https://consultaremedios.com.br/adalat/bula' },
     ],
     ajuste_renal: {
@@ -469,7 +471,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       'Angina instável (sem associação com betabloqueador)',
       'Estenose aórtica grave',
       'Uso de rifampicina',
-      'Antes da 20ª semana de gestação (bula Adalat)',
+      'Antes da 20ª semana de gestação (bula Adalat, repetida no PCDT/MS 2025; DBHA e FEBRASGO 2025 não trazem essa restrição — decisão do médico)',
       'Bolsa de Kock (Oros)',
       'IAM nas últimas 4 semanas (cápsula de ação imediata)',
     ],
@@ -484,7 +486,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       'Edema de tornozelo por vasodilatação capilar — não é IC: não responde a diuréticos; responde a redução de dose ou troca para outro BCC',
       'Gestação: fármaco de escolha para crises hipertensivas (10–20 mg VO)',
       'Rubor facial e cefaleia pulsátil são comuns no início do tratamento — geralmente regridem',
-      'Bula Adalat contraindica antes da 20ª semana e na amamentação; após a 20ª semana, avaliar risco e benefício',
+      'Bula Adalat contraindica antes da 20ª semana e na amamentação; após a 20ª semana, avaliar risco e benefício. DBHA 2025 indica a forma de ação prolongada na gestação e na amamentação, sem essas restrições; o PCDT/MS 2025 a recomenda na gestação e no puerpério, mas repete as contraindicações da bula',
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
@@ -496,7 +498,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'diltiazem',
-    guidelines_referencia: ['ESC FA — controle de frequencia (BCC nao di-hidropiridinico) (Classe I)'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — controle de frequência; não usar na disfunção sistólica'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     molecula: 'Diltiazem',
@@ -562,7 +564,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'verapamil',
-    guidelines_referencia: ['ESC FA — controle de frequencia (Classe I)', 'Angina/arritmia'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — controle de frequência; não usar na disfunção sistólica', 'Angina/arritmia'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     molecula: 'Verapamil',
@@ -631,7 +633,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'clortalidona',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — tiazidico-simile 1a linha (Classe I)', 'SHEP/ALLHAT'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — tiazídico-símile 1ª linha (Classe I-A)', 'SHEP/ALLHAT'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Clortalidona',
@@ -694,7 +696,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'indapamida',
-    guidelines_referencia: ['ESC/ESH 2023 HAS — tiazidico-simile 1a linha (Classe I)', 'HYVET'],
+    guidelines_referencia: ['DBHA 2025 — tratamento inicial da HA', 'ESC 2024 HAS — tiazídico-símile 1ª linha (Classe I-A)', 'HYVET'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Indapamida',
@@ -758,7 +760,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'eplerenona',
-    guidelines_referencia: ['ESC 2021 IC — ARM na IC-FEr (Classe I-A)', 'EMPHASIS-HF'],
+    guidelines_referencia: ['Diretriz Brasileira de Insuficiência Cardíaca 2026 — antagonista mineralocorticoide na IC com FE reduzida (forte, certeza alta)', 'EMPHASIS-HF'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -897,7 +899,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'digoxina',
-    guidelines_referencia: ['ESC 2021 IC — controle sintomatico/frequencia (Classe IIa/IIb)', 'ESC FA — controle de FC'],
+    guidelines_referencia: ['Diretriz Brasileira de Insuficiência Cardíaca 2026 — baixa dose na IC com FE reduzida sintomática e já otimizada (forte, certeza moderada); nível sérico alvo 0,5–0,9 ng/mL; não retirar de rotina em paciente estável', 'Diretriz Brasileira de Fibrilação Atrial 2025 — controle de frequência'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'IIa',
     molecula: 'Digoxina',
@@ -967,7 +969,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'varfarina',
-    guidelines_referencia: ['ESC 2020 FA — AVK quando DOAC contraindicado (valva mecanica/estenose mitral) (Classe I)'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — varfarina na prótese valvar mecânica (I-A) e na estenose mitral moderada a grave (I-B)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Varfarina',
@@ -1042,7 +1044,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'apixabana',
-    guidelines_referencia: ['ESC 2020 FA — DOAC preferivel a varfarina na FA nao-valvar (Classe I-A)', 'ARISTOTLE'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — DOAC preferível à varfarina na FA não valvar (Classe I-A)', 'ARISTOTLE'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -1063,12 +1065,13 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       instrucoes: 'FA: 5 mg 2x/dia padrão; reduzir para 2,5 mg 2x/dia se ≥ 2 dos critérios: idade ≥ 80a, peso ≤ 60kg, Cr ≥ 1,5 mg/dL. TEP/TVP: 10 mg 2x/dia × 7 dias, depois 5 mg 2x/dia. Prevenção de TEV recorrente, após pelo menos 6 meses de tratamento: 2,5 mg 2x/dia. Artroplastia de quadril/joelho: 2,5 mg 2x/dia.',
     },
     esquemas: [
-      { rotulo: 'FA não valvar', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'FA não valvar', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
       { rotulo: 'FA com ≥ 2 critérios de redução', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], instrucoes: 'Critérios: idade ≥ 80 anos, peso ≤ 60 kg, creatinina ≥ 1,5 mg/dL.', fonte: 'https://consultaremedios.com.br/eliquis/bula' },
-      { rotulo: 'TVP/EP, primeiros 7 dias', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
-      { rotulo: 'TVP/EP, após 7 dias', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
-      { rotulo: 'Prevenção de TEV recorrente (após ≥ 6 meses)', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
-      { rotulo: 'Profilaxia em artroplastia', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'FA com ClCr 15–29', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', clcr: [15, 30], frequencias: ['2x/dia'], instrucoes: 'Dose reduzida só pelo ClCr (bula europeia). Cautela: maior risco de sangramento.', fonte: 'https://www.ema.europa.eu/en/documents/product-information/eliquis-epar-product-information_en.pdf' },
+      { rotulo: 'TVP/EP, primeiros 7 dias', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'TVP/EP, após 7 dias', via: 'VO', habitual: '5 mg', max: '10 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'Prevenção de TEV recorrente (após ≥ 6 meses)', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
+      { rotulo: 'Profilaxia em artroplastia', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/eliquis/bula' },
     ],
     ajuste_renal: {
       normal: '5 mg 2x/dia',
@@ -1105,7 +1108,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'rivaroxabana',
-    guidelines_referencia: ['ESC 2020 FA — DOAC preferível à varfarina na FA não-valvar (Classe I)', 'ROCKET-AF'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — DOAC preferível à varfarina na FA não valvar (Classe I-A)', 'ROCKET-AF'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -1127,18 +1130,18 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
     },
     esquemas: [
       { rotulo: 'FA não valvar (ClCr ≥ 50)', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', clcr: [50, null], frequencias: ['1x/dia'], instrucoes: 'Com alimento.', fonte: 'https://consultaremedios.com.br/xarelto/bula' },
-      { rotulo: 'FA com ClCr < 50–30', via: 'VO', habitual: '15 mg', max: '15 mg/dia', unidade: 'mg', clcr: [30, 50], frequencias: ['1x/dia'], instrucoes: 'Com alimento.', fonte: 'https://consultaremedios.com.br/xarelto/bula' },
-      { rotulo: 'TVP/EP, primeiros 21 dias', via: 'VO', habitual: '15 mg', max: '30 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Com alimento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
-      { rotulo: 'TVP/EP, a partir do 22º dia', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com alimento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
-      { rotulo: 'Prevenção de TEV recorrente (após ≥ 6 meses)', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: '20 mg quando o risco de recorrência superar o de sangramento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
-      { rotulo: 'Profilaxia em artroplastia', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Iniciar 6–10 h após a cirurgia. Quadril: 5 semanas; joelho: 2 semanas.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
+      { rotulo: 'FA com ClCr 15–49', via: 'VO', habitual: '15 mg', max: '15 mg/dia', unidade: 'mg', clcr: [15, 50], frequencias: ['1x/dia'], instrucoes: 'Com alimento. ClCr 15–29: usar com cautela (dados clínicos limitados, maior exposição). Não recomendado com ClCr < 15 mL/min.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
+      { rotulo: 'TVP/EP, primeiros 21 dias', via: 'VO', habitual: '15 mg', max: '30 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['2x/dia'], instrucoes: 'Com alimento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
+      { rotulo: 'TVP/EP, a partir do 22º dia', via: 'VO', habitual: '20 mg', max: '20 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['1x/dia'], instrucoes: 'Com alimento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
+      { rotulo: 'Prevenção de TEV recorrente (após ≥ 6 meses)', via: 'VO', habitual: '10 mg', max: '20 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['1x/dia'], instrucoes: '20 mg quando o risco de recorrência superar o de sangramento.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
+      { rotulo: 'Profilaxia em artroplastia', via: 'VO', habitual: '10 mg', max: '10 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['1x/dia'], instrucoes: 'Iniciar 6–10 h após a cirurgia. Quadril: 5 semanas; joelho: 2 semanas.', fonte: 'Genéricos Eurofarma__bula-produtosprodutos-rivaroxabana-profissional.txt' },
       { rotulo: 'DAC/DAP, com AAS 100 mg/dia', via: 'VO', habitual: '2,5 mg', max: '5 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], fonte: 'https://consultaremedios.com.br/xarelto/bula' },
     ],
     ajuste_renal: {
       normal: '20 mg 1x/dia com jantar',
       tfg_60_30: 'FA: ClCr ≥ 50 = 20 mg/dia; ClCr < 50–30 = 15 mg/dia. TEV: 15 mg 2x/dia por 21 dias, depois 20 mg (considerar 15 mg se ClCr < 50 e alto risco de sangramento)',
       tfg_30_15: 'Cautela. FA: 15 mg 1x/dia. TEV: 15 mg 2x/dia por 21 dias; depois considerar 15 mg 1x/dia se alto risco de sangramento',
-      tfg_lt_15: 'Contraindicado para FA',
+      tfg_lt_15: 'Não recomendado com ClCr < 15 mL/min (todas as indicações)',
       dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela — coagulopatia aumenta risco', child_c: 'Contraindicado' },
@@ -1162,8 +1165,74 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
   },
 
   {
+    id: 'edoxabana',
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — DOAC preferível à varfarina na FA não valvar (Classe I-A)', 'ENGAGE AF-TIMI 48', 'Hokusai-VTE'],
+    nivel_evidencia: 'A',
+    grau_recomendacao: 'I',
+    uso_pediatrico: 'nao_aplicavel',
+    molecula: 'Edoxabana',
+    nome_generico: 'Edoxabana',
+    sinonimos: ['lixiana', 'edoxaban', 'doac', 'fator xa', 'anticoagulante oral direto'],
+    categoria: 'cardiovascular',
+    classe: 'Anticoagulante',
+    subclasse: 'DOAC — Inibidor direto do Fator Xa',
+    indicacoes_principais: ['FA não valvar (redução de AVC e embolia sistêmica)', 'TVP/EP: tratamento, após heparina inicial', 'Prevenção de recorrência de TVP/EP'],
+    dose_adulto: {
+      habitual: '60 mg 1x/dia',
+      min: '30 mg 1x/dia',
+      max: '60 mg/dia',
+      unidade: 'mg',
+      via: 'VO',
+      frequencias: ['1x/dia'],
+      instrucoes: 'Com ou sem alimento. TVP/EP: iniciar após pelo menos 5 dias de anticoagulante parenteral, sem uso simultâneo. Reduzir para 30 mg 1x/dia se houver 1 ou mais: ClCr 15–50 mL/min, peso ≤ 60 kg ou inibidor da P-gp, exceto amiodarona.',
+    },
+    esquemas: [
+      { rotulo: 'FA não valvar (ClCr > 50)', via: 'VO', habitual: '60 mg', max: '60 mg/dia', unidade: 'mg', clcr: [50.01, null], frequencias: ['1x/dia'], instrucoes: 'Se peso ≤ 60 kg ou inibidor da P-gp (exceto amiodarona), usar 30 mg. ClCr ≥ 80: tendência a menor eficácia que a varfarina; avaliar individualmente.', fonte: 'https://daiichisankyo.com.br/wp-content/uploads/2024/06/Bula_Profissional_Lixiana.pdf' },
+      { rotulo: 'FA com ≥ 1 critério de redução', via: 'VO', habitual: '30 mg', max: '30 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['1x/dia'], instrucoes: 'Critérios: ClCr 15–50 mL/min, peso ≤ 60 kg ou inibidor da P-gp (exceto amiodarona).', fonte: 'https://daiichisankyo.com.br/wp-content/uploads/2024/06/Bula_Profissional_Lixiana.pdf' },
+      { rotulo: 'TVP/EP, após heparina inicial (≥ 5 dias)', via: 'VO', habitual: '60 mg', max: '60 mg/dia', unidade: 'mg', clcr: [50.01, null], frequencias: ['1x/dia'], instrucoes: 'Não iniciar sem anticoagulação parenteral prévia; não usar junto com ela.', fonte: 'https://daiichisankyo.com.br/wp-content/uploads/2024/06/Bula_Profissional_Lixiana.pdf' },
+      { rotulo: 'TVP/EP com ≥ 1 critério de redução', via: 'VO', habitual: '30 mg', max: '30 mg/dia', unidade: 'mg', clcr: [15, null], frequencias: ['1x/dia'], instrucoes: 'Após ≥ 5 dias de anticoagulante parenteral. Critérios: ClCr 15–50 mL/min, peso ≤ 60 kg ou inibidor da P-gp (exceto amiodarona).', fonte: 'https://daiichisankyo.com.br/wp-content/uploads/2024/06/Bula_Profissional_Lixiana.pdf' },
+    ],
+    ajuste_renal: {
+      normal: '60 mg 1x/dia. FA com ClCr ≥ 80: tendência a menor eficácia; avaliar individualmente',
+      tfg_60_30: 'ClCr > 50: 60 mg 1x/dia; ClCr ≤ 50: 30 mg 1x/dia',
+      tfg_30_15: '30 mg 1x/dia',
+      tfg_lt_15: 'Não recomendado com ClCr < 15 ou em diálise',
+      dialisavel: false,
+    },
+    ajuste_hepatico: { child_a: 'Sem ajuste; cautela se ALT/AST > 2x ou bilirrubina ≥ 1,5x o limite', child_b: 'Sem ajuste; cautela', child_c: 'Não recomendado' },
+    contraindicacoes_rapidas: [
+      'Sangramento ativo clinicamente significativo',
+      'Hepatopatia com coagulopatia e risco de sangramento',
+      'Hipersensibilidade',
+      'Prótese valvar mecânica ou estenose mitral moderada a grave (não recomendado)',
+      'Síndrome antifosfolípide, sobretudo triplo-positiva (não recomendado)',
+      'ClCr < 15 mL/min ou diálise (não recomendado)',
+    ],
+    interacoes_importantes: [
+      { com: 'Ciclosporina, dronedarona, eritromicina, cetoconazol', severidade: 'grave', descricao: 'Aumentam a exposição (P-gp): reduzir para 30 mg 1x/dia' },
+      { com: 'Verapamil, quinidina', severidade: 'moderada', descricao: 'Bula brasileira: reduzir para 30 mg. Bula europeia e diretriz brasileira de 2025: sem redução' },
+      { com: 'Rifampicina', severidade: 'grave', descricao: 'Reduz a exposição: evitar' },
+      { com: 'Outros anticoagulantes', severidade: 'grave', descricao: 'Não associar (risco de sangramento)' },
+      { com: 'AAS, antiplaquetários, AINEs, ISRS/IRSN', severidade: 'moderada', descricao: 'Risco hemorrágico aditivo; AINE crônico não recomendado' },
+    ],
+    alertas_especiais: [
+      'TVP/EP: exige anticoagulação parenteral prévia (≥ 5 dias)',
+      'Suspender pelo menos 24 h antes de procedimento',
+      'Cateter neuroaxial: retirar no mínimo 12 h após a última dose; próxima dose no mínimo 2 h após a retirada',
+      'Troca da varfarina: iniciar com INR ≤ 2,5',
+      'Comprimido de 15 mg: só para transição para varfarina de quem usa 30 mg',
+      'Calcular o ClCr antes de iniciar',
+    ],
+    uso_gestante: 'contraindicado',
+    uso_lactante: 'contraindicado',
+    marcas: [
+      { nome: 'Lixiana®', laboratorio: 'Daiichi Sankyo', concentracoes: ['15 mg', '30 mg', '60 mg'], formas: ['Comprimido revestido'] },
+    ],
+  },
+
+  {
     id: 'dabigatrana',
-    guidelines_referencia: ['ESC 2020 FA — DOAC preferivel a varfarina na FA nao-valvar (Classe I-A)', 'RE-LY'],
+    guidelines_referencia: ['Diretriz Brasileira de Fibrilação Atrial 2025 — DOAC preferível à varfarina na FA não valvar (Classe I-A)', 'RE-LY'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -1231,7 +1300,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'clopidogrel',
-    guidelines_referencia: ['ESC SCA — dupla antiagregação (DAPT) (Classe I)', 'Estudo CURE'],
+    guidelines_referencia: ['Diretriz SBC de Angina Instável e IAM sem Supra 2021 — dupla antiagregação por 12 meses; ticagrelor de preferência ao clopidogrel', 'Estudo CURE'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Clopidogrel',
@@ -1290,7 +1359,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'ticagrelor',
-    guidelines_referencia: ['ESC SCA — dupla antiagregacao (DAPT) (Classe I-B)', 'PLATO'],
+    guidelines_referencia: ['Diretriz SBC de Angina Instável e IAM sem Supra 2021 — dupla antiagregação por 12 meses; ticagrelor de preferência ao clopidogrel', 'PLATO'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -1358,7 +1427,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'ezetimiba',
-    guidelines_referencia: ['ESC/EAS 2019 Dislipidemias — associacao a estatina (Classe I-B)', 'IMPROVE-IT'],
+    guidelines_referencia: ['Diretriz Brasileira de Dislipidemias 2025 — associada à estatina de alta intensidade desde o início em risco alto, muito alto ou extremo', 'IMPROVE-IT'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     molecula: 'Ezetimiba',
@@ -1410,7 +1479,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'fenofibrato',
-    guidelines_referencia: ['ESC/EAS 2019 Dislipidemias — hipertrigliceridemia grave (Classe IIb)'],
+    guidelines_referencia: ['Diretriz Brasileira de Dislipidemias 2025 — fibrato se triglicérides ≥ 500 mg/dL persistentes, para reduzir risco de pancreatite'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'IIb',
     uso_pediatrico: 'nao_aplicavel',
@@ -1586,7 +1655,7 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
 
   {
     id: 'ivabradina',
-    guidelines_referencia: ['ESC 2021 IC — FC >= 70 em ritmo sinusal (Classe IIa)', 'SHIFT'],
+    guidelines_referencia: ['Diretriz Brasileira de Insuficiência Cardíaca 2026 — FEVE < 35%, ritmo sinusal, FC ≥ 70 bpm, com betabloqueador em dose máxima tolerada (forte, certeza moderada)', 'SHIFT'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'IIa',
     uso_pediatrico: 'nao_aplicavel',
@@ -1705,14 +1774,14 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       child_b: 'Não recomendado em insuficiência hepática (bula)',
       child_c: 'Não recomendado em insuficiência hepática (bula); tiazídico pode precipitar coma hepático',
     },
-    contraindicacoes_rapidas: ['Gravidez', 'Anúria', 'Hipersensibilidade a sulfonamidas (hidroclorotiazida)', 'Uso concomitante de alisquireno em DM/DRC'],
+    contraindicacoes_rapidas: ['Gravidez', 'Anúria', 'Potássio acima de 5,5 mEq/L', 'Hipersensibilidade a sulfonamidas (hidroclorotiazida)', 'Uso concomitante de alisquireno em DM/DRC'],
     interacoes_importantes: [
       { com: 'AINEs', severidade: 'moderada', descricao: 'Reduzem o efeito anti-hipertensivo de ambos os componentes' },
       { com: 'Poupadores de potássio/suplementos de K+', severidade: 'moderada', descricao: 'Risco de hipercalemia pelo componente BRA (contrapõe a hipocalemia do tiazídico — monitorar K+)' },
       { com: 'Lítio', severidade: 'grave', descricao: 'Aumento de litemia — risco de toxicidade' },
       { com: 'Digitálicos', severidade: 'moderada', descricao: 'Hipocalemia pelo componente tiazídico pode potencializar toxicidade digitálica' },
     ],
-    alertas_especiais: ['Monitorar eletrólitos (K+, Na+) e função renal periodicamente', 'Risco de hipotensão em pacientes hipovolêmicos/depletados de sódio', 'Iniciar pela menor apresentação disponível, nunca pela maior'],
+    alertas_especiais: ['Monitorar eletrólitos (K+, Na+) e função renal periodicamente', 'Risco de hipotensão em pacientes hipovolêmicos/depletados de sódio', 'Iniciar pela menor apresentação disponível, nunca pela maior', 'Angioedema intestinal (raro): dor abdominal, náusea, vômito e diarreia — suspender e acompanhar até resolver (bula Zart H)', 'Câncer de pele não melanoma: risco aumentado com hidroclorotiazida — orientar proteção solar e rever o uso em quem já teve (bula Zart H)'],
     uso_gestante: 'contraindicado', uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Zart H®', laboratorio: 'Eurofarma', concentracoes: ['50/12,5 mg', '100/25 mg'], formas: ['Comprimido revestido'], lab_id: 'eurofarma' },
@@ -1759,14 +1828,14 @@ export const PHARMA_DB_CARDIO: QuickDrug[] = [
       child_b: 'Cautela — iniciar pela menor apresentação (20/12,5 mg)',
       child_c: 'Evitar — componente tiazídico pode precipitar coma hepático em alterações do equilíbrio hidroeletrolítico',
     },
-    contraindicacoes_rapidas: ['Gravidez (especialmente 2º/3º trimestre)', 'Insuficiência renal grave ou anúria', 'Hipersensibilidade a sulfonamidas (hidroclorotiazida)', 'Uso concomitante de alisquireno em DM/DRC'],
+    contraindicacoes_rapidas: ['Gravidez (especialmente 2º/3º trimestre)', 'Insuficiência renal grave ou anúria', 'Potássio acima de 5,5 mEq/L', 'Hipersensibilidade a sulfonamidas (hidroclorotiazida)', 'Uso concomitante de alisquireno em DM/DRC'],
     interacoes_importantes: [
       { com: 'AINEs', severidade: 'moderada', descricao: 'Reduzem o efeito anti-hipertensivo e podem prejudicar a função renal' },
       { com: 'Lítio', severidade: 'grave', descricao: 'Aumento de litemia — risco de toxicidade' },
       { com: 'Barbitúricos/narcóticos/álcool', severidade: 'moderada', descricao: 'Potencializam a hipotensão, principalmente no início do tratamento' },
       { com: 'Corticosteroides', severidade: 'moderada', descricao: 'Perda adicional de eletrólitos (componente tiazídico)' },
     ],
-    alertas_especiais: ['Hipotensão sintomática, principalmente no início do tratamento', 'Monitorar eletrólitos e função renal periodicamente', 'Efeitos metabólicos: hiperglicemia, aumento de colesterol/TG, hiperuricemia', 'Fotossensibilidade — orientar fotoproteção em uso prolongado', 'Pode agravar ou desencadear lúpus eritematoso', 'Iniciar pela menor apresentação disponível, nunca pela maior'],
+    alertas_especiais: ['Hipotensão sintomática, principalmente no início do tratamento', 'Monitorar eletrólitos e função renal periodicamente', 'Efeitos metabólicos: hiperglicemia, aumento de colesterol/TG, hiperuricemia', 'Fotossensibilidade — orientar fotoproteção em uso prolongado', 'Pode agravar ou desencadear lúpus eritematoso', 'Iniciar pela menor apresentação disponível, nunca pela maior', 'Angioedema intestinal (raro): dor abdominal, náusea, vômito e diarreia — suspender e acompanhar até resolver (EMA/PRAC 2024)', 'Câncer de pele não melanoma: risco aumentado com hidroclorotiazida — orientar proteção solar e rever o uso em quem já teve'],
     uso_gestante: 'contraindicado', uso_lactante: 'contraindicado',
     marcas: [
       { nome: 'Holmes H®', laboratorio: 'Eurofarma', concentracoes: ['20/12,5 mg', '40/12,5 mg', '40/25 mg'], formas: ['Comprimido revestido'], lab_id: 'eurofarma' },

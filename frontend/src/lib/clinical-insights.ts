@@ -132,6 +132,7 @@ const NORMALIZACAO_MOLECULA: Record<string, string> = {
   'varfarina':               'Varfarina',
   'rivaroxabana':            'Rivaroxabana',
   'apixabana':               'Apixabana',
+  'edoxabana':               'Edoxabana',
 };
 
 export function normalizarMolecula(nome: string): string {
@@ -167,6 +168,7 @@ const CLASSE_POR_MOLECULA: Record<string, string> = {
   'Varfarina':             'Anticoagulante AVK',
   'Rivaroxabana':          'NOAC',
   'Apixabana':             'NOAC',
+  'Edoxabana':             'NOAC',
   'Digoxina':              'Glicosídeo cardíaco',
 };
 

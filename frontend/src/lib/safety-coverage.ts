@@ -132,7 +132,7 @@ export function describeAlergias(result: SafetyCheckResult | null | undefined, i
       return { visivel: true, tone: 'warning', titulo: 'Alergias avaliadas parcialmente', linhas: [...porRegistro, ...extras] };
     case 'avaliada': {
       const ressalva = extras.length > 0;
-      return { visivel: true, tone: ressalva ? 'warning' : 'neutral', titulo: ressalva ? 'Alergias avaliadas por identidade molecular, com ressalvas' : 'Alergias avaliadas por identidade molecular', linhas: [...porRegistro, ...extras, 'Reatividade cruzada não é avaliada.'] };
+      return { visivel: true, tone: ressalva ? 'warning' : 'neutral', titulo: ressalva ? 'Alergias avaliadas por identidade molecular, com ressalvas' : 'Alergias avaliadas por identidade molecular', linhas: [...porRegistro, ...extras, 'Reatividade cruzada avaliada só em alguns grupos.'] };
     }
     default:
       return { visivel: true, tone: 'danger', titulo: 'Avaliação de alergias não executada', linhas: ['Nenhuma conclusão sobre alergias é possível.'] };
@@ -166,18 +166,22 @@ export function describeSafetyCoverage(result: SafetyCheckResult | null | undefi
       detalhes.push('Os alertas abaixo (se houver) valem apenas para o que foi verificado.');
       return { tone: 'warning', titulo: 'Verificação PARCIAL — há itens não verificados', detalhes, mostrarSeloNegativo: false, incompleta: true };
     }
-    case 'completa':
-      if (result.alertas.length === 0 && result.detalhe_avaliacao?.faixa_etaria_sem_estratificacao) {
+    case 'completa': {
+      // RM-110: aviso só informativo (ex.: potássio não informado) não pode esconder a falta de regras para a idade ou as alergias não avaliadas.
+      const soInformativos = result.alertas.every(a => a.severidade === 'info');
+      const inicio = result.alertas.length === 0 ? 'Nenhum alerta nas regras cadastradas' : 'Só avisos informativos nas regras cadastradas';
+      if (soInformativos && result.detalhe_avaliacao?.faixa_etaria_sem_estratificacao) {
         // RM-105.2.2: faixa pediátrica/neonatal sem regras específicas: sem selo verde.
-        return { tone: 'warning', titulo: 'Nenhum alerta nas regras cadastradas — faixa etária sem regras específicas', detalhes: ['Cobertura técnica das verificações configuradas; NÃO é validação clínica. A ausência de alerta não indica ausência de risco: não há regras pediátricas ou neonatais.', ...detalhesDaCompleta(result)], mostrarSeloNegativo: false, incompleta: false };
+        return { tone: 'warning', titulo: `${inicio} — faixa etária sem regras específicas`, detalhes: ['Cobertura técnica das verificações configuradas; NÃO é validação clínica. A ausência de alerta não indica ausência de risco: não há regras pediátricas ou neonatais.', ...detalhesDaCompleta(result)], mostrarSeloNegativo: false, incompleta: false };
       }
-      if (result.alertas.length === 0 && !['avaliada', 'ausencia_informada'].includes(result.avaliacao_alergias.estado)) {
+      if (soInformativos && !['avaliada', 'ausencia_informada'].includes(result.avaliacao_alergias.estado)) {
         // RM-105.2.1: sem alerta, mas alergias NÃO avaliadas (não informadas, classe, desconhecidas, inválidas): sem selo verde.
-        return { tone: 'warning', titulo: 'Nenhum alerta nas regras cadastradas — alergias não avaliadas', detalhes: ['Verificação molecular concluída, mas a ausência de alerta não indica ausência de risco: as alergias não foram avaliadas por completo.', ...detalhesDaCompleta(result)], mostrarSeloNegativo: false, incompleta: false };
+        return { tone: 'warning', titulo: `${inicio} — alergias não avaliadas`, detalhes: ['Verificação molecular concluída, mas a ausência de alerta não indica ausência de risco: as alergias não foram avaliadas por completo.', ...detalhesDaCompleta(result)], mostrarSeloNegativo: false, incompleta: false };
       }
       if (result.alertas.length === 0) {
         return { tone: 'ok', titulo: 'Nenhum alerta nas regras cadastradas', detalhes: ['Verificação concluída para todas as moléculas informadas. Cobertura técnica das verificações configuradas; NÃO é validação clínica. A ausência de alerta não garante segurança: consulte bula e protocolo.', ...detalhesDaCompleta(result)], mostrarSeloNegativo: true, incompleta: false };
       }
       return { tone: 'neutral', titulo: 'Verificação concluída para todas as moléculas informadas', detalhes: detalhesDaCompleta(result), mostrarSeloNegativo: false, incompleta: false };
+    }
   }
 }

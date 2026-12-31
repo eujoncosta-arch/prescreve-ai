@@ -54,8 +54,9 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     uso_lactante: 'avaliar',
     espectro: [],
     guidelines_referencia: [
-      'GINA 2025 — Step 5 Add-On Biologic',
-      'PCDT Omalizumabe — MS Brasil 2022',
+      'PCDT Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43)',
+      'GINA 2026 — Step 5 Add-On Biologic',
+      'CHEST 2026 — biológicos na asma grave',
       'IDSA/ATS: Severe Asthma Guidelines 2020',
     ],
     marcas: [
@@ -75,6 +76,8 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
       'Asma eosinofílica grave não controlada (GINA step 5) — eosinófilos ≥ 150/μL no sangue periférico',
       'Granulomatose eosinofílica com poliangiíte (EGPA — Churg-Strauss)',
       'Síndrome hipereosinofílica',
+      // RM-110: a fonte da ANVISA (Agência Gov, 04/2026) não traz dose nem corte de eosinófilos; por isso não há esquema.
+      'DPOC não controlada com eosinófilos elevados, adulto, em adição à terapia tripla (ANVISA, RE 1.583/2026; GOLD 2027: eosinófilos ≥ 300/µL) — conferir a dose na bula',
     ],
     dose_adulto: {
       habitual: '100 mg',
@@ -86,7 +89,7 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
       instrucoes: 'Aplicar SC (abdome, coxa ou braço). Pode ser autoadministrado após treinamento. Avaliar resposta em 16 semanas. Eosinófilos caem em 70–80% após 4 semanas.',
     },
     esquemas: [
-      { rotulo: 'Asma eosinofílica grave', via: 'SC', habitual: '100 mg', max: '100 mg', unidade: 'mg', frequencias: ['A cada 4 semanas'], fonte: 'https://www.br.gsk.com/media/7579/nucala-pó-liofilizado.pdf' },
+      { rotulo: 'Asma eosinofílica grave', via: 'SC', habitual: '100 mg', max: '100 mg', unidade: 'mg', frequencias: ['A cada 4 semanas'], instrucoes: 'A partir de 12 anos. De 6 a 11 anos: 40 mg a cada 4 semanas (PCDT Asma 2026).', fonte: 'https://www.br.gsk.com/media/7579/nucala-pó-liofilizado.pdf' },
       { rotulo: 'Rinossinusite crônica com pólipos nasais', via: 'SC', habitual: '100 mg', max: '100 mg', unidade: 'mg', frequencias: ['A cada 4 semanas'], fonte: 'https://www.br.gsk.com/media/7579/nucala-pó-liofilizado.pdf' },
       { rotulo: 'Granulomatose eosinofílica com poliangiíte (EGPA)', via: 'SC', habitual: '300 mg', max: '300 mg', unidade: 'mg', frequencias: ['A cada 4 semanas'], instrucoes: '3 injeções de 100 mg em locais separados.', fonte: 'https://www.br.gsk.com/media/7579/nucala-pó-liofilizado.pdf' },
       { rotulo: 'Síndrome hipereosinofílica (≥ 12 anos)', via: 'SC', habitual: '300 mg', max: '300 mg', unidade: 'mg', frequencias: ['A cada 4 semanas'], instrucoes: '3 injeções de 100 mg em locais separados.', fonte: 'https://www.br.gsk.com/media/7579/nucala-pó-liofilizado.pdf' },
@@ -107,8 +110,10 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     uso_lactante: 'avaliar',
     espectro: [],
     guidelines_referencia: [
-      'GINA 2025 — Step 5 Biológicos Anti-IL5',
-      'PCDT Mepolizumabe — MS Brasil 2022',
+      'PCDT Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43)',
+      'GINA 2026 — Step 5 Biológicos Anti-IL5',
+      'CHEST 2026 — biológicos na asma grave',
+      'ANVISA RE 1.583/2026 — indicação em DPOC',
     ],
     marcas: [
       { nome: 'Nucala®', laboratorio: 'GSK', concentracoes: ['100 mg/mL'], formas: ['Solução injetável SC', 'Pó liofilizado'] },
@@ -155,7 +160,7 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     espectro: [],
-    guidelines_referencia: ['GINA 2025 — Step 5', 'PCDT Brasil 2022'],
+    guidelines_referencia: ['PCDT Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43)', 'GINA 2026 — Step 5', 'CHEST 2026 — biológicos na asma grave'],
     marcas: [
       { nome: 'Fasenra®', laboratorio: 'AstraZeneca', concentracoes: ['30 mg/mL'], formas: ['Solução injetável SC pré-preenchida'], lab_id: 'astrazeneca' },
     ],
@@ -175,6 +180,7 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
       'Rinossinusite crônica com pólipos nasais',
       'Esofagite eosinofílica',
       'Prurigo nodular',
+      'DPOC não controlada com inflamação tipo 2 (eosinófilos ≥ 300/µL), em adição à terapia tripla. Não incorporado ao SUS para essa indicação',
     ],
     dose_adulto: {
       habitual: 'Asma: ataque 400 mg → 200 mg q2 semanas | Corticodependente, dermatite atópica ou pólipos associados: ataque 600 mg → 300 mg q2 semanas',
@@ -210,7 +216,10 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     uso_lactante: 'avaliar',
     espectro: [],
     guidelines_referencia: [
-      'GINA 2025 — Step 5 Biológicos',
+      'PCDT Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43)',
+      'GINA 2026 — Step 5 Biológicos',
+      'CHEST 2026 — biológicos na asma grave',
+      'GOLD 2027 e PCDT DPOC 2025 (Portaria Conjunta SAES/SCTIE nº 29)',
       'PCDT Dupilumabe (Dermatite Atópica) — MS Brasil 2021',
       'AAD/ATS: Dupilumabe em Asma 2022',
     ],
@@ -259,7 +268,8 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     uso_lactante: 'avaliar',
     espectro: [],
     guidelines_referencia: [
-      'GINA 2025 — Step 5 Biológico',
+      'GINA 2026 — Step 5 Biológico',
+      'CHEST 2026 — biológicos na asma grave',
       'NAVIGATOR Trial 2021 (NEJM)',
     ],
     marcas: [
@@ -563,7 +573,7 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
 
   {
     id: 'roflumilaste',
-    guidelines_referencia: ['GOLD 2024 — inibidor de PDE4 (bronquite cronica exacerbadora)'],
+    guidelines_referencia: ['GOLD 2027 — inibidor de PDE4 (bronquite cronica exacerbadora)'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'IIa',
     uso_pediatrico: 'nao_aplicavel',
@@ -600,7 +610,7 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
       'PERDA DE PESO: frequente (2–3 kg) — monitorar IMC; suspender se perda > 5% do peso corporal',
       'EFEITOS GASTRINTESTINAIS: diarreia, náusea, dor abdominal — frequentes nas primeiras semanas, geralmente transitórios',
       'DEPRESSÃO/SUICÍDIO: notificações — contraindicado em depressão grave; monitorar',
-      'GOLD 2025: indicado em DPOC grave com bronquite crônica + exacerbações frequentes (grupo E)',
+      'GOLD 2027: considerar se VEF1 < 50%, bronquite crônica e exacerbação grave prévia, mantendo exacerbações em LAMA+LABA (eosinófilos < 100/µL) ou em terapia tripla',
     ],
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
@@ -609,62 +619,8 @@ export const PHARMA_DB_PULMO_B: QuickDrug[] = [
     ],
   },
 
-  // ══════════════════════════════════════════════════════════════
-  // CORTICOIDE SISTÊMICO (PULMONAR)
-  // ══════════════════════════════════════════════════════════════
-
-  {
-    id: 'prednisolona_asma',
-    indicacao_contexto: 'Exacerbação de asma (curso curto)',
-    molecula: 'Prednisolona',
-    nome_generico: 'Prednisolona',
-    sinonimos: ['predsim', 'prelone', 'prednisolona', 'corticoide oral asma', 'corticoide dpoc', 'puff oral asma'],
-    categoria: 'respiratory',
-    classe: 'Corticosteroide Sistêmico',
-    subclasse: 'Glicocorticoide — anti-inflamatório sistêmico para exacerbação de asma e DPOC',
-    indicacoes_principais: [
-      'Exacerbação aguda de asma moderada-grave (GINA — curso curto)',
-      'Exacerbação aguda de DPOC (GOLD — 5 dias)',
-      'Asma corticodependente grave (dose de manutenção mínima eficaz)',
-    ],
-    dose_adulto: {
-      habitual: '40–60 mg VO 1×/dia × 5–7 dias (exacerbação)',
-      min: '5 mg/dia',
-      max: '60 mg/dia (exacerbação aguda)',
-      unidade: 'mg',
-      via: 'VO',
-      frequencias: ['1×/dia (manhã — ritmo circadiano)', '2×/dia (doses altas)'],
-      instrucoes: 'Asma/DPOC exacerbação: 40 mg 1×/dia × 5 dias (não necessita desmame se < 7 dias). DPOC: NÃO usar > 14 dias (sem benefício adicional + efeitos adversos). Tomar com alimento.',
-    },
-    esquemas: [
-      { rotulo: 'Faixa da bula, adulto', via: 'VO', habitual: '5–60 mg/dia', max: '60 mg/dia', unidade: 'mg/dia', frequencias: ['1x/dia'], instrucoes: 'Individualizar conforme gravidade e resposta.', fonte: 'Genéricos Eurofarma__bula-prednisolona-comprimidos-profissional.txt' },
-    ],
-    ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela (retenção hídrica)', tfg_lt_15: 'Cautela', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Preferir prednisolona vs prednisona (não requer ativação hepática)' },
-    contraindicacoes_rapidas: [
-      'Infecção fúngica sistêmica ou infecção não controlada',
-      'Hipersensibilidade',
-      'Psicose ativa grave (relativa)',
-    ],
-    interacoes_importantes: [
-      { com: 'Insulina / hipoglicemiantes', severidade: 'moderada', descricao: 'Hiperglicemia — aumentar dose de insulina em diabéticos' },
-      { com: 'AINEs', severidade: 'moderada', descricao: 'Risco aditivo de úlcera péptica' },
-      { com: 'Fluorquinolonas', severidade: 'moderada', descricao: 'Risco aditivo de tendinite/ruptura tendinosa' },
-    ],
-    alertas_especiais: [
-      'CURSOS CURTOS (< 7 dias): desmame NÃO necessário',
-      'DPOC: não prolongar além de 5–7 dias — sem benefício e maior risco de pneumonia',
-      'Hiperglicemia: frequente (60–80%) — monitorar glicemia, especialmente em diabéticos',
-      'Prednisolona (ativa) vs prednisona (pró-droga, requer ativação hepática) — preferir prednisolona em hepatopatas',
-    ],
-    uso_gestante: 'avaliar',
-    uso_lactante: 'avaliar',
-    marcas: [
-      { nome: 'Predsim®', laboratorio: 'Cosmed (Hypera/Mantecorp)', concentracoes: ['5 mg', '10 mg', '20 mg', '40 mg'], formas: ['Comprimido'] },
-      { nome: 'Prelone®', laboratorio: 'Aché', concentracoes: ['3 mg/mL solução oral', '11 mg/mL gotas', '5 mg', '20 mg', '40 mg'], formas: ['Solução oral', 'Gotas', 'Comprimido'] },
-      { nome: 'Preni®', laboratorio: 'Eurofarma', concentracoes: ['5 mg', '20 mg', '40 mg'], formas: ['Comprimido'], lab_id: 'eurofarma', verificado: true },
-    ],
-  },
+  // RM-110: prednisolona_asma e azitromicina_dpoc foram fundidas em prednisolona e azitromicina
+  // (pharma-database.ts). Os ids antigos seguem resolvendo por IDS_UNIFICADOS.
 
   // ══════════════════════════════════════════════════════════════
   // OXIGENOTERAPIA
@@ -760,85 +716,6 @@ OTLD: ≥ 15h/dia melhora sobrevida em DPOC hipoxêmico crônico (estudos MRC/NO
     uso_lactante: 'avaliar',
     marcas: [
       { nome: 'Heliox 70:30', laboratorio: 'Air Liquide / White Martins', concentracoes: ['70% He + 30% O₂'], formas: ['Gás medicinal cilindro'] },
-    ],
-  },
-
-  // ══════════════════════════════════════════════════════════════
-  // ANTIBIÓTICO PROFILÁTICO (DPOC — AZITROMICINA)
-  // ══════════════════════════════════════════════════════════════
-
-  {
-    id: 'azitromicina_dpoc',
-    indicacao_contexto: 'Profilaxia de exacerbação na DPOC (uso prolongado)',
-    molecula: 'Azitromicina',
-    nome_generico: 'Di-hidrato de Azitromicina',
-    sinonimos: ['zitromax', 'zithromax', 'azitromicina', 'azithromycin', 'dpoc profilaxia', 'macrolidio 15-membros'],
-    categoria: 'antibiotico',
-    classe: 'Macrolídeo',
-    subclasse: '15-membros (azalídeo) — ação anti-inflamatória + antibacteriana (PAC e profilaxia DPOC)',
-    indicacoes_principais: [
-      'PAC leve-moderada (mono ou + beta-lactâmico)',
-      'Profilaxia de exacerbações de DPOC (250 mg 1×/dia ou 500 mg 3×/semana, estudos de 1 ano)',
-      'Infecções por Mycobacterium avium complex (MAC)',
-      'DST: uretrite/cervicite por Chlamydia (dose única)',
-      'Coqueluche (Bordetella pertussis) — alternativa',
-    ],
-    dose_adulto: {
-      habitual: '500 mg VO 1×/dia × 3–5 dias (PAC) | Profilaxia DPOC: 250 mg 1×/dia ou 500 mg 3×/semana',
-      min: '250 mg 1×/dia (profilaxia de DPOC, fora de bula)',
-      max: '500 mg/dia (1.000 mg em dose única na DST por Chlamydia)',
-      unidade: 'mg',
-      via: 'VO',
-      frequencias: ['1×/dia × 3–5 dias (PAC)', '1×/dia (250 mg) ou 3×/semana (500 mg) — profilaxia DPOC'],
-      instrucoes: 'PAC: 500 mg/dia × 3–5 dias. DST Chlamydia: 1 g dose única. Profilaxia DPOC (fora de bula): 250 mg 1×/dia ou 500 mg 3×/semana, por 1 ano nos estudos. Comprimido com ou sem alimento.',
-    },
-    esquemas: [
-      { rotulo: 'Infecções em geral', via: 'VO', habitual: '500 mg', max: '500 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 3 dias.', fonte: 'Genéricos Eurofarma__bula-azitromicina-comprimido-profissional.txt' },
-      { rotulo: 'DST por Chlamydia', via: 'VO', habitual: '1.000 mg', max: '1.000 mg', unidade: 'mg', frequencias: ['Dose única'], fonte: 'Genéricos Eurofarma__bula-azitromicina-comprimido-profissional.txt' },
-      { rotulo: 'Profilaxia de exacerbação da DPOC (fora de bula)', via: 'VO', habitual: '250 mg', max: '250 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Por 1 ano no estudo. Avaliar QT, audição e interações antes.', fonte: 'https://pubmed.ncbi.nlm.nih.gov/21864166/' },
-      { rotulo: 'Profilaxia de exacerbação da DPOC, intermitente (fora de bula)', via: 'VO', habitual: '500 mg', max: '500 mg', unidade: 'mg', frequencias: ['3x/semana'], instrucoes: 'Por 12 meses no estudo.', fonte: 'https://pubmed.ncbi.nlm.nih.gov/24746000/' },
-    ],
-    ajuste_renal: { normal: 'Sem ajuste (excreção biliar)', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Sem ajuste em insuficiência hepática leve a moderada', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['Prolongamento QT ou uso com outros QT-prolongadores', 'Hepatopatia grave', 'Hipersensibilidade a macrolídeos'],
-    interacoes_importantes: [
-      { com: 'Varfarina', severidade: 'moderada', descricao: 'Pode aumentar INR — monitorar' },
-      { com: 'Digoxina', severidade: 'moderada', descricao: 'Aumenta digoxinemia via P-gp — monitorar' },
-      { com: 'QT-prolongadores (haloperidol, amiodarona, quinolonas)', severidade: 'grave', descricao: 'Risco aditivo de torsades de pointes' },
-    ],
-    alertas_especiais: [
-      'PROFILAXIA DPOC: estudo ALBERT (NEJM 2011): azitromicina 250 mg/dia reduziu exacerbações em 27% em DPOC grave',
-      'RISCO DE RESISTÊNCIA: uso prolongado aumenta resistência de pneumococo — avaliar benefício-risco',
-      'SURDEZ: perda auditiva reversível em uso prolongado — monitorar audiometria anualmente',
-      'QT PROLONGADO: ECG antes e durante profilaxia crônica',
-      'INIBIDOR FRACO de CYP3A4 — menos interações que claritromicina',
-    ],
-    uso_gestante: 'avaliar',
-    uso_lactante: 'avaliar',
-    espectro: [
-      'Gram-positivos: Streptococcus pyogenes, S. pneumoniae (resistência crescente)',
-      'Atípicos: Mycoplasma, Chlamydophila, Legionella, Chlamydia trachomatis',
-      'Gram-negativos: H. influenzae (moderado), N. gonorrhoeae (resistência crescente)',
-      'MAC: Mycobacterium avium complex',
-      'NÃO cobre: gram-negativos entéricos, Pseudomonas, anaeróbios',
-    ],
-    mic_breakpoints: {
-      'S. pneumoniae (EUCAST)': 'S ≤ 0,25 mg/L · R > 0,5 mg/L',
-      'Chlamydia trachomatis': 'S ≤ 1 mg/L',
-    },
-    resistencia: [
-      'Genes erm(B) e mef(A): resistência em S. pneumoniae e S. pyogenes',
-      'Menor inibição de CYP3A4 vs claritromicina',
-    ],
-    guidelines_referencia: [
-      'ATS/IDSA: CAP Guidelines 2019',
-      'GOLD 2025: Profilaxia com macrolídeo em DPOC',
-      'ALBERT Trial: NEJM 2011',
-    ],
-    marcas: [
-      { nome: 'Zitromax®', laboratorio: 'Pfizer', concentracoes: ['500 mg'], formas: ['Comprimido revestido'], lab_id: 'pfizer' },
-      { nome: 'Azitromicina EMS', laboratorio: 'EMS', concentracoes: ['500 mg'], formas: ['Comprimido'] },
-      { nome: 'Azitromicina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Comprimido'], lab_id: 'eurofarma' },
     ],
   },
 

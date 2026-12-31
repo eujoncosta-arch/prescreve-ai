@@ -167,7 +167,7 @@ function avaliarRiscoCV(anamnese: Anamnesis): AvaliacaoRiscoClinico['risco_cardi
     acoes.push('Considerar AAS 100 mg/dia em prevenção secundária');
   }
   if (temComorbidade(anamnese, 'fibrilação atrial')) {
-    acoes.push('Calcular CHA₂DS₂-VASc para indicação de anticoagulação oral');
+    acoes.push('Calcular CHA₂DS₂-VA para indicação de anticoagulação oral');
   }
   if (fatores.length === 0) {
     protecoes.push('Sem fatores de risco CV major identificados');
@@ -261,7 +261,7 @@ function avaliarRiscoRenal(anamnese: Anamnesis, medicamentos: TherapeuticSuggest
   }
   if (classesMeds.some(c => c.includes('isglt2') || c.includes('sglt'))) {
     if (tfg !== undefined && tfg < 20) {
-      fatores.push('iSGLT2 com TFG < 20 — sem eficácia glicêmica'); score += 10; acoes.push('iSGLT2: não iniciar se TFG < 20 para DM2; manter com cautela em ICC até TFG 20.');
+      fatores.push('iSGLT2 com TFG < 20 — sem eficácia glicêmica'); score += 10; acoes.push('iSGLT2: não iniciar com TFGe < 20 (dapagliflozina < 25; canagliflozina < 45); se já usa e tolera, manter até a terapia renal substitutiva (SBD 2026).');
     } else if (tfg === undefined) {
       fatores.push('iSGLT2 prescrito sem TFG conhecida — eficácia/segurança na faixa de TFG não pode ser avaliada');
       score += 10;
@@ -369,7 +369,7 @@ function avaliarRiscoFarmacologico(anamnese: Anamnesis, medicamentos: Therapeuti
         if (m.molecula.toLowerCase().includes(alergenoLower) || m.classe_terapeutica.toLowerCase().includes(alergenoLower)) {
           fatores.push(`Alergia documentada a ${a.substancia} — conflito com ${m.molecula}`);
           score += a.gravidade === 'grave' ? 60 : 30;
-          acoes.push(`Substituir ${m.molecula} por alternativa sem reatividade cruzada.`);
+          acoes.push(`Substituir ${m.molecula} por alternativa de outro grupo, após conferir a alergia.`);
         }
       });
     }
@@ -387,7 +387,7 @@ function avaliarRiscoFarmacologico(anamnese: Anamnesis, medicamentos: Therapeuti
     }
     if (temComorbidade(anamnese, 'angioedema') && contras.some(c => c.toLowerCase().includes('angioedema'))) {
       fatores.push(`${m.molecula} — histórico de angioedema: contraindicado`); score += 40;
-      acoes.push(`Substituir ${m.molecula}. Usar BRA se angioedema por IECA.`);
+      acoes.push(`Substituir ${m.molecula}. Após angioedema por IECA, preferir outra classe: BRA só com avaliação individual, porque o angioedema pode voltar. Sacubitril/valsartana é contraindicado.`);
     }
   });
 
@@ -413,7 +413,7 @@ const PARES_INTERACAO: Array<{
   { a: 'ieca', b: 'aine', gravidade: 'alto', descricao: 'IECA + AINE — redução do efeito anti-hipertensivo e nefrotoxicidade', acao: 'Evitar combinação. Substituir AINE por paracetamol.' },
   { a: 'bra', b: 'aine', gravidade: 'alto', descricao: 'BRA + AINE — mesma interação renal que IECA + AINE', acao: 'Evitar combinação.' },
   { a: 'ieca', b: 'espironolactona', gravidade: 'intermediario', descricao: 'IECA + ARM — risco de hipercalemia', acao: 'Monitorar K+ em 1 semana após início.' },
-  { a: 'metformina', b: 'contraste', gravidade: 'alto', descricao: 'Metformina + contraste iodado — risco de acidose lática', acao: 'Suspender metformina 48h antes e após contraste se TFG < 60.' },
+  { a: 'metformina', b: 'contraste', gravidade: 'alto', descricao: 'Metformina + contraste iodado — risco de acidose lática', acao: 'Suspender a metformina para o exame (PCDT DM2 2026) e só reiniciar após reavaliar a TFGe 48 h depois, com função renal estável. FDA e ADA pedem a suspensão só se TFGe 30–60, hepatopatia, alcoolismo, insuficiência cardíaca ou contraste intra-arterial.' },
   { a: 'varfarina', b: 'aine', gravidade: 'muito_alto', descricao: 'Varfarina + AINE — risco hemorrágico grave (TGI)', acao: 'Contraindicado. Substituir AINE por paracetamol.' },
   { a: 'isrs', b: 'tramadol', gravidade: 'alto', descricao: 'ISRS + Tramadol — risco de síndrome serotoninérgica', acao: 'Evitar combinação. Usar opioide alternativo ou analgésico não serotoninérgico.' },
   { a: 'amiodarona', b: 'azitromicina', gravidade: 'muito_alto', descricao: 'Amiodarona + Azitromicina — prolongamento QT, risco de torsades de pointes', acao: 'Contraindicado. Usar azitromicina apenas se ECG normal e sem alternativa.' },

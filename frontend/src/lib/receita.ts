@@ -8,7 +8,7 @@
 import { alertasDeAlergiaPendente } from './alergia-pendente';
 import { parseFrequencia } from './dose-calculator';
 import { numeroBR, paraMg } from './dose-adulto';
-import { classificarReceita, REGRAS_TIPO, type ClassificacaoReceita, type TipoReceita } from './receita-controle';
+import { ATE_SEIS_MESES, classificarReceita, normalizarNome, REGRAS_TIPO, type ClassificacaoReceita, type TipoReceita } from './receita-controle';
 import type { AlertaJustificado, DoseEstruturada, Prescription, PrescriptionItem } from './types';
 import type { QuickSafetyAlert, SafetyCheckResult } from './safety-rules';
 
@@ -273,8 +273,10 @@ export function avisosDoDocumento(doc: DocumentoReceita): string[] {
   for (const { item, classificacao } of doc.itens) {
     if (classificacao.restricao_estabelecimento) avisos.push(`${item.molecula}: ${classificacao.restricao_estabelecimento}`);
     const dias = diasDaDuracao(item.duracao);
-    if (regra.max_dias_tratamento && dias && dias > regra.max_dias_tratamento) {
-      avisos.push(`${item.molecula}: ${dias} dias passa do limite de ${regra.max_dias_tratamento} dias por receita. Acima dele a norma exige justificativa com CID ou diagnóstico, datada e assinada nas vias.`);
+    const limite = regra.max_dias_tratamento && classificacao.substancia === 'sibutramina' ? 60
+      : regra.max_dias_tratamento && doc.tipo === 'controle_especial' && ATE_SEIS_MESES.has(normalizarNome(classificacao.substancia ?? '')) ? 180 : regra.max_dias_tratamento;
+    if (limite && dias && dias > limite) {
+      avisos.push(`${item.molecula}: ${dias} dias passa do limite de ${limite} dias por receita. Acima dele a norma exige justificativa com CID ou diagnóstico, datada e assinada nas vias.`);
     }
   }
   return avisos;

@@ -91,10 +91,35 @@ export function calcMDRD(p: MDRDInput): { tfg: number; estadio: string; formula:
 }
 
 // ═══════════════════════════════════════════════════════════
-// 3. CHA₂DS₂-VASc
-// Lip GY et al. Chest 2010;137:263-272
-// Validado: 72M + ICC + HAS + DM → score 4 → anticoagular
+// 3. CHA₂DS₂-VA (em uso) e CHA₂DS₂-VASc (clássico)
+// VA: Diretriz Brasileira de FA 2025 (doi 10.36660/abc.20250618), sem o ponto do sexo.
+// VASc: Lip GY et al. Chest 2010;137:263-272
+// Cada escore tem o próprio limiar; o risco anual tabelado é só do VASc.
 // ═══════════════════════════════════════════════════════════
+
+export function calcCHA2DS2VA(p: Omit<CHA2DS2VAScInput, 'sexo_feminino'>): CalcResult & { anticoagular: boolean } {
+  let score = 0;
+  const passos: string[] = [];
+  if (p.icc_disfuncao_ve)        { score += 1; passos.push('C: IC/disfunção VE = +1'); }
+  if (p.hipertensao)             { score += 1; passos.push('H: HAS = +1'); }
+  if (p.idade >= 75)             { score += 2; passos.push('A₂: Idade ≥ 75 anos = +2'); }
+  else if (p.idade >= 65)        { score += 1; passos.push('A: Idade 65–74 anos = +1'); }
+  if (p.diabetes)                { score += 1; passos.push('D: Diabetes = +1'); }
+  if (p.avc_ait_tromboembolismo) { score += 2; passos.push('S₂: AVC/AIT/Tromboembolismo = +2'); }
+  if (p.doenca_vascular)         { score += 1; passos.push('V: Doença vascular (IAM, DAP, placa aórtica) = +1'); }
+  return {
+    score,
+    classificacao: score === 0 ? 'Baixo' : score === 1 ? 'Intermediário' : 'Alto',
+    interpretacao: `CHA₂DS₂-VA: ${score} de 8 pontos (sem o ponto do sexo)`,
+    recomendacao: score >= 2
+      ? 'Anticoagulação oral recomendada (DOAC preferido à varfarina na FA não valvar)'
+      : score === 1
+        ? 'Considerar anticoagulação (decisão individualizada: benefício, sangramento e preferência do paciente)'
+        : 'Sem indicação de anticoagulação pelo escore',
+    passo_a_passo: passos,
+    anticoagular: score >= 2,
+  };
+}
 
 export interface CHA2DS2VAScInput {
   icc_disfuncao_ve: boolean;        // C — Congestive Heart Failure/LV dysfunction
@@ -106,6 +131,7 @@ export interface CHA2DS2VAScInput {
   sexo_feminino: boolean;           // Sc — Sex category
 }
 
+/** Escore clássico, com o ponto do sexo. Para decidir anticoagulação, usar `calcCHA2DS2VA`. */
 export function calcCHA2DS2VASc(p: CHA2DS2VAScInput): CalcResult & { stroke_risco_anual: string; anticoagular: boolean } {
   let score = 0;
   const passos: string[] = [];
@@ -139,7 +165,7 @@ export function calcCHA2DS2VASc(p: CHA2DS2VAScInput): CalcResult & { stroke_risc
   return {
     score,
     classificacao: score === 0 ? 'Baixo' : score === 1 ? 'Baixo-moderado' : score <= 3 ? 'Moderado' : 'Alto',
-    interpretacao: `Risco anual de AVC: ${stroke_risco_anual}`,
+    interpretacao: `CHA₂DS₂-VASc (clássico, com sexo) — risco anual de AVC: ${stroke_risco_anual}`,
     recomendacao,
     passo_a_passo: passos,
     stroke_risco_anual,

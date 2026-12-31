@@ -425,7 +425,7 @@ function AbaALTERNATIVAS({ result }: { result: ExplainableAIv2Result }) {
                     <div className="text-xs bg-amber-50 rounded p-1.5 text-amber-700">⚠ {alt.desvantagem_principal}</div>
                   </div>
                   <div className="flex items-center justify-between text-xs text-gray-500">
-                    <span>R$ {alt.custo_estimado_mes}/mês</span>
+                    <span>{alt.custo_estimado_mes > 0 ? `R$ ${alt.custo_estimado_mes}/mês` : 'Custo não pesquisado'}</span>
                     <span className="italic">{alt.diretriz}</span>
                   </div>
                   <p className="text-xs text-blue-600 mt-1.5 bg-blue-50 rounded p-1.5"><strong>Quando preferir:</strong> {alt.quando_preferir}</p>

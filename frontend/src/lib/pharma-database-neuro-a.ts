@@ -48,7 +48,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     ],
     ajuste_renal: { normal: '20 mg/dia', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Cautela — dados limitados', dialisavel: false },
     ajuste_hepatico: { child_a: 'Reduzir 50% ou dias alternados', child_b: 'Reduzir 50%', child_c: 'Dose menor ou menos frequente, com cautela' },
-    contraindicacoes_rapidas: ['IMAO nas últimas 5 semanas (fluoxetina — washout longo!)', 'Pimozida (QT)', 'Tioridazina'],
+    contraindicacoes_rapidas: ['IMAO em uso ou suspenso há menos de 14 dias (e esperar 5 semanas após parar a fluoxetina para iniciar IMAO)', 'Pimozida (QT)', 'Tioridazina (inclusive até 5 semanas após parar a fluoxetina)'],
     interacoes_importantes: [
       { com: 'IMAO (selegilina, fenelzina, tranilcipromina)', severidade: 'contraindicado', descricao: 'Síndrome serotoninérgica fatal — washout obrigatório: 5 semanas após fluoxetina antes de IMAO' },
       { com: 'Tamoxifeno', severidade: 'grave', descricao: 'Inibe CYP2D6 — reduz conversão tamoxifeno→endoxifeno (metabólito ativo) em 60–75% — falha terapêutica no câncer de mama' },
@@ -65,8 +65,8 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     beers_criteria: 'Não listado (ISRS em geral: cautela em quedas em idosos — risco de hiponatremia e sangramento GI)',
-    stopp: 'STOPP H2: ISRS em paciente com queda recente — risco de hiponatremia e hipotensão ortostática',
-    start: 'START C1: antidepressivo indicado em depressão maior moderada-grave quando sintomas ≥ 3 meses',
+    stopp: 'STOPP v3 D6 e D7: ISRS com sódio < 130 mmol/L ou sangramento significativo, atual ou recente; K8: antidepressivo com quedas recorrentes',
+    start: 'START v3 D2: antidepressivo não tricíclico na depressão maior',
     pgx_genes: ['CYP2D6 (metabolismo — PM: concentração aumentada 2–3×)', 'CYP2C19 (metabolismo secundário)', 'SLC6A4 (resposta clínica — 5-HTTLPR)'],
     marcas: [
       { nome: 'Prozac®', laboratorio: 'Lilly', concentracoes: ['20 mg'], formas: ['Cápsula'] },
@@ -91,11 +91,11 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     dose_adulto: {
       habitual: '20 mg VO 1×/dia',
       min: '10 mg/dia',
-      max: '40 mg/dia (máximo de 20 mg/dia em idosos, hepatopatas e metabolizadores lentos de CYP2C19)',
+      max: '40 mg/dia (máximo de 20 mg/dia em idosos, hepatopatas, metabolizadores lentos de CYP2C19 e com inibidor de CYP2C19)',
       unidade: 'mg',
       via: 'VO',
       frequencias: ['1×/dia'],
-      instrucoes: 'Teto de 40 mg/dia (20 mg/dia em idosos, hepatopatas e metabolizadores lentos de CYP2C19) por risco de QT. Pânico: 1ª semana 10 mg/dia.',
+      instrucoes: 'Teto de 40 mg/dia por risco de QT; teto de 20 mg/dia no idoso (rótulo dos EUA: > 60 anos), na insuficiência hepática, em metabolizador lento de CYP2C19 e com inibidor de CYP2C19 (ex.: omeprazol). Pânico: 1ª semana 10 mg/dia.',
     },
     esquemas: [
       { rotulo: 'Depressão ou TOC', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Avaliar resposta em 2–4 semanas antes de aumentar.', fonte: 'https://consultaremedios.com.br/cipramil/bula' },
@@ -109,7 +109,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     interacoes_importantes: [
       { com: 'IMAO', severidade: 'contraindicado', descricao: 'Síndrome serotoninérgica' },
       { com: 'QT-prolongadores (antiarrítmicos, antipsicóticos, azóis)', severidade: 'grave', descricao: 'QT aditivo — torsades de pointes' },
-      { com: 'Omeprazol / Esomeprazol', severidade: 'moderada', descricao: 'Inibição CYP2C19 — aumenta citalopram → QT' },
+      { com: 'Omeprazol / Esomeprazol', severidade: 'moderada', descricao: 'Inibição CYP2C19 — aumenta citalopram → QT; não passar de 20 mg/dia de citalopram' },
     ],
     alertas_especiais: [
       'QT DOSE-DEPENDENTE: FDA Black Box — máx 20 mg em > 60 anos. Escitalopram também prolonga o QT e tem limite próprio no idoso: em > 65 anos iniciar com 5 mg/dia e não passar de 10 mg/dia',
@@ -118,7 +118,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     beers_criteria: 'Beers 2023: cautela em idosos — QT prolongado dose-dependente; preferir escitalopram',
-    stopp: 'STOPP J1: citalopram > 20 mg/dia em idoso',
+    stopp: 'STOPP v3 B15: citalopram > 20 mg/dia com QTc prolongado (> 450 ms em homens, > 470 ms em mulheres)',
     pgx_genes: ['CYP2C19 (PM: duplica concentração — reduzir dose)', 'CYP2D6 (metabolismo secundário)'],
     marcas: [
       { nome: 'Cipramil®', laboratorio: 'Lundbeck', concentracoes: ['20 mg'], formas: ['Comprimido'] },
@@ -205,7 +205,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       instrucoes: 'Dose fixa 50 mg/dia — sem necessidade de titulação. Não partir ou mastigar (LP). Vantagem sobre venlafaxina: menor variabilidade por polimorfismo CYP2D6.',
     },
     ajuste_renal: { normal: '50 mg/dia', tfg_60_30: '50 mg/dia', tfg_30_15: '50 mg a cada 2 dias', tfg_lt_15: '50 mg a cada 2 dias', dialisavel: false },
-    ajuste_hepatico: { child_a: '50 mg/dia', child_b: '50 mg/dia máximo', child_c: 'Não recomendado' },
+    ajuste_hepatico: { child_a: '50 mg/dia', child_b: '50 mg/dia; não recomendado passar de 100 mg/dia', child_c: '50 mg/dia; não recomendado passar de 100 mg/dia' },
     contraindicacoes_rapidas: ['Hipersensibilidade à venlafaxina ou desvenlafaxina', 'IMAO, inclusive linezolida e azul de metileno IV (14 dias após suspender o IMAO; 7 dias após suspender a desvenlafaxina antes de iniciar IMAO)'],
     interacoes_importantes: [
       { com: 'IMAO', severidade: 'contraindicado', descricao: 'Síndrome serotoninérgica' },
@@ -295,7 +295,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       instrucoes: 'Dose inicial de 15 ou 30 mg à noite; ajustar entre 15 e 45 mg/dia, com intervalo de 1–2 semanas. Sedação PARADOXAL: 7,5–15 mg → mais sedativo que 30–45 mg (bloqueio H1 proporcionalmente maior em doses baixas). Ganho de peso: frequente (estimulo apetite via H1 e 5-HT2C).',
     },
     ajuste_renal: { normal: '15–45 mg/dia', tfg_60_30: 'Sem ajuste formal — cautela', tfg_30_15: 'Reduzir dose', tfg_lt_15: 'Reduzir dose', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Evitar (sem dados suficientes em Child C)' },
     contraindicacoes_rapidas: ['IMAO', 'Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'IMAO', severidade: 'contraindicado', descricao: 'Síndrome serotoninérgica' },
@@ -311,7 +311,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     beers_criteria: 'Beers 2023: cautela em idosos — sedação, hipotensão ortostática, ganho de peso',
-    stopp: 'STOPP D3: mirtazapina em idoso com obesidade ou DM2 (ganho de peso)',
+    stopp: 'STOPP v3 K8: antidepressivo em idoso com quedas recorrentes',
     pgx_genes: ['CYP2D6 (metabolismo)', 'CYP3A4 (metabolismo)', 'CYP1A2 (metabolismo)'],
     marcas: [
       { nome: 'Remeron Soltab®', laboratorio: 'Organon', concentracoes: ['15 mg', '30 mg', '45 mg'], formas: ['Comprimido orodispersível'] },
@@ -415,7 +415,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos — antidepressivo mais anticolinérgico. Alta evidência, recomendação forte',
-    stopp: 'STOPP D1: TCA em idoso — anticolinérgico, risco de hipotensão ortostática, quedas, confusão',
+    stopp: 'STOPP v3 D1: tricíclico em idoso com demência, glaucoma de ângulo fechado, distúrbio de condução, prostatismo, constipação crônica, queda recente, retenção urinária ou hipotensão ortostática; D2: tricíclico como 1ª linha na depressão maior',
     pgx_genes: ['CYP2D6 (PM: concentração 4–5× maior — reduzir dose)', 'CYP2C19 (metabolismo)', 'HLA-A*31:01 (reação cutânea — carbamazepina cross)'],
     marcas: [
       { nome: 'Tryptanol®', laboratorio: 'MSD', concentracoes: ['25 mg', '75 mg'], formas: ['Comprimido'] },
@@ -467,7 +467,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos — alta carga anticolinérgica',
-    stopp: 'STOPP D1: TCA em idoso',
+    stopp: 'STOPP v3 D1: tricíclico em idoso com demência, glaucoma de ângulo fechado, distúrbio de condução, prostatismo, constipação crônica, queda recente, retenção urinária ou hipotensão ortostática; D2: tricíclico como 1ª linha na depressão maior',
     pgx_genes: ['CYP2D6 (PM: toxicidade — reduzir 50%)', 'CYP2C19'],
     marcas: [
       { nome: 'Tofranil®', laboratorio: 'Aspen', concentracoes: ['10 mg', '25 mg'], formas: ['Drágea'] },
@@ -516,8 +516,8 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    beers_criteria: 'Beers 2023: EVITAR em idosos',
-    stopp: 'STOPP D1: TCA em idoso',
+    beers_criteria: 'Beers 2023: EVITAR em idosos (se inevitável: iniciar 10 mg/dia e chegar a 30–50 mg/dia em cerca de 10 dias; bula espanhola, AEMPS 44656)',
+    stopp: 'STOPP v3 D1: tricíclico em idoso com demência, glaucoma de ângulo fechado, distúrbio de condução, prostatismo, constipação crônica, queda recente, retenção urinária ou hipotensão ortostática; D2: tricíclico como 1ª linha na depressão maior',
     pgx_genes: ['CYP2D6 (metabolismo — PM: risco de toxicidade)'],
     marcas: [
       { nome: 'Anafranil®', laboratorio: 'Sandoz', concentracoes: ['25 mg'], formas: ['Drágea'] },
@@ -662,7 +662,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       instrucoes: 'VO: iniciar 0,5–2 mg 2–3×/dia; manutenção 1–15 mg/dia, na menor dose eficaz. Agitação IM: 2–5 mg, repetir conforme resposta (intervalos de 4–8 h costumam bastar), máximo 20 mg/dia. Delirium: 0,5–1 mg q4–6h VO. Decanoato: a bula brasileira indica cerca de 20× a dose oral diária IM a cada 4 semanas (usual 50–150 mg, até 300 mg); iniciar mais baixo em idosos. Injeção de até 3 mL por local.',
     },
     esquemas: [
-      { rotulo: 'Psicose — início (VO)', via: 'VO', habitual: '0,5–2 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['2–3x/dia'], instrucoes: 'Aumentar conforme resposta e tolerância. Idosos: doses menores.', fonte: 'https://consultaremedios.com.br/haldol/bula' },
+      { rotulo: 'Psicose — início (VO)', via: 'VO', habitual: '0,5–2 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['2–3x/dia'], instrucoes: 'Aumentar conforme resposta e tolerância. Idosos: iniciar com metade da menor dose do adulto; em geral até 5 mg/dia.', fonte: 'https://consultaremedios.com.br/haldol/bula + idoso: https://cima.aemps.es/cima/dochtml/ft/58343/FT_58343.html' },
       { rotulo: 'Psicose — manutenção (VO)', via: 'VO', habitual: '1–15 mg/dia', max: '20 mg/dia', unidade: 'mg', frequencias: ['2–3x/dia'], instrucoes: 'Manter a menor dose eficaz.', fonte: 'https://consultaremedios.com.br/haldol/bula' },
       { rotulo: 'Agitação aguda em psicose (IM, ação imediata)', via: 'IM', habitual: '2–5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Repetir conforme resposta; intervalos de 4–8 h costumam ser suficientes. Passar para VO assim que possível.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4289f7db-e25d-4578-8adf-f0222ae64aa6' },
       { rotulo: 'Decanoato — manutenção (IM profundo, glúteo)', via: 'IM', habitual: '50–150 mg', max: '300 mg por aplicação', unidade: 'mg', frequencias: ['A cada 4 semanas'], instrucoes: 'Só em paciente já estabilizado com antipsicótico oral; ~20× a dose oral diária. Nunca por via IV. Não exceder 3 mL por injeção.', fonte: 'https://consultaremedios.com.br/haldol-decanoato/bula' },
@@ -670,7 +670,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     dose_pediatrica: { calculo: 'mg/kg/dose', dose_por_kg: 0.033, unidade: 'mg', frequencia_divisoes: 2, max_dose_dia: 0.15, max_dose_dia_unidade: 'mg/kg', faixa_etaria: '≥ 6 anos (VO)', observacao: '0,1 mg para cada 3 kg, 2×/dia, ajustável. Teto de 0,15 mg/kg/dia do rótulo dos EUA (psicose). Não usar em < 6 anos (bula brasileira).' },
     ajuste_renal: { normal: 'Sem ajuste formal', tfg_60_30: 'Cautela', tfg_30_15: 'Reduzir dose', tfg_lt_15: 'Reduzir dose', dialisavel: false },
     ajuste_hepatico: { child_a: 'Reduzir dose', child_b: 'Reduzir 50%', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['QTc > 500 ms', 'Doença de Parkinson (piora drasticamente)', 'Corpos de Lewy (risco de síndrome neuroléptica maligna)', 'Estado comatoso', 'Hipersensibilidade', 'Paralisia supranuclear progressiva'],
+    contraindicacoes_rapidas: ['QTc > 500 ms', 'Doença de Parkinson (piora drasticamente)', 'Corpos de Lewy (risco de síndrome neuroléptica maligna)', 'Estado comatoso', 'Hipersensibilidade', 'Paralisia supranuclear progressiva', 'Síndrome do QT longo congênito ou QTc prolongado prévio', 'IAM recente', 'IC descompensada', 'Arritmia ventricular ou torsades prévia', 'Hipocalemia não corrigida', 'Uso com fármacos que prolongam o QT (bula espanhola, AEMPS 58343)'],
     interacoes_importantes: [
       { com: 'QT-prolongadores', severidade: 'grave', descricao: 'Torsades de pointes — monitorar ECG' },
       { com: 'Lítio (altas doses)', severidade: 'grave', descricao: 'Neurotoxicidade — confusão, tremor, febre' },
@@ -687,7 +687,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — EVITAR em delirium exceto agitação perigosa; risco de DEP e SNM',
-    stopp: 'STOPP C1: antipsicótico em idoso com queda recente — aumenta risco',
+    stopp: 'STOPP v3 D12: antipsicótico (exceto clozapina ou quetiapina) no parkinsonismo ou na demência com corpos de Lewy; K2: quedas recorrentes',
     pgx_genes: ['CYP2D6 (PM: concentração duplica — reduzir dose)', 'CYP3A4 (metabolismo)'],
     marcas: [
       { nome: 'Haldol®', laboratorio: 'Janssen', concentracoes: ['1 mg', '5 mg', '2 mg/mL solução', '5 mg/mL IM'], formas: ['Comprimido', 'Solução oral', 'Injetável'] },
@@ -738,7 +738,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       { rotulo: 'Agitação aguda em esquizofrenia ou mania (IM)', via: 'IM', habitual: '10 mg', max: '30 mg/dia', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Se necessário, 2ª dose de até 10 mg após 2 h e 3ª de até 10 mg 4 h depois da 2ª. Não associar a benzodiazepínico parenteral.', fonte: 'https://consultaremedios.com.br/zyprexa-im/bula' },
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Iniciar com 5 mg/dia', tfg_lt_15: 'Iniciar com 5 mg/dia, cautela', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Iniciar com 5 mg/dia', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Iniciar com 5 mg/dia', child_c: 'Evitar (sem dados suficientes em Child C)' },
     contraindicacoes_rapidas: ['Hipersensibilidade', 'Glaucoma de ângulo fechado', 'IM + BZD IV (colapso)'],
     interacoes_importantes: [
       { com: 'Benzodiazepínicos IV (diazepam IV) + olanzapina IM', severidade: 'contraindicado', descricao: 'Depressão respiratória grave — colapso cardiovascular' },
@@ -754,7 +754,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — sedação, hipotensão ortostática, síndrome metabólica, DM2',
-    stopp: 'STOPP C2: antipsicótico atípico em idoso com DM2 (piora controle glicêmico)',
+    stopp: 'STOPP v3 D4: olanzapina com sintomas urinários por hiperplasia prostática ou retenção urinária prévia; D12: parkinsonismo ou demência com corpos de Lewy; K2: quedas recorrentes',
     pgx_genes: ['CYP1A2 (principal — fumantes: indução; fluvoxamina: inibição)', 'CYP2D6 (metabolismo secundário)', 'ABCB1 (transporte)'],
     marcas: [
       { nome: 'Zyprexa®', laboratorio: 'Lilly', concentracoes: ['2,5 mg', '5 mg', '10 mg'], formas: ['Comprimido'], lab_id: 'lilly' },
@@ -777,9 +777,9 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     subclasse: 'Dibenzotiazepina — antagonismo D2, 5-HT2A, H1 (sedação), M1 — amplo espectro de indicações',
     indicacoes_principais: [
       'Esquizofrenia',
-      'Transtorno bipolar — mania aguda e depressão bipolar (doses > 300 mg)',
-      'Depressão maior resistente (adjuvante baixa dose 50–150 mg)',
-      'Insônia (off-label — uso muito frequente, doses 25–100 mg)',
+      'Transtorno bipolar — mania aguda e depressão bipolar (300 mg/dia)',
+      'Depressão maior, adjuvante (liberação prolongada 150–300 mg/dia)',
+      'Insônia (off-label, NÃO recomendada pela Associação Brasileira do Sono 2023)',
       'Ansiedade generalizada (off-label)',
     ],
     dose_adulto: {
@@ -797,6 +797,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       { rotulo: 'Depressão bipolar — liberação imediata ou prolongada', via: 'VO', habitual: '300 mg', max: '600 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'À noite. Titular: 50, 100, 200 e 300 mg (D1–D4). 600 mg não mostrou benefício adicional.', fonte: 'Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-profissional.pdf + Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-liberacao-prolongada-profissional.pdf' },
       { rotulo: 'Esquizofrenia ou mania — liberação prolongada, após titulação', via: 'VO', habitual: '400–800 mg', max: '800 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Iniciar com 300 mg (D1) e 600 mg (D2).', fonte: 'Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-liberacao-prolongada-profissional.pdf' },
       { rotulo: 'Adjuvante na depressão maior — liberação prolongada', via: 'VO', habitual: '150–300 mg', max: '300 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'À noite: 50 mg (D1–D2), 150 mg (D3–D4). Usar a menor dose eficaz.', fonte: 'Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-liberacao-prolongada-profissional.pdf' },
+      { rotulo: 'Idoso ou insuficiência hepática — início (liberação imediata)', via: 'VO', habitual: '25 mg', max: '800 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Aumentar 25–50 mg até a dose eficaz, que no idoso costuma ser menor. Não aprovada para psicose da demência.', fonte: 'Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-profissional.pdf' },
       { rotulo: 'Idoso — início (liberação prolongada)', via: 'VO', habitual: '50 mg', max: '800 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Aumentos de 50 mg/dia conforme resposta e tolerância.', fonte: 'Genéricos Eurofarma — bula-hemifumarato-de-quetiapina-liberacao-prolongada-profissional.pdf' },
     ],
     dose_pediatrica: { calculo: 'titulacao', dose_por_kg: 0, unidade: 'mg', frequencia_divisoes: 2, max_dose_dia: 600, max_dose_dia_unidade: 'mg', faixa_etaria: '10 a 17 anos: mania; 13 a 17 anos: esquizofrenia (só liberação imediata)', observacao: 'Dose diária total 50, 100, 200, 300 e 400 mg (D1–D5); depois 400–600 mg/dia (mania) ou 400–800 mg/dia (esquizofrenia, ≥ 13 anos), com ajustes de até 100 mg/dia. Requer titulação: não calculada automaticamente. Fonte: bula Eurofarma.' },
@@ -804,7 +805,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     ajuste_hepatico: { child_a: 'Iniciar 25 mg, titular devagar', child_b: 'Reduzir dose', child_c: 'Reduzir dose' },
     contraindicacoes_rapidas: ['Hipersensibilidade', 'QTc prolongado significativo'],
     interacoes_importantes: [
-      { com: 'Cetoconazol / eritromicina / outros inibidores CYP3A4', severidade: 'moderada', descricao: 'Aumentam quetiapina — reduzir dose para 1/6' },
+      { com: 'Cetoconazol / eritromicina / outros inibidores CYP3A4', severidade: 'grave', descricao: 'Inibidor potente de CYP3A4 (azólico, macrolídeo, inibidor de protease) aumenta muito a quetiapina; usar dose reduzida ou evitar a associação' },
       { com: 'Rifampicina / carbamazepina / fenitoína', severidade: 'moderada', descricao: 'Indução CYP3A4 → quetiapina cai 5× — aumentar dose' },
       { com: 'Lítio', severidade: 'leve', descricao: 'Monitorar sinais de toxicidade — sinergia terapêutica na mania' },
     ],
@@ -817,7 +818,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',
     beers_criteria: 'Beers 2023: cautela em idosos — sedação, hipotensão ortostática, DM, quedas',
-    stopp: 'STOPP C1: antipsicótico em idoso com queda ou hipotensão ortostática',
+    stopp: 'STOPP v3 D16: antipsicótico como hipnótico; K2: antipsicótico em idoso com quedas recorrentes',
     pgx_genes: ['CYP3A4 (principal — grande variabilidade por indutores/inibidores)', 'CYP2D6 (metabolismo secundário)'],
     marcas: [
       { nome: 'Seroquel®', laboratorio: 'AstraZeneca', concentracoes: ['25 mg', '100 mg', '200 mg'], formas: ['Comprimido IR'], lab_id: 'astrazeneca' },
@@ -858,7 +859,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       { rotulo: 'Mania bipolar (monoterapia ou com lítio/valproato)', via: 'VO', habitual: '15 mg', max: '30 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pode ser elevada a 30 mg/dia conforme resposta.', fonte: 'https://consultaremedios.com.br/abilify/bula' },
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Cautela' },
+    ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Sem ajuste (Child-Pugh até 15, rótulo EUA, DailyMed a7d9d5d1-25ba-4f4e-a990-398c0bf09c7e)' },
     contraindicacoes_rapidas: ['Hipersensibilidade'],
     interacoes_importantes: [
       { com: 'Fluoxetina / paroxetina (CYP2D6)', severidade: 'moderada', descricao: 'Inibição CYP2D6 → aripiprazol aumenta → reduzir dose para metade' },
@@ -966,8 +967,8 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       { rotulo: 'Manutenção', via: 'VO', habitual: '40–80 mg', max: '160 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Sempre com alimento; no transtorno bipolar, associada a lítio ou ácido valproico.', fonte: 'https://consultaremedios.com.br/geodon/bula' },
     ],
     ajuste_renal: { normal: 'Sem ajuste (excreção fecal/hepática)', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste (IM: não usar — excipiente ciclodextrina acumula)', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Contraindicado' },
-    contraindicacoes_rapidas: ['QTc > 500 ms', 'IAM recente', 'Insuficiência cardíaca descompensada', 'Bradiarritmia', 'Uso com QT-prolongadores', 'Hipopotassemia/hipomagnesemia não corrigidas'],
+    ajuste_hepatico: { child_a: 'Cautela', child_b: 'Reduzir dose', child_c: 'Evitar (sem dados suficientes em Child C)' },
+    contraindicacoes_rapidas: ['QTc > 500 ms', 'História de QT prolongado, inclusive síndrome do QT longo congênito', 'IMAO em uso ou suspenso há menos de 14 dias (inclui linezolida e azul de metileno IV)', 'IAM recente', 'Insuficiência cardíaca descompensada', 'Bradiarritmia', 'Uso com QT-prolongadores', 'Hipopotassemia/hipomagnesemia não corrigidas'],
     interacoes_importantes: [
       { com: 'QT-prolongadores (sotalol, amiodarona, eritromicina, fluorquinolonas)', severidade: 'contraindicado', descricao: 'QT aditivo — torsades de pointes' },
       { com: 'Cetoconazol', severidade: 'moderada', descricao: 'Aumenta ziprasidona — monitorar QT' },
@@ -1015,7 +1016,7 @@ export const PHARMA_DB_NEURO_A: QuickDrug[] = [
       { rotulo: 'Depósito mensal — manutenção na esquizofrenia', via: 'IM', habitual: '75 mg', max: '150 mg por aplicação', unidade: 'mg', frequencias: ['1x/mês'], instrucoes: 'Faixa de 50–150 mg; deltoide ou glúteo.', fonte: 'https://consultaremedios.com.br/invega-sustenna/bula' },
     ],
     dose_pediatrica: { calculo: 'dose_fixa', dose_por_kg: 3, unidade: 'mg', frequencia_divisoes: 1, max_dose_dia: 12, max_dose_dia_unidade: 'mg', faixa_etaria: '12 a 17 anos: esquizofrenia (VO LP)', observacao: 'Pela manhã; alguns pacientes precisam de 6–12 mg/dia, com aumentos de 3 mg em intervalos > 5 dias. Fonte: bula Invega.' },
-    ajuste_renal: { normal: '6 mg/dia (se ClCr 50–79 mL/min, iniciar com 3 mg/dia)', tfg_60_30: '3 mg/dia', tfg_30_15: '3 mg/dia VO (sem depósito IM em DRC moderada a grave)', tfg_lt_15: 'Não usar se ClCr < 10 mL/min (não estudada)', dialisavel: false },
+    ajuste_renal: { normal: '6 mg/dia (se ClCr 50–79 mL/min, iniciar com 3 mg/dia)', tfg_60_30: 'ClCr < 50 mL/min: iniciar 3 mg em dias alternados; máx 3 mg/dia após reavaliação (rótulo EUA 2026)', tfg_30_15: 'Iniciar 3 mg VO em dias alternados; máx 3 mg/dia (sem depósito IM em DRC moderada a grave)', tfg_lt_15: 'Não usar se ClCr < 10 mL/min (não estudada)', dialisavel: false },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Sem ajuste', child_c: 'Dados limitados' },
     contraindicacoes_rapidas: ['Hipersensibilidade à paliperidona ou risperidona', 'TFG < 50 mL/min (depósito IM)'],
     interacoes_importantes: [

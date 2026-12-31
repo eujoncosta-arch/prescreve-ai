@@ -215,7 +215,7 @@ sim('M02','cardiologia','FA paroxística + HAS + obesidade, 58 anos',58,'moderat
   steps.push(tryStep('detectarConflitos_FA', () => detectarConflitos('fibrilacao-atrial')));
   steps.push(tryStep('screenPIMs', () => screenPIMs(mkProfile(58,'M',meds,['fibrilacao_atrial','has','obesidade'],60))));
   steps.push(tryStep('calcularNNT_FA', () => calcularNNT(0.22, 0.15)));
-  return { steps, prescription: ['Apixabana 5 mg VO 2×/dia (CHA₂DS₂-VASc ≥2)','Metoprolol 100 mg VO 2×/dia','Enalapril 20 mg VO 2×/dia'] };
+  return { steps, prescription: ['Apixabana 5 mg VO 2×/dia (CHA₂DS₂-VA ≥2)','Metoprolol 100 mg VO 2×/dia','Enalapril 20 mg VO 2×/dia'] };
 });
 
 sim('M03','psiquiatria','Depressão maior + insônia + hipotireoidismo, 47 anos',47,'moderate',() => {

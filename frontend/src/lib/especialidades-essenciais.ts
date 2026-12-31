@@ -2,6 +2,14 @@
 import type { EspecialidadeCFM } from './especialidades';
 
 export const ESPECIALIDADES_ESSENCIAIS: Record<string, EspecialidadeCFM[]> = {
+  'nistatina-suspensao-oral': ['Pediatria', 'Clínica médica', 'Medicina de família e comunidade', 'Infectologia'],
+  'nistatina-creme-vaginal': ['Ginecologia e obstetrícia', 'Medicina de família e comunidade'],
+  'clotrimazol-creme-dermatologico': ['Dermatologia', 'Clínica médica', 'Medicina de família e comunidade'],
+  'clotrimazol-vaginal': ['Ginecologia e obstetrícia', 'Medicina de família e comunidade'],
+  'isoconazol-vaginal': ['Ginecologia e obstetrícia', 'Medicina de família e comunidade'],
+  'isoconazol-dermatologico': ['Dermatologia', 'Clínica médica', 'Medicina de família e comunidade'],
+  simeticona: ['Gastroenterologia', 'Pediatria', 'Clínica médica', 'Medicina de família e comunidade'],
+  nirsevimabe: ['Pediatria', 'Infectologia', 'Pneumologia'],
   sinvastatina: ['Cardiologia', 'Endocrinologia e metabologia', 'Clínica médica', 'Medicina de família e comunidade', 'Geriatria'],
   captopril: ['Cardiologia', 'Nefrologia', 'Clínica médica', 'Medicina de família e comunidade', 'Medicina de emergência'],
   propranolol: ['Cardiologia', 'Neurologia', 'Endocrinologia e metabologia', 'Clínica médica', 'Medicina de família e comunidade'],

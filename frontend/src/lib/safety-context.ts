@@ -63,8 +63,10 @@ export interface CoberturaContextual {
 }
 
 export interface OpcoesContexto {
-  /** Há antagonista de aldosterona entre as entradas (o K+ só é exigido nesse caso). */
+  /** Há antagonista de aldosterona entre as entradas (o K+ só é exigido com ele ou com IECA/BRA/ARNI). */
   usaARM: boolean;
+  /** RM-110: há IECA, BRA ou ARNI entre as entradas. */
+  usaSRAA?: boolean;
   /** Estado do contexto de alergias, derivado da avaliação de alergias (RM-105.2). Ausente = não avaliado. */
   alergias?: { estado: EstadoDado; observacao: string };
 }
@@ -179,7 +181,8 @@ export function avaliarCoberturaContextual(entrada: unknown, opcoes: OpcoesConte
   }
 
   const crcl = estadoNumero(i.crclValue, false);
-  const k = opcoes.usaARM ? estadoNumero(i.potassiumLevel, true) : 'nao_aplicavel';
+  const exigeK = opcoes.usaARM || opcoes.usaSRAA === true;
+  const k = exigeK ? estadoNumero(i.potassiumLevel, true) : 'nao_aplicavel';
 
   let peso: EstadoDado = 'nao_aplicavel';
   let pesoObs = 'Peso não é usado por esta verificação (é usado nas calculadoras de dose).';
@@ -202,7 +205,7 @@ export function avaliarCoberturaContextual(entrada: unknown, opcoes: OpcoesConte
     { campo: 'lactacao', estado: lactacao, regras_dependentes: ['contraindicação na lactação (seção 4)'], exigido: true, observacao: lactacao === 'invalido' && sexo === 'M' ? 'Lactação incompatível com o sexo informado: a regra dependente NÃO foi avaliada.' : OBS[lactacao] },
     { campo: 'idade_idoso', estado: idade, regras_dependentes: ['alertas geriátricos (seção 5)'], exigido: true, observacao: idadeObs ?? OBS[idade] },
     { campo: 'funcao_renal', estado: crcl, regras_dependentes: ['ajuste/contraindicação renal (seção 6)', 'ARM com K+ e TFG (7a)'], exigido: true, observacao: OBS[crcl] },
-    { campo: 'potassio', estado: k, regras_dependentes: ['pré-requisito de K+ para antagonista de aldosterona (7a)'], exigido: opcoes.usaARM, observacao: OBS[k] },
+    { campo: 'potassio', estado: k, regras_dependentes: ['pré-requisito de K+ para antagonista de aldosterona (7a)', ...(opcoes.usaSRAA ? ['K+ com IECA/BRA/ARNI (7a-2)'] : [])], exigido: exigeK, observacao: OBS[k] },
     { campo: 'alergias', estado: al.estado, regras_dependentes: ['correspondência molecular entre alergia registrada e medicamento prescrito (RM-105.2)'], exigido: true, observacao: al.observacao },
     { campo: 'peso', estado: peso, regras_dependentes: [], exigido: false, observacao: pesoObs },
   ];

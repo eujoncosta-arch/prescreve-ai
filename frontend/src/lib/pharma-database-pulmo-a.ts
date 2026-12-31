@@ -61,7 +61,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'ipratropio',
-    guidelines_referencia: ['GOLD 2024 — SAMA de resgate'],
+    guidelines_referencia: ['GOLD 2027 — SAMA de resgate'],
     nivel_evidencia: 'B',
     grau_recomendacao: 'I',
     molecula: 'Ipratrópio',
@@ -156,7 +156,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'indacaterol',
-    guidelines_referencia: ['GOLD 2024 — LABA de manutencao na DPOC'],
+    guidelines_referencia: ['GOLD 2027 e PCDT DPOC 2025 — preferir LAMA+LABA ao LABA isolado'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -167,7 +167,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'LABA',
     subclasse: 'Beta-2 agonista inalatório de longa ação — duração 24h (1×/dia)',
     indicacoes_principais: [
-      'DPOC — broncodilatador de manutenção (GOLD 2025 — monofármaco LABA grupo B)',
+      'DPOC — manutenção. No grupo B, preferir LAMA+LABA; LABA isolado só se a combinação não estiver disponível, não for tolerada ou não for apropriada',
       'NÃO aprovado como monoterapia em asma (sem ICS)',
     ],
     dose_adulto: {
@@ -200,7 +200,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'olodaterol',
-    guidelines_referencia: ['GOLD 2024 — LABA de manutencao na DPOC'],
+    guidelines_referencia: ['GOLD 2027 e PCDT DPOC 2025 — preferir LAMA+LABA ao LABA isolado'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -211,7 +211,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'LABA',
     subclasse: 'Beta-2 agonista inalatório de longa ação — duração 24h, inalador Respimat',
     indicacoes_principais: [
-      'DPOC — broncodilatador de manutenção (GOLD 2025)',
+      'DPOC — broncodilatador de manutenção (nos grupos B e E, preferir LAMA+LABA — GOLD 2027)',
     ],
     dose_adulto: {
       habitual: '5 mcg (2 jatos × 2,5 mcg) 1×/dia',
@@ -250,7 +250,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'LAMA',
     subclasse: 'Anticolinérgico inalatório de longa ação — 24h, inalador Breezhaler',
     indicacoes_principais: [
-      'DPOC — broncodilatador de manutenção (GOLD 2025)',
+      'DPOC — broncodilatador de manutenção (nos grupos B e E, preferir LAMA+LABA — GOLD 2027)',
     ],
     dose_adulto: {
       habitual: '50 mcg 1×/dia (Breezhaler)',
@@ -279,7 +279,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'aclidinio',
-    guidelines_referencia: ['GOLD 2024 — LAMA de manutencao na DPOC'],
+    guidelines_referencia: ['GOLD 2027 e PCDT DPOC 2025 — LAMA de manutencao na DPOC'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -323,7 +323,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'fluticasona_propionato',
-    guidelines_referencia: ['GINA 2024 — corticoide inalatorio (ICS)'],
+    guidelines_referencia: ['GINA 2026 e PCDT Asma 2026 — corticoide inalatorio (ICS)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Fluticasona Propionato',
@@ -333,8 +333,8 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'ICS',
     subclasse: 'Corticosteroide inalatório — alta potência (ratio relativo vs budesonida 1:2)',
     indicacoes_principais: [
-      'Asma persistente leve a grave (manutenção — GINA 2025)',
-      'DPOC com eosinofilia (GOLD 2025 — ponderado)',
+      'Asma persistente leve a grave (manutenção — GINA 2026)',
+      'DPOC: só em associação com LAMA+LABA, conforme eosinófilos e exacerbações (GOLD 2027); não usar isolado',
     ],
     dose_adulto: {
       habitual: '250–500 mcg/dia (asma leve-moderada)',
@@ -379,7 +379,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'ICS',
     subclasse: 'Corticosteroide inalatório — maior afinidade e duração 24h (1×/dia); diferente do propionato',
     indicacoes_principais: [
-      'Asma persistente (manutenção 1×/dia — GINA 2025)',
+      'Asma persistente (manutenção 1×/dia — GINA 2026)',
       'DPOC com eosinofilia (combinado com vilanterol — Trelegy)',
       'Rinite alérgica (spray nasal)',
     ],
@@ -458,7 +458,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'ciclesonida',
-    guidelines_referencia: ['GINA 2024 — corticoide inalatorio (ICS)'],
+    guidelines_referencia: ['GINA 2026 e PCDT Asma 2026 — corticoide inalatorio (ICS)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Ciclesonida',
@@ -505,7 +505,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'budesonida_formoterol',
-    guidelines_referencia: ['GINA 2024 — ICS-formoterol MART (controlador preferencial, Track 1)'],
+    guidelines_referencia: ['GINA 2026 e PCDT Asma 2026 — ICS-formoterol MART (controlador preferencial, Track 1)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Budesonida/Formoterol',
@@ -516,7 +516,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     subclasse: 'Combinação fixa ICS + LABA — dispositivo único',
     indicacoes_principais: [
       'Asma persistente moderada-grave (GINA step 3–5)',
-      'DPOC com eosinofilia sintomática (GOLD B/E)',
+      'DPOC com asma associada. Sem asma, se houver indicação de corticoide inalatório, preferir LAMA+LABA+ICS',
       'SMART (Single Maintenance And Reliever Therapy): mesma inalador para manutenção E resgate — GINA preferred option step 3–4',
     ],
     dose_adulto: {
@@ -526,7 +526,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
       unidade: 'mcg',
       via: 'Inalatório',
       frequencias: ['2×/dia manutenção + resgate conforme necessário (SMART)', '2×/dia fixo (abordagem convencional)'],
-      instrucoes: 'SMART somente com 6/100 ou 6/200 mcg: 1–2 inalações de manutenção + 1 inalação de resgate conforme necessidade — máx. 8 inalações/dia. 12/400 mcg é apenas manutenção. DPOC: 6/200, 2 inalações 2×/dia, ou 12/400, 1 inalação 2×/dia. Lavar boca.',
+      instrucoes: 'SMART somente com 6/100 ou 6/200 mcg: 1–2 inalações de manutenção + 1 inalação de resgate conforme necessidade. A partir de 12 anos: máx. 12 inalações/dia no total (PCDT Asma 2026); a bula cita até 8/dia, com 12 temporariamente. De 6 a 11 anos: procurar atendimento se > 8 em 24 h (GINA 2026). 12/400 mcg é apenas manutenção. DPOC: 6/200, 2 inalações 2×/dia, ou 12/400, 1 inalação 2×/dia. Lavar boca.',
     },
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Monitorar' },
@@ -536,9 +536,9 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
       { com: 'Beta-bloqueadores não seletivos', severidade: 'grave', descricao: 'Antagonismo da broncodilatação' },
     ],
     alertas_especiais: [
-      'SMART: estratégia validada por GINA 2025 — preferida para asma leve-moderada (reduz exacerbações vs SABA separado)',
+      'SMART: estratégia validada por GINA 2026 — preferida para asma leve-moderada (reduz exacerbações vs SABA separado)',
       'Formoterol tem início rápido (3–5 min) — permite uso como resgate no dispositivo SMART',
-      'DPOC: budesonida/formoterol indicado quando eosinófilos > 300/μL',
+      'DPOC sem asma: LABA+ICS não é recomendado de forma geral; com indicação de ICS, preferir LAMA+LABA+ICS (PCDT DPOC 2025, GOLD 2027)',
       'Lavar boca obrigatório',
     ],
     uso_gestante: 'avaliar',
@@ -551,7 +551,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'fluticasona_salmeterol',
-    guidelines_referencia: ['GINA 2024 — ICS-LABA controlador'],
+    guidelines_referencia: ['GINA 2026 — ICS-LABA controlador'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Fluticasona/Salmeterol',
@@ -562,7 +562,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     subclasse: 'Combinação fixa ICS (fluticasona propionato) + LABA (salmeterol)',
     indicacoes_principais: [
       'Asma persistente moderada-grave (GINA step 3–5)',
-      'DPOC com eosinofilia (GOLD)',
+      'DPOC com asma associada. Sem asma, se houver indicação de corticoide inalatório, preferir LAMA+LABA+ICS',
     ],
     dose_adulto: {
       habitual: 'Diskus: 1 inalação 2×/dia | Spray: 2 inalações 2×/dia',
@@ -593,7 +593,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'fluticasona_ff_vilanterol',
-    guidelines_referencia: ['GINA 2024 — ICS-LABA controlador'],
+    guidelines_referencia: ['GINA 2026 — ICS-LABA controlador'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     uso_pediatrico: 'nao_aplicavel',
@@ -639,7 +639,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
 
   {
     id: 'beclometasona_formoterol',
-    guidelines_referencia: ['GINA 2024 — ICS-formoterol (MART)'],
+    guidelines_referencia: ['GINA 2026 e PCDT Asma 2026 — ICS-formoterol (MART)'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
     molecula: 'Beclometasona/Formoterol',
@@ -650,7 +650,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     subclasse: 'Combinação fixa ICS/LABA — partícula extrafina (1,1 mcm) — maior deposição distal',
     indicacoes_principais: [
       'Asma persistente moderada-grave — especialmente asma de vias distais',
-      'DPOC sintomático com eosinofilia',
+      'DPOC com asma associada. Sem asma, se houver indicação de corticoide inalatório, preferir LAMA+LABA+ICS',
     ],
     dose_adulto: {
       habitual: '2 inalações 2×/dia (100/6 mcg)',
@@ -692,8 +692,8 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     classe: 'LABA/LAMA',
     subclasse: 'Dupla broncodilatação de longa ação — 1×/dia — DPOC',
     indicacoes_principais: [
-      'DPOC moderada-grave — broncodilatação máxima (GOLD B/E — quando um LABA ou LAMA insuficiente)',
-      'Primeira escolha em DPOC sem eosinofilia > 300/μL (sem indicação de ICS)',
+      'DPOC — tratamento inicial preferencial nos grupos B e E (GOLD 2027, PCDT DPOC 2025)',
+      'No grupo E com eosinófilos ≥ 300/µL, considerar iniciar com terapia tripla',
     ],
     dose_adulto: {
       habitual: '1 cápsula 1×/dia (110/50 mcg) — Breezhaler',
@@ -702,7 +702,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
       unidade: 'mcg',
       via: 'Inalatório',
       frequencias: ['1×/dia (manhã)'],
-      instrucoes: 'Breezhaler: perfurar cápsula e inalar profundamente. Verificar cápsula vazia. GOLD 2025: preferência sobre monoterapia com LABA ou LAMA em DPOC sintomático.',
+      instrucoes: 'Breezhaler: perfurar cápsula e inalar profundamente. Verificar cápsula vazia. GOLD 2027: preferência sobre monoterapia com LABA ou LAMA em DPOC sintomático.',
     },
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela', dialisavel: false },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela', child_c: 'Cautela' },
@@ -715,7 +715,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     ],
     alertas_especiais: [
       'Glaucoma de ângulo fechado e retenção urinária: usar com cautela',
-      'GOLD 2025: LABA/LAMA preferido sobre monoterapia em DPOC grupos B/E',
+      'GOLD 2027: LABA/LAMA preferido sobre monoterapia em DPOC grupos B/E',
       'Não indicado em asma como monoterapia',
       'Boca seca e retenção urinária: efeito anticolinérgico — monitorar',
     ],
@@ -756,7 +756,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     interacoes_importantes: [
       { com: 'Outros LAMAs', severidade: 'moderada', descricao: 'Duplicidade anticolinérgica' },
     ],
-    alertas_especiais: ['Glaucoma de ângulo fechado e retenção urinária: usar com cautela', 'GOLD 2025: dupla broncodilatação LABA/LAMA superior a monoterapia em DPOC sintomático', 'Base para triple: Trelegy® (+ fluticasona furoato)'],
+    alertas_especiais: ['Glaucoma de ângulo fechado e retenção urinária: usar com cautela', 'GOLD 2027: dupla broncodilatação LABA/LAMA preferida à monoterapia em DPOC sintomático', 'Base para triple: Trelegy® (+ fluticasona furoato)'],
     uso_gestante: 'avaliar',
     uso_lactante: 'avaliar',
     marcas: [
@@ -817,7 +817,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     indicacoes_principais: [
       'DPOC grave/muito grave (GOLD E) com exacerbações frequentes + eosinófilos elevados',
       'Asma grave não controlada em GINA step 5 (off-label em alguns cenários)',
-      'DPOC: triple preferred quando LABA/LAMA insuficiente + eosinófilos ≥ 150/μL',
+      'DPOC: LABA+LAMA insuficiente com eosinófilos ≥ 100/µL, ou início no grupo E com eosinófilos ≥ 300/µL (GOLD 2027)',
     ],
     dose_adulto: {
       habitual: '1 inalação 1×/dia (100/62,5/25 mcg FF/umeclidínio/vilanterol)',
@@ -826,7 +826,7 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
       unidade: 'mcg',
       via: 'Inalatório',
       frequencias: ['1×/dia (manhã — mesma hora)'],
-      instrucoes: 'Ellipta: abrir cobertura → inalar profundamente → fechar → lavar boca. Estudo IMPACT (2018): triple vs dupla LABA/LAMA reduziu exacerbações em 25% e mortalidade em DPOC grave.',
+      instrucoes: 'Ellipta: abrir cobertura → inalar profundamente → fechar → lavar boca. Estudo IMPACT (2018): 15% menos exacerbações moderadas ou graves que LABA+ICS; também menos que LAMA+LABA.',
     },
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Cautela', dialisavel: false },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Cautela', child_c: 'Sem ajuste; monitorar (umeclidínio não estudado em hepatopatia grave)' },
@@ -839,8 +839,8 @@ export const PHARMA_DB_PULMO_A: QuickDrug[] = [
     ],
     alertas_especiais: [
       'Glaucoma de ângulo fechado e retenção urinária: usar com cautela',
-      'IMPACT trial: triple vs LABA/LAMA → redução de exacerbações graves (31%), hospitalizações e mortalidade em DPOC grave',
-      'GOLD 2025: indicado quando LABA/LAMA insuficiente + eosinófilos ≥ 150/μL + exacerbações',
+      'IMPACT (NEJM 2018, PMID 29668352): 0,91 x 1,07 exacerbação moderada ou grave por ano contra LABA+ICS (RR 0,85)',
+      'GOLD 2027: indicado se houver exacerbação em LABA+LAMA com eosinófilos ≥ 100/µL, ou no início do grupo E com eosinófilos ≥ 300/µL',
       'Lavar boca obrigatório (ICS)',
     ],
     uso_gestante: 'avaliar',

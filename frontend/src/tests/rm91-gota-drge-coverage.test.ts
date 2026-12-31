@@ -74,10 +74,12 @@ describe('RM-91 — Gota: motor terapêutico', () => {
     expect(moleculas).toContain('Alopurinol');
   });
 
-  it('Alopurinol explicita no texto que NUNCA deve ser iniciado durante a crise aguda', () => {
+  // RM-110: era "NUNCA iniciar na crise". O ACR 2020 (doi 10.1002/acr.24180) admite iniciar durante a
+  // crise com anti-inflamatório; a bula brasileira prefere depois. Passou de contraindicação a precaução.
+  it('Alopurinol: iniciar após a crise é preferência, não contraindicação', () => {
     const alopurinol = plano!.farmacologico.find(s => s.molecula === 'Alopurinol')!;
-    expect(alopurinol.indicacao.toLowerCase()).toContain('nunca iniciar durante crise aguda');
-    expect(alopurinol.contraindicacoes.some(c => c.toLowerCase().includes('não iniciar durante crise') || c.toLowerCase().includes('nao iniciar durante crise'))).toBe(true);
+    expect(alopurinol.posologia_completa).toContain('Preferir iniciar após a crise');
+    expect(alopurinol.contraindicacoes.some(c => /crise/i.test(c))).toBe(false);
   });
 
   it('Colchicina contraindica uso concomitante de inibidores potentes de CYP3A4 (interação grave)', () => {

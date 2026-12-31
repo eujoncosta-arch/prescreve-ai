@@ -2,7 +2,7 @@
 // PRESCREVE-AI — ICU Engine: Medicina Intensiva + Emergência
 // Phase 21.13
 // ============================================================
-// Referências: SSC 2021, PADIS 2018, ARDSNet, AHA ACLS 2020
+// Referências: SSC 2026, PADIS 2018 + atualização 2025, ARDSNet, AHA ACLS 2020
 // ============================================================
 
 // ────────────────────────────────────────────────────────────
@@ -234,7 +234,7 @@ export function calcQsofa(
 }
 
 // ────────────────────────────────────────────────────────────
-// SEPSE — Surviving Sepsis Campaign 2021
+// SEPSE — Surviving Sepsis Campaign 2026
 // ────────────────────────────────────────────────────────────
 
 export const SEPSIS_BUNDLES: SepsisBundle[] = [
@@ -243,14 +243,13 @@ export const SEPSIS_BUNDLES: SepsisBundle[] = [
     acoes: [
       'Medir lactato (repetir se > 2 mmol/L)',
       'Coletar hemoculturas × 2 pares ANTES dos antibióticos',
-      'Antibióticos de amplo espectro (ver sepse-bundle-abx)',
-      'Ressuscitação volêmica: SF 0,9% ou RL 30 mL/kg em 1–3h se hipoperfusão',
+      'Antimicrobiano (ver sepse-bundle-abx): imediato, idealmente em 1h, se choque ou sepse provável/definida; sepse possível sem choque: investigar rápido e, se a suspeita persistir, iniciar em até 3h',
+      'Ressuscitação volêmica: ao menos 30 mL/kg nas primeiras 3h se hipoperfusão, de preferência cristaloide balanceado (salina no TCE)',
       'Iniciar vasopressores se PAM < 65 mmHg durante ou após volume',
     ],
     farmacologia: [
       { item: 'Norepinefrina (1ª linha)', detalhe: '0,01–3 mcg/kg/min — titular PAM ≥ 65 mmHg' },
-      { item: 'Hidrocortisona (refratário)', detalhe: '200 mg/dia IV (50 mg 6/6h ou 200 mg/dia IC) se norepinefrina > 0,25 mcg/kg/min' },
-      { item: 'Vitamina C (controverso)', detalhe: '1,5 g IV 6/6h × 4 dias (não recomendado rotineiramente — SSC 2021 fraca recomendação)' },
+      { item: 'Hidrocortisona (choque séptico)', detalhe: '200 mg/dia IV (50 mg 6/6h ou 200 mg/dia IC) — SSC 2026 sugere corticoide IV no choque séptico (condicional)' },
     ],
   },
   {
@@ -265,11 +264,11 @@ export const SEPSIS_BUNDLES: SepsisBundle[] = [
   {
     hora: '6h',
     acoes: [
-      'Alcançar PAM ≥ 65 mmHg',
+      'Alcançar PAM 65 mmHg (com 65 anos ou mais, 60–65 mmHg)',
       'Normalizar lactato (alvo < 2 mmol/L)',
       'Débito urinário ≥ 0,5 mL/kg/h',
       'Reavaliação clínica contínua — desescalamento precoce quando possível',
-      'Controle glicêmico: alvo 140–180 mg/dL (insulina IV se necessário)',
+      'Controle glicêmico: iniciar insulina com glicemia ≥ 180 mg/dL',
       'Profilaxia: TVP (HBPM) + úlcera de estresse (IBP se FR)',
     ],
   },
@@ -289,7 +288,7 @@ export const SHOCK_CLASSIFICATION: Record<ShockType, {
     fisiopatologia: 'Vasodilatação sistêmica → ↓ RVP → ↑ DC compensatório → hipoperfusão tecidual',
     causas_principais: ['Sepse / choque séptico', 'Anafilaxia', 'Choque neurogênico', 'Crise adrenal', 'Choque por hepatopatia grave'],
     parametros_hemodinamicos: { DC: '↑ (hiperdinâmico)', RVP: '↓↓', PVC: '↓ ou N', POAP: '↓ ou N' },
-    tratamento_inicial: ['Volume (30 mL/kg)', 'Norepinefrina 1ª linha', 'Vasopressina 2ª linha', 'Epinefrina (anafilaxia)', 'Corticoide se refratário (séptico)', 'Epinefrina IM 0,3 mg (anafilaxia)'],
+    tratamento_inicial: ['Volume (30 mL/kg)', 'Norepinefrina 1ª linha', 'Vasopressina 2ª linha', 'Epinefrina (anafilaxia)', 'Corticoide IV (séptico)', 'Epinefrina IM 0,01 mg/kg, máx 0,5 mg; adulto 0,5 mg (anafilaxia)'],
     vasopressor_escolha: 'Norepinefrina 0,01–3 mcg/kg/min',
   },
   cardiogenico: {
@@ -330,10 +329,10 @@ export const VASOPRESSOR_TABLE: VasopressorDose[] = [
     dose_maxima: 3.0,
     unidade: 'mcg/kg/min',
     diluicao_padrao: '4 mg em 250 mL SG 5% → 16 mcg/mL',
-    preparo: '4 mg em 250 mL SG 5% (concentração 16 mcg/mL). Infundir em CVC.',
+    preparo: '4 mg em 250 mL SG 5% (concentração 16 mcg/mL). Preferir CVC, sem atrasar o início.',
     efeitos_predominantes: ['α1 predominante (vasoconstrição)', 'β1 moderado (inotropia leve)', '↑ PAM sem taquicardia significativa'],
     indicacao_preferencial: '1ª linha em choque séptico e distributivo; ponte em choque hemorrágico e obstrutivo',
-    precaucoes: ['Acesso venoso central obrigatório (necrose se extravasamento)', 'Monitorar isquemia de extremidades em doses altas', 'Associar vasopressina se doses altas (> 0,5 mcg/kg/min)'],
+    precaucoes: ['Preferir acesso central, sem atrasar o início: veia periférica antecubital por curto prazo, vigiando o extravasamento (necrose)', 'Monitorar isquemia de extremidades em doses altas', 'Associar vasopressina com dose em escalada (SSC 2026 não fixa limiar)'],
   },
   {
     farmaco: 'Epinefrina',
@@ -342,9 +341,9 @@ export const VASOPRESSOR_TABLE: VasopressorDose[] = [
     dose_maxima: 1.0,
     unidade: 'mcg/kg/min',
     diluicao_padrao: '4 mg em 250 mL SG 5% → 16 mcg/mL',
-    preparo: '4 mg em 250 mL SG 5%. Para anafilaxia: 0,3 mg IM (adulto).',
+    preparo: '4 mg em 250 mL SG 5%. Para anafilaxia: 0,5 mg IM (adulto), ampola de 1 mg/mL sem diluir.',
     efeitos_predominantes: ['α + β1 + β2', 'Baixas doses: β2 (broncodilatação, inotrópico)', 'Altas doses: α predominante (vasoconstrição)'],
-    indicacao_preferencial: 'PCR (dose única 1 mg IV q3–5 min) | Anafilaxia (0,3–0,5 mg IM) | Choque cardiogênico refratário',
+    indicacao_preferencial: 'PCR (1 mg IV por dose, a cada 3–5 min) | Anafilaxia (0,01 mg/kg IM, máx 0,5 mg) | Choque cardiogênico refratário',
     precaucoes: ['Taquicardia e arritmias', 'Hiperglicemia e hiperlactatemia', 'Isquemia miocárdica em doses altas'],
   },
   {
@@ -356,7 +355,7 @@ export const VASOPRESSOR_TABLE: VasopressorDose[] = [
     diluicao_padrao: '20 UI em 100 mL SG 5% → 0,2 UI/mL',
     preparo: '20 UI em 100 mL SG 5% (0,2 UI/mL). Infusão fixa: 0,03 UI/min não titular.',
     efeitos_predominantes: ['V1R: vasoconstrição esplâncnica e sistêmica', 'Poupador de norepinefrina', 'Efeito antidiurético (V2R) em doses < 0,03 UI/min'],
-    indicacao_preferencial: '2ª linha em choque séptico (junto a norepinefrina quando > 0,25 mcg/kg/min)',
+    indicacao_preferencial: '2ª linha em choque séptico (junto a norepinefrina em escalada)',
     precaucoes: ['Isquemia mesentérica (doses > 0,04 UI/min)', 'Hiponatremia', 'Bradicardia reflexa', 'NÃO aumentar dose — dose fixa 0,03 UI/min'],
   },
   {
@@ -385,7 +384,7 @@ export const VASOPRESSOR_TABLE: VasopressorDose[] = [
       '> 10 mcg/kg/min: α predominante (vasoconstrição)',
     ],
     indicacao_preferencial: 'Choque cardiogênico com bradicardia como causa | 2ª linha após norepinefrina (mais arritmogênica)',
-    precaucoes: ['Mais arritmogênica que norepinefrina (SOAP II: ↑ FA)', 'SSC 2021: norepinefrina preferível ao dopamina em choque séptico', 'Extravasamento: fentolamine 5 mg SC local'],
+    precaucoes: ['Mais arritmogênica que norepinefrina (SOAP II: ↑ FA)', 'SSC 2026: norepinefrina preferível ao dopamina em choque séptico', 'Extravasamento: fentolamine 5 mg SC local'],
   },
   {
     farmaco: 'Milrinona',
@@ -634,7 +633,7 @@ export const ACLS_PROTOCOLS: AclsProtocol[] = [
       'POCUS urgente: tamponamento → pericardiocentese imediata',
       'Hipovolemia: cristaloide rápido (500–1000 mL)',
       'TEP maciço: alteplase 50–100 mg IV ou embolectomia',
-      'Hipercalemia: gluconato de cálcio 1 g IV (estabiliza membrana)',
+      'Hipercalemia em PCR (ERC 2025): cloreto de cálcio 10% 10 mL IV + bicarbonato de sódio 50 mmol IV',
     ],
   },
   {
@@ -898,7 +897,7 @@ export const CAM_ICU = {
   diagnostico: 'Delirium presente: Critérios 1 + 2 + (3 OU 4)',
   tratamento: [
     'NÃO farmacológico PRIMEIRO: ciclo sono-vigília, orientação, mobilização precoce, retirar dispositivos desnecessários',
-    'Haloperidol 0,5–2 mg IV/VO q8h (delirium hiperativo — evidência limitada mas uso amplo)',
+    'Antipsicótico: a PADIS 2025 não recomenda a favor nem contra para tratar delirium',
     'Dexmedetomidina: reduz delirium vs. BDZ (preferir se possível)',
     'EVITAR BZD em delirium (piora — exceto abstinência alcoólica/BZD)',
     'Quetiapina 12,5–25 mg VO 12/12h: alternativa em delirium hiperativo crônico',
@@ -1034,7 +1033,7 @@ export function assessICUPatient(patient: ICUPatient): {
     dadosAusentes.push(...qsofaAssessment.criteriosFaltantes);
     alertas.push(`ℹ qSOFA NÃO calculado — dado(s) ausente(s): ${qsofaAssessment.criteriosFaltantes.join(', ')}. Nunca assumido normal/ausente por padrão.`);
   } else if (qsofaAssessment.qsofa!.alerta) {
-    alertas.push('⚠ qSOFA ≥ 2 — rastrear sepse (SOFA completo + hemoculturas + antibióticos)');
+    alertas.push('⚠ qSOFA ≥ 2 — rastrear sepse (SOFA completo + hemoculturas + antibióticos). qSOFA < 2 não exclui: a SSC 2026 recomenda NEWS, NEWS2, MEWS ou SIRS para triagem');
   }
 
   const lactato = readVital(patient.lactato, 'lactato');

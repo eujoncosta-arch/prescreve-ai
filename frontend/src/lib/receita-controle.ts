@@ -26,7 +26,7 @@ export const FONTES_CONTROLE = {
     url: 'https://anvisalegis.datalegis.net/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=RDC&numeroAto=00000471&seqAto=000&valorAno=2021&orgao=RDC/DC/ANVISA/MS&codTipo=&desItem=&desItemFim=&cod_menu=1696&cod_modulo=134&pesquisa=true',
     url_lista: 'https://anvisalegis.datalegis.net/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=INM&numeroAto=00000360&seqAto=000&valorAno=2025&orgao=DC/ANVISA/MS&codTipo=&desItem=&desItemFim=&cod_menu=1696&cod_modulo=134&pesquisa=true',
   },
-  consultado_em: '2026-12-29',
+  consultado_em: '2026-12-30',
 } as const;
 
 export type ListaControle = 'A1' | 'A2' | 'A3' | 'B1' | 'B2' | 'C1' | 'C2' | 'C3' | 'C5' | 'ANTIMICROBIANO' | 'GLP1';
@@ -59,14 +59,14 @@ export interface RegraTipoReceita {
 
 export const REGRAS_TIPO: Record<TipoReceita, RegraTipoReceita> = {
   simples: { rotulo: 'Receita simples', vias: 1, validade_dias: null, imprimivel: true, max_dias_tratamento: null, max_itens: null, quantidade_por_extenso: false, aviso: '' },
-  antimicrobiano: { rotulo: 'Receita de antimicrobiano (retenção da 2ª via)', vias: 2, validade_dias: 10, imprimivel: true, max_dias_tratamento: null, max_itens: null, quantidade_por_extenso: false, aviso: 'Duas vias; a farmácia retém a 2ª. Validade de 10 dias (IN nº 360/2025). Em tratamento acima de 30 dias, indique uso contínuo e a quantidade para cada 30 dias (RDC nº 471/2021, art. 9º).' },
+  antimicrobiano: { rotulo: 'Receita de antimicrobiano (retenção da 2ª via)', vias: 2, validade_dias: 10, imprimivel: true, max_dias_tratamento: null, max_itens: null, quantidade_por_extenso: false, aviso: 'Duas vias; a farmácia retém a 2ª. Validade de 10 dias (IN nº 360/2025). Em tratamento acima de 30 dias, indique uso contínuo e a quantidade para cada 30 dias; a receita serve para novas compras por até 90 dias da emissão (RDC nº 471/2021, art. 9º).' },
   retencao_glp1: { rotulo: 'Receita com retenção (agonista de GLP-1)', vias: 2, validade_dias: 90, imprimivel: true, max_dias_tratamento: null, max_itens: null, quantidade_por_extenso: false, aviso: 'Duas vias; a farmácia retém a 2ª. Validade de 90 dias (IN nº 360/2025).' },
-  controle_especial: { rotulo: 'Receita de Controle Especial', vias: 2, validade_dias: 30, imprimivel: true, max_dias_tratamento: 60, max_itens: 3, quantidade_por_extenso: true, aviso: 'Duas vias. Validade de 30 dias. Até 60 dias de tratamento e 3 substâncias por receita, salvo justificativa com CID ou diagnóstico (Portaria nº 344/1998, arts. 52, 57, 59 e 60).' },
-  notificacao_a: { rotulo: 'Notificação de Receita A (amarela)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 30, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita A com numeração oficial. O sistema não emite esse documento.' },
-  notificacao_b: { rotulo: 'Notificação de Receita B (azul)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 60, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita B com numeração oficial. O sistema não emite esse documento.' },
-  notificacao_b2: { rotulo: 'Notificação de Receita B2 (azul)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: null, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita B2 com numeração oficial. O sistema não emite esse documento.' },
+  controle_especial: { rotulo: 'Receita de Controle Especial', vias: 2, validade_dias: 30, imprimivel: true, max_dias_tratamento: 60, max_itens: 3, quantidade_por_extenso: true, aviso: 'Duas vias. Validade de 30 dias. Até 60 dias de tratamento e 3 substâncias por receita, salvo justificativa com CID ou diagnóstico (Portaria nº 344/1998, arts. 52, 57, 59 e 60). Anticonvulsivantes e antiparkinsonianos: até 6 meses. Injetáveis: no máximo 5 ampolas por receita, salvo justificativa com CID ou diagnóstico.' },
+  notificacao_a: { rotulo: 'Notificação de Receita A (amarela)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 30, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita A com numeração oficial. Injetáveis: no máximo 5 ampolas por receita, salvo justificativa com CID ou diagnóstico. O sistema não emite esse documento.' },
+  notificacao_b: { rotulo: 'Notificação de Receita B (azul)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 60, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita B com numeração oficial. Injetáveis: no máximo 5 ampolas por receita, salvo justificativa com CID ou diagnóstico. O sistema não emite esse documento.' },
+  notificacao_b2: { rotulo: 'Notificação de Receita B2 (azul)', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 30, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita B2 com numeração oficial e Termo de Responsabilidade do Prescritor (RDC nº 50/2014). Até 30 dias de tratamento; sibutramina, até 60 dias. O sistema não emite esse documento.' },
   notificacao_retinoide: { rotulo: 'Notificação de Receita Especial de Retinoides', vias: 1, validade_dias: 30, imprimivel: false, max_dias_tratamento: 30, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita Especial com numeração oficial. O sistema não emite esse documento.' },
-  notificacao_c3: { rotulo: 'Notificação de Receita Especial (lista C3)', vias: 1, validade_dias: null, imprimivel: false, max_dias_tratamento: null, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita Especial e regras próprias da Anvisa. O sistema não emite esse documento.' },
+  notificacao_c3: { rotulo: 'Notificação de Receita Especial (lista C3)', vias: 1, validade_dias: 20, imprimivel: false, max_dias_tratamento: 30, max_itens: 1, quantidade_por_extenso: true, aviso: 'Exige Notificação de Receita Especial própria e Termo de Responsabilidade e Esclarecimento (RDC nº 11/2011 e nº 191/2017). Validade de 20 dias; lenalidomida em mulher que pode engravidar, 7 dias a partir do teste de gravidez. Até 30 dias de tratamento. O sistema não emite esse documento.' },
   verificar: { rotulo: 'Tipo de receita a confirmar', vias: 1, validade_dias: null, imprimivel: false, max_dias_tratamento: null, max_itens: null, quantidade_por_extenso: true, aviso: 'O sistema não conseguiu classificar este item. Confirme o tipo de receita antes de emitir.' },
 };
 
@@ -807,6 +807,7 @@ export const MOLECULAS_FORA_DAS_LISTAS: readonly string[] = [
   'ferro intravenoso',
   'fexofenadina',
   'filgrastim',
+  'finerenona',
   'finasterida',
   'fitomenadiona',
   'fluconazol',
@@ -899,6 +900,7 @@ export const MOLECULAS_FORA_DAS_LISTAS: readonly string[] = [
   'oxigenio',
   'paclitaxel',
   'palbociclibe',
+  'nirsevimabe',
   'palivizumabe',
   'palonossetrona',
   'pantoprazol',
@@ -963,7 +965,48 @@ export const MOLECULAS_FORA_DAS_LISTAS: readonly string[] = [
   'voriconazol',
   'zafirlucaste',
   'zileutona',
+  // Conferidas em 30/12/2026, por programa, contra o texto integral da Atualização 102 da Portaria 344 (RDC 1.052/2026) e da IN 360/2025
+  'adalimumabe',
+  'anastrozol',
+  'bupivacaina',
+  'captopril',
+  'carbidopa',
+  'ciclofosfamida',
+  'clotrimazol',
+  'colchicina',
+  'dolutegravir',
+  'edoxabana',
+  'fator viii de coagulacao',
+  'heparina',
+  'hidroxiureia',
+  'isoconazol',
+  'lamivudina',
+  'latanoprosta',
+  'levodopa',
+  'lidocaina',
+  'loratadina',
+  'mesalazina',
+  'naproxeno',
+  'nistatina',
+  'permetrina',
+  'propranolol',
+  'sais para reidratacao oral',
+  'simeticona',
+  'sinvastatina',
+  'sumatriptana',
+  'tamoxifeno',
+  'tenofovir',
+  'timolol',
 ];
+
+/**
+ * Anticonvulsivantes e antiparkinsonianos: até 6 meses por receita (Portaria 344, art. 59, parágrafo único).
+ * A norma não lista nomes; estes são os dos grupos N03 e N04 da ATC/OMS. Gabapentina e pregabalina não estão no N03 atual e seguem com 60 dias.
+ */
+export const ATE_SEIS_MESES: ReadonlySet<string> = new Set([
+  'acido valproico', 'valproato sodico', 'divalproato de sodio', 'beclamida', 'brivaracetam', 'carbamazepina', 'cenobamato', 'estiripentol', 'etossuximida', 'fenitoina', 'lacosamida', 'lamotrigina', 'levetiracetam', 'oxcarbazepina', 'primidona', 'rufinamida', 'tiagabina', 'topiramato', 'vigabatrina', 'fenobarbital', 'metilfenobarbital', 'barbexaclona', 'perampanel',
+  'amantadina', 'biperideno', 'dexetimida', 'entacapona', 'metixeno', 'pergolida', 'pramipexol', 'rasagilina', 'ropinirol', 'rotigotina', 'selegilina', 'tolcapona',
+]);
 
 const SINONIMOS: Record<string, string> = {
   // grafia usada no app -> grafia da lista oficial
@@ -1015,7 +1058,7 @@ const INDICE: ReadonlyMap<string, ListaControle> = (() => {
 /** Remove o sal/ester do nome ("cloridrato de X", "X sodico") para comparar so a substancia. */
 function semSal(nome: string): string {
   return nome
-    .replace(/^(?:di|mono)?(?:cloridrato|acetato|maleato|mesilato|succinato|fumarato|furoato|propionato|dipropionato|nitrato|fosfato dissodico|besilato|tartarato|citrato|valerato)(?: diidratado)? de /, '')
+    .replace(/^(?:di|mono)?(?:cloridrato|acetato|maleato|mesilato|succinato|fumarato|furoato|propionato|dipropionato|nitrato|fosfato dissodico|besilato|tosilato|tartarato|citrato|valerato)(?: diidratado)? de /, '')
     .replace(/ (?:sodic[oa]|potassic[oa]|magnesic[oa]|calcic[oa]|medoxomila|mofetil|diidratad[oa]|citrato|butilbrometo|de trometamol)$/, '')
     .trim();
 }
@@ -1077,8 +1120,11 @@ function mgPorUnidade(concentracao: string | undefined, indiceComponente: number
   if (!concentracao) return null;
   const partes = concentracao.replace(/\(.*?\)/g, '').split(/\s*\+\s*/);
   const parte = (partes.length > 1 ? partes[indiceComponente] : partes[0])?.trim() ?? '';
-  const m = parte.match(/^(\d+(?:[.,]\d+)?)\s*mg$/i);
-  return m ? Number(m[1].replace(',', '.')) : null;
+  // Aceita "100 mg LP", "30 mg codeína + 500 mg" e "5/2,5 mg"; "mg/mL" não é massa por unidade
+  const m = parte.match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+(?:[.,]\d+)?))?\s*mg(?!\s*\/|[a-z])/i);
+  if (!m) return null;
+  if (partes.length === 1 && indiceComponente > 0) return m[2] ? Number(m[2].replace(',', '.')) : null;
+  return Number(m[1].replace(',', '.'));
 }
 
 function classificarComponente(comp: string, indice: number, e: EntradaClassificacao): ClassificacaoReceita {
@@ -1103,7 +1149,7 @@ function classificarComponente(comp: string, indice: number, e: EntradaClassific
     if (substancia === 'buprenorfina' && /adesivo|transderm|\btd\b/.test(formaVia)) {
       return { ...base, tipo: 'verificar', motivo: 'Buprenorfina em adesivo de matriz polimérica usa Receita de Controle Especial (lista A1, adendo 8); com reservatório, Notificação A. Confirme na embalagem.', norma: P344 };
     }
-    if (substancia === 'oxicodona' && /liberacao (controlada|prolongada)/.test(formaVia)) {
+    if (substancia === 'oxicodona' && /liberacao (controlada|prolongada)|\blp\b/.test(formaVia)) {
       const mg = mgPorUnidade(e.concentracao, indice);
       if (mg !== null && mg <= 40) return { ...base, tipo: 'controle_especial', motivo: 'Oxicodona em comprimido de liberação controlada até 40 mg (lista A1, adendo 5).', norma: P344 };
     }

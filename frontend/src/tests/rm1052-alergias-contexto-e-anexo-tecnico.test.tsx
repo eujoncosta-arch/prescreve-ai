@@ -210,7 +210,10 @@ describe('RM-105.2 — vários medicamentos e vários registros de alergia', () 
         ],
       },
     }, ['amoxicilina', 'paracetamol', 'ibuprofeno']);
-    const alergia = r.alertas.filter(a => a.tipo === 'alergia');
+    // RM-110: alergia a ibuprofeno × paracetamol virou aviso de grupo (warning), à parte das correspondências moleculares.
+    const deGrupo = r.alertas.filter(a => a.tipo === 'alergia' && a.severidade !== 'critical');
+    expect(deGrupo.map(a => a.severidade)).toEqual(['warning']);
+    const alergia = r.alertas.filter(a => a.tipo === 'alergia' && a.severidade === 'critical');
     expect(alergia).toHaveLength(2);
     expect(alergia.map(a => a.titulo).join(' ')).toContain('Amoxicilina × amoxicilina');
     expect(alergia.every(a => a.severidade === 'critical')).toBe(true);

@@ -103,7 +103,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
       'Suporte social',
       'Avaliação de risco de suicídio a cada consulta',
     ],
-    seguimento: 'Retorno em 2 semanas (avaliar aderência e efeitos adversos). Reavaliação de resposta em 6 semanas. Manutenção por no mínimo 6 meses após remissão.',
+    seguimento: 'Retorno em 2 semanas (avaliar aderência e efeitos adversos). Reavaliar resposta em 4 semanas: se melhora < 20%, aumentar a dose ou trocar. Manutenção de 6 a 12 meses após remissão; 2 anos ou mais se houver fatores de risco de recorrência (CANMAT 2023).',
     monitorizacao: ['Escala PHQ-9 a cada consulta', 'Avaliação de ideação suicida', 'PA e FC (primeiras semanas)'],
     tags: ['TDM', 'depressão', 'ISRS', 'sertralina', 'psiquiatria'],
     favorito: false,
@@ -154,7 +154,7 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     condicao: 'Asma',
     categoria: 'respiratoria',
     farmacologico: [
-      { molecula: 'Budesonida + Formoterol 80/4,5 mcg', dose: '1 jato', via: 'Inalatória', frequencia: '2x/dia (manutenção)', notas: 'Estratégia SMART: o MESMO inalador é usado na manutenção e no resgate (não associar salbutamol de resgate). Respeitar o máximo diário de inalações da bula. Uso frequente de resgate: reavaliar o controle.' },
+      { molecula: 'Budesonida + Formoterol 160/4,5 mcg (200/6 no rótulo)', dose: '1 inalação', via: 'Inalatória', frequencia: 'Quando necessário (alívio)', notas: 'A partir de 12 anos, etapas 1–2 (PCDT Asma 2026; GINA 2026): sem dose de manutenção e sem salbutamol. Máximo de 12 inalações por dia. Uso frequente: passar à etapa 3, com manutenção e alívio no MESMO inalador (MART).' },
     ],
     nao_farmacologico: [
       'Identificar e evitar desencadeantes (ácaros, pelos, fumaça)',
@@ -174,11 +174,11 @@ export const PROTOCOLOS_SEED: Omit<SmartProtocol, 'id' | 'criado_em' | 'atualiza
     condicao: 'DPOC',
     categoria: 'respiratoria',
     farmacologico: [
-      { molecula: 'Tiotrópio 18 mcg', dose: '1 cápsula', via: 'Inalatória (HandiHaler)', frequencia: '1x/dia', notas: 'LAMA: não usar em glaucoma de ângulo fechado' },
+      { molecula: 'Tiotrópio 18 mcg', dose: '1 cápsula', via: 'Inalatória (HandiHaler)', frequencia: '1x/dia', notas: 'LAMA isolado: grupo A, ou grupos B e E sem acesso ou tolerância a LAMA+LABA, que é o início preferido (PCDT DPOC 2025; GOLD 2027). Não usar em glaucoma de ângulo fechado' },
     ],
     nao_farmacologico: [
       'Cessação do tabagismo — intervenção mais eficaz',
-      'Reabilitação pulmonar (GOLD A: escore mMRC ≥ 2)',
+      'Reabilitação pulmonar (grupos B e E)',
       'Vacinação anti-influenza anual e antipneumocócica',
       'Nutrição adequada (sarcopenia é comorbidade frequente)',
     ],

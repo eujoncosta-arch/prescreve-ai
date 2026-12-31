@@ -1476,7 +1476,7 @@ export const EUROFARMA_CATALOG: ProdutoComercial[] = [
       { concentracao: '20 mg', forma_farmaceutica: 'comprimido_gastrorresistente', embalagem: '7 ou 28 comprimidos', registro_anvisa: '1.0043.1217' },
       { concentracao: '40 mg', forma_farmaceutica: 'comprimido_gastrorresistente', embalagem: '7 ou 28 comprimidos', registro_anvisa: '1.0043.1217' },
     ],
-    posologia_aprovada: 'DRGE/úlcera: 20–40 mg 1x/dia em jejum pela manhã. Erradicação H. pylori: 20 mg 2x/dia (tripla terapia 7–14 dias).',
+    posologia_aprovada: 'DRGE/úlcera: 20–40 mg 1x/dia em jejum pela manhã. Erradicação H. pylori: 20 mg 2x/dia (tripla terapia 7–14 dias, texto da bula; o Consenso Brasileiro 2026 prefere a quádrupla com bismuto e, se tríplice, 14 dias).',
     contraindicacoes_bula: ['Hipersensibilidade a benzimidazóis', 'Uso com nelfinavir'],
     advertencias_principais: ['Menor interação com clopidogrel que omeprazol', 'Deficiência de Mg2+ e B12 em uso prolongado', 'Risco de fratura óssea e C. difficile em uso crônico'],
     interacoes_principais: ['Clopidogrel (menor interação que omeprazol)', 'Metotrexato', 'Atazanavir', 'Tacrolimo'],
@@ -2772,8 +2772,7 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
     cid10: ['E11', 'E11.9'],
     diagnostico: 'Diabetes Mellitus Tipo 2',
     diretrizes: [
-      { nome: 'Standards of Medical Care in Diabetes', sociedade: 'ADA', ano: 2024, nivel_evidencia: 'A', grau_recomendacao: 'I' },
-      { nome: 'Diretriz da Sociedade Brasileira de Diabetes', sociedade: 'SBD', ano: 2023, nivel_evidencia: 'A', grau_recomendacao: 'I' },
+      { nome: 'Diretriz da Sociedade Brasileira de Diabetes', sociedade: 'SBD', ano: 2026, nivel_evidencia: 'A', grau_recomendacao: 'I' },
     ],
     classes: [
       {
@@ -2793,9 +2792,9 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       },
     ],
     notas_clinicas: [
-      'iSGLT2 e aGLP1 são preferidos em pacientes com DCV estabelecida ou DRC (evidência A)',
-      'Meta HbA1c < 7% na maioria; individualizar em idosos e fragilidade',
-      'Glibenclamida: evitar em idosos (Critérios de Beers)',
+      'iSGLT2 desde o início se DCV, IC ou DRC, sem depender da HbA1c; AR GLP-1 ou tirzepatida se IMC ≥ 30 (SBD 2026, classe I)',
+      'Meta HbA1c < 7% na maioria; idoso com boa saúde 7,0–7,5%; idoso frágil < 8,5% (SBD 2026)',
+      'Glibenclamida: evitar em idosos (Critérios de Beers); contraindicada com TFGe < 60 (SBD 2026)',
     ],
   },
 
@@ -2894,7 +2893,7 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       },
     ],
     notas_clinicas: [
-      'Metas de LDL individualizadas: alto risco CV < 70 mg/dL; muito alto risco < 55 mg/dL',
+      'Metas de LDL individualizadas: alto risco CV < 70 mg/dL; muito alto risco < 50 mg/dL; risco extremo < 40 mg/dL (SBC 2025)',
       'Estatinas de alta intensidade (rosuvastatina 20–40 mg, atorvastatina 40–80 mg) para alto risco CV',
       'Monitorar CPK e TGO/TGP. Miopatia é rara mas grave.',
     ],
@@ -3093,8 +3092,7 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
     cid10: ['E11', 'E14'],
     diagnostico: 'Diabetes Mellitus Tipo 2 (DM2)',
     diretrizes: [
-      { nome: 'Diretriz SBD — Algoritmo de Tratamento do DM2', sociedade: 'SBD', ano: 2023, nivel_evidencia: 'A', grau_recomendacao: 'I' },
-      { nome: '2023 ADA Standards of Care in Diabetes', sociedade: 'ADA', ano: 2023, nivel_evidencia: 'A', grau_recomendacao: 'I' },
+      { nome: 'Diretriz SBD 2026 — Manejo do DM2', sociedade: 'SBD', ano: 2026, nivel_evidencia: 'A', grau_recomendacao: 'I' },
     ],
     classes: [
       {
@@ -3106,14 +3104,14 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       },
       {
         nome: 'iSGLT2 (Glifozina)',
-        posicao_terapeutica: '2ª linha com benefício CV/renal — preferir em DCV estabelecida, IC ou DRC',
+        posicao_terapeutica: 'Desde o início se DCV, IC ou DRC, independentemente da HbA1c (SBD 2026)',
         moleculas: [
           { nome: 'Dapagliflozina', grau_recomendacao: 'I', nivel_evidencia: 'A', produtos_eurofarma: ['euro-glif'] },
         ],
       },
       {
         nome: 'AR-GLP-1',
-        posicao_terapeutica: '2ª linha com maior perda de peso — preferir em obesidade e DCV estabelecida',
+        posicao_terapeutica: 'Desde o início se IMC ≥ 30, visando a perda de peso (SBD 2026)',
         moleculas: [
           { nome: 'Semaglutida', grau_recomendacao: 'I', nivel_evidencia: 'A', produtos_eurofarma: ['euro-extensior'] },
         ],
@@ -3131,7 +3129,7 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       'Glif® (Dapagliflozina 10 mg): benefício cardiovascular e renal independente de HbA1c — usar em IC e DRC',
       'Extensior® (Semaglutida SC): maior redução de HbA1c e peso entre as classes — indicada em obesidade + DM2',
       'Betes® (Glimepirida): sulfonilureia de 3ª geração — menor risco de hipoglicemia que glibenclamida',
-      'Metformina: contraindicada em ClCr < 30; suspender antes de contraste iodado',
+      'Metformina: contraindicada em ClCr < 30; no exame com contraste iodado, suspender e só reiniciar após reavaliar a TFGe 48 h depois',
     ],
   },
 
@@ -3170,10 +3168,10 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       },
     ],
     notas_clinicas: [
-      'ESC® (Escitalopram): meta-análise Cipriani 2018 — melhor eficácia + tolerabilidade entre ISRS',
+      'ESC® (Escitalopram): meta-análise Cipriani 2018 — bom equilíbrio entre resposta e abandono (OR 1,68 vs. placebo)',
       'Dep® (Duloxetina 60 mg): dupla ação (S+NA) — indicada em depressão com dor crônica, neuropatia diabética e fibromialgia',
       'Vod® (Vortioxetina): mecanismo multimodal — melhora função cognitiva além do humor; não usar < 18 anos',
-      'Manter tratamento ≥ 6 meses após remissão; 12–24 meses em recidivas; indefinido em ≥ 3 episódios',
+      'Manter de 6 a 12 meses após remissão; 2 anos ou mais se houver fatores de risco de recorrência (CANMAT 2023)',
     ],
   },
 
@@ -3446,9 +3444,9 @@ export const CORRELACAO_TERAPEUTICA: CorrelacaoTerapeutica[] = [
       },
       {
         nome: 'Procinético',
-        posicao_terapeutica: 'Adjuvante em regurgitação ou dismotilidade esofágica',
+        posicao_terapeutica: 'Não recomendado de rotina na DRGE (FBG 2024; ACG 2022). Só com gastroparesia comprovada',
         moleculas: [
-          { nome: 'Domperidona', grau_recomendacao: 'IIb', nivel_evidencia: 'B', produtos_eurofarma: ['euro-domperidona-10'] },
+          { nome: 'Domperidona', grau_recomendacao: 'não indicada', nivel_evidencia: '—', produtos_eurofarma: ['euro-domperidona-10'] },
         ],
       },
       {

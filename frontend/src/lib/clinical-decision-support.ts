@@ -288,6 +288,16 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     red_flags: [
       {
+        // RM-110: FEBRASGO 2025, ESC 2024 e ISH 2026 — em gestante a emergência começa em 160/110.
+        descricao: 'Gestante com PA ≥ 160/110 mmHg — emergência obstétrica: encaminhar imediatamente',
+        check: a => {
+          const s = sv(a).pa_sistolica;
+          const d = sv(a).pa_diastolica;
+          return a.gestante === true && ((s !== undefined && s >= 160) || (d !== undefined && d >= 110));
+        },
+        urgente: true,
+      },
+      {
         descricao: 'PA ≥ 180/110 mmHg — urgência/emergência hipertensiva',
         check: a => {
           const s = sv(a).pa_sistolica;
@@ -340,7 +350,7 @@ const BASE_CLINICA: ConditionRule[] = [
 
   // ══════════════════════════════════════════════════════════
   // 2. DIABETES MELLITUS TIPO 2 — E11
-  // Referência: Diretriz da SBD 2023 + ADA 2024
+  // Referência: Diretriz SBD Ed. 2026 (capítulo de diagnóstico revisado em 2024)
   // ══════════════════════════════════════════════════════════
   {
     id: 'dm2',
@@ -411,7 +421,7 @@ const BASE_CLINICA: ConditionRule[] = [
       'HbA1c',
       'TOTG 75g (se glicemia limítrofe ou suspeita de pré-diabetes)',
       'Creatinina + ureia (avaliar função renal basal)',
-      'Microalbuminúria de 24h (rastreio nefropatia)',
+      'Relação albumina/creatinina em amostra isolada de urina (rastreio de doença renal) e TFGe',
       'Perfil lipídico completo',
       'ECG de repouso',
       'Fundo de olho (rastreio retinopatia)',
@@ -423,20 +433,20 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Diabetes Mellitus Tipo 1 (LADA em adulto)', 'Pré-diabetes', 'Hiperglicemia de estresse', 'Diabetes secundário (corticoides, pancreatite)'],
     guideline: {
-      diretriz: 'Diretrizes da Sociedade Brasileira de Diabetes 2023',
+      diretriz: 'Diretriz da Sociedade Brasileira de Diabetes, Ed. 2026',
       sociedade: 'Sociedade Brasileira de Diabetes (SBD)',
-      ano: 2023,
+      ano: 2026,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://diretrizessbd.com.br',
+      link: 'https://diretriz.diabetes.org.br',
     },
     raciocinio_base:
-      'Critério diagnóstico: glicemia jejum ≥ 126 mg/dL ou HbA1c ≥ 6,5% em 2 ocasiões, ou TOTG 75g com 2h ≥ 200 mg/dL (SBD 2023). Na vigência de sintomas clássicos, basta uma medição. O rastreio deve ser realizado em todos os adultos ≥ 45 anos ou com IMC ≥ 25 + fator de risco adicional.',
+      'Critérios (SBD): glicemia de jejum ≥ 126 mg/dL, HbA1c ≥ 6,5%, TOTG 75 g com 1 h ≥ 209 ou 2 h ≥ 200 mg/dL. Sem sintomas, são necessários dois resultados alterados, que podem ser glicemia de jejum e HbA1c da mesma coleta. Com sintomas clássicos, glicemia ao acaso ≥ 200 mg/dL basta. Rastrear a partir dos 35 anos, ou antes se houver sobrepeso/obesidade com fator de risco.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 3. DISLIPIDEMIA — E78
-  // Referência: V Diretriz Brasileira de Dislipidemias — SBC 2017
+  // Referência: Diretriz Brasileira de Dislipidemias — SBC 2025
   // ══════════════════════════════════════════════════════════
   {
     id: 'dislipidemia',
@@ -494,7 +504,7 @@ const BASE_CLINICA: ConditionRule[] = [
       },
     ],
     exames_confirmatorios: [
-      'Perfil lipídico completo em jejum (CT, LDL, HDL, VLDL, TG)',
+      'Perfil lipídico completo, com ou sem jejum (CT, LDL, HDL, VLDL, TG)',
       'Non-HDL colesterol (calculado: CT − HDL)',
       'Apo B (se TG > 400 ou em síndrome metabólica)',
       'Glicemia de jejum + HbA1c (excluir DM associado)',
@@ -509,20 +519,20 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Dislipidemia familiar (hipercolesterolemia familiar)', 'Dislipidemia secundária a hipotireoidismo, DM, hepatopatia, medicamentos', 'Síndrome metabólica'],
     guideline: {
-      diretriz: 'V Diretriz Brasileira de Dislipidemias e Prevenção da Aterosclerose',
+      diretriz: 'Diretriz Brasileira de Dislipidemias e Prevenção da Aterosclerose – 2025',
       sociedade: 'Sociedade Brasileira de Cardiologia (SBC)',
-      ano: 2017,
+      ano: 2025,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://www.scielo.br/j/abc/a/DkVWwnJFhJD8pkRtnjyvmCz/',
+      link: 'https://www.scielo.br/j/abc/a/tRJrwGzKX6C4GvMqdJpZcGk/',
     },
     raciocinio_base:
-      'Diagnóstico laboratorial baseado na V Diretriz SBC 2017. Valores de referência para LDL dependem do risco cardiovascular global (Escore de Risco Global). A estratificação de risco define as metas terapêuticas e orienta a decisão entre mudança de estilo de vida isolada vs. farmacoterapia com estatina.',
+      'Diagnóstico laboratorial baseado na Diretriz Brasileira de Dislipidemias 2025. A meta de LDL depende do risco cardiovascular, estimado pelo escore PREVENT. A estratificação de risco define as metas terapêuticas e orienta a decisão entre mudança de estilo de vida isolada vs. farmacoterapia com estatina.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 4. ASMA — J45
-  // Referência: GINA 2024 + Diretrizes SBPT 2020
+  // Referência: PCDT da Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43) + GINA 2026
   // ══════════════════════════════════════════════════════════
   {
     id: 'asma',
@@ -596,20 +606,20 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['DPOC', 'Insuficiência cardíaca congestiva (dispneia cardíaca)', 'Corpo estranho (pediátrico)', 'Bronquiectasias', 'Síndrome de hiperventilação'],
     guideline: {
-      diretriz: 'Global Initiative for Asthma (GINA) — Report 2024',
-      sociedade: 'GINA / Sociedade Brasileira de Pneumologia e Tisiologia (SBPT)',
-      ano: 2024,
+      diretriz: 'PCDT da Asma 2026 (Portaria Conjunta SAES/SCTIE nº 43) e GINA 2026',
+      sociedade: 'Ministério da Saúde / Global Initiative for Asthma (GINA)',
+      ano: 2026,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://ginasthma.org/2024-gina-report-global-strategy-for-asthma-management-and-prevention/',
+      link: 'https://www.gov.br/conitec/pt-br/midias/protocolos/2026/asma-portaria-conjunta-saes-sctie-no-43.pdf/@@display-file/file',
     },
     raciocinio_base:
-      'Diagnóstico clínico baseado em história de sintomas respiratórios variáveis (sibilância, dispneia, tosse) e confirmação por espirometria com reversibilidade pós-broncodilatador ≥ 12% e ≥ 200 mL no VEF1 (GINA 2024). Excluir DPOC (ausência de reversibilidade completa) e ICC.',
+      'Diagnóstico clínico baseado em história de sintomas respiratórios variáveis (sibilância, dispneia, tosse) e confirmação por espirometria com reversibilidade pós-broncodilatador ≥ 12% e ≥ 200 mL no VEF1 (PCDT da Asma 2026). Excluir DPOC (ausência de reversibilidade completa) e ICC.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 5. DPOC — J44
-  // Referência: GOLD 2024 + Diretrizes SBPT
+  // Referência: PCDT da DPOC 2025 (Portaria Conjunta SAES/SCTIE nº 29) + GOLD 2027
   // ══════════════════════════════════════════════════════════
   {
     id: 'dpoc',
@@ -682,20 +692,20 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Asma (considerar ACOS — sobreposição)', 'Insuficiência cardíaca congestiva', 'Bronquiectasias', 'Tuberculose pulmonar'],
     guideline: {
-      diretriz: 'Global Initiative for Chronic Obstructive Lung Disease (GOLD) 2024',
-      sociedade: 'GOLD / Sociedade Brasileira de Pneumologia e Tisiologia (SBPT)',
-      ano: 2024,
+      diretriz: 'PCDT da DPOC 2025 (Portaria Conjunta SAES/SCTIE nº 29) e GOLD 2027',
+      sociedade: 'Ministério da Saúde / Global Initiative for Chronic Obstructive Lung Disease (GOLD)',
+      ano: 2025,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://goldcopd.org/2024-gold-report/',
+      link: 'https://www.gov.br/conitec/pt-br/midias/protocolos/pcdt-da-doenca-pulmonar-obstrutiva-cronica/@@display-file/file',
     },
     raciocinio_base:
-      'Diagnóstico baseado em espirometria pós-broncodilatador com VEF1/CVF < 0,70, na presença de fatores de risco (tabagismo, exposição a fumaça de biomassa) e quadro clínico compatível (GOLD 2024). A estadiamento GOLD (I–IV) pelo VEF1% previsto orienta intensidade do tratamento.',
+      'Diagnóstico baseado em espirometria pós-broncodilatador com VEF1/CVF < 0,70, na presença de fatores de risco (tabagismo, exposição a fumaça de biomassa) e quadro clínico compatível (PCDT da DPOC 2025). Os sintomas (mMRC, CAT) e as exacerbações definem o grupo A, B ou E, que orienta o tratamento inicial; o VEF1% previsto (GOLD 1–4) mede a gravidade da obstrução.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 6. INSUFICIÊNCIA CARDÍACA — I50
-  // Referência: II Diretriz Brasileira de IC — SBC 2023
+  // Referência: Diretriz Brasileira de IC — SBC 2026
   // ══════════════════════════════════════════════════════════
   {
     id: 'icc',
@@ -765,7 +775,7 @@ const BASE_CLINICA: ConditionRule[] = [
       },
     ],
     exames_confirmatorios: [
-      'BNP ou NT-proBNP (BNP > 100 pg/mL ou NT-proBNP > 300 pg/mL sugestivos)',
+      'BNP ou NT-proBNP. Ambulatório: IC improvável se BNP < 35 ou NT-proBNP < 125 pg/mL. Emergência: IC improvável se BNP < 100 ou NT-proBNP < 300 pg/mL',
       'Ecocardiograma transtorácico (avaliar FEVE, pressões de enchimento)',
       'ECG de repouso (12 derivações)',
       'Radiografia de tórax (cardiomegalia, congestão pulmonar)',
@@ -779,15 +789,15 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Síndrome coronariana aguda', 'DPOC exacerbado', 'TEP', 'Pneumonia', 'Hipertensão pulmonar'],
     guideline: {
-      diretriz: 'II Diretriz Brasileira de Insuficiência Cardíaca',
+      diretriz: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
       sociedade: 'Sociedade Brasileira de Cardiologia (SBC)',
-      ano: 2023,
+      ano: 2026,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://www.scielo.br/j/abc/a/ZHHbFGwNdmBFkGv98MkqHzm/',
+      link: 'https://doi.org/10.36660/abc.20260830',
     },
     raciocinio_base:
-      'Diagnóstico clínico baseado nos Critérios de Framingham (≥ 2 maiores ou 1 maior + 2 menores). BNP/NT-proBNP elevados confirmam a etiologia cardíaca da dispneia. Ecocardiograma é obrigatório para classificar FE preservada (≥ 50%), intermediária (40–49%) ou reduzida (< 40%) e orientar tratamento.',
+      'Diagnóstico clínico baseado nos Critérios de Framingham (≥ 2 maiores ou 1 maior + 2 menores). BNP/NT-proBNP elevados confirmam a etiologia cardíaca da dispneia. Ecocardiograma é obrigatório para classificar FE preservada (≥ 50%) ou reduzida (< 50%) e orientar tratamento.',
   },
 
   // ══════════════════════════════════════════════════════════
@@ -877,7 +887,7 @@ const BASE_CLINICA: ConditionRule[] = [
       ano: 2021,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
-      link: 'https://www.scielo.br/j/abc/a/N7C3DWMxJfHn9r7fVKGRnBF/',
+      link: 'https://www.scielo.br/j/abc/a/QvqxLFycJhLvNGFzPhsbZPF/',
     },
     raciocinio_base:
       'Avaliação pelo Escore HEART (History, ECG, Age, Risk factors, Troponin). Qualquer suspeita de SCA requer ECG imediato e troponina de alta sensibilidade. SCA é diagnóstico de exclusão ativa — não esperar confirmação para iniciar protocolo.',
@@ -885,7 +895,7 @@ const BASE_CLINICA: ConditionRule[] = [
 
   // ══════════════════════════════════════════════════════════
   // 8. HIPOTIREOIDISMO — E03
-  // Referência: Consenso Brasileiro de Tireoide SBE/CBE 2023
+  // Referência: Posicionamento SBEM 2022 (hipotireoidismo primário em situações especiais, PMC10118754)
   // ══════════════════════════════════════════════════════════
   {
     id: 'hipotireoidismo',
@@ -962,20 +972,20 @@ const BASE_CLINICA: ConditionRule[] = [
     exames_para_excluir_diferenciais: [],
     diferenciais: ['Hipotireoidismo subclínico (TSH elevado com T4L normal)', 'Depressão maior', 'Anemia', 'Insuficiência adrenal', 'Síndrome da doença não tireoidiana'],
     guideline: {
-      diretriz: 'Consenso Brasileiro de Hipotireoidismo',
+      diretriz: 'Posicionamento SBEM: hipotireoidismo primário em situações especiais',
       sociedade: 'Sociedade Brasileira de Endocrinologia e Metabologia (SBEM)',
-      ano: 2023,
+      ano: 2022,
       nivel_evidencia: 'B',
       grau_recomendacao: 'I',
-      link: 'https://www.endocrino.org.br/diretrizes/',
+      link: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10118754/',
     },
     raciocinio_base:
-      'Diagnóstico laboratorial: TSH > 4,5 mUI/L confirma hipotireoidismo primário; se T4L normal, é subclínico. Anticorpos anti-TPO positivos confirmam etiologia autoimune (Hashimoto). Rastreio indicado em mulheres > 35 anos a cada 5 anos ou sintomáticas.',
+      'TSH alto com T4 livre baixo indica hipotireoidismo primário; com T4 livre normal, é subclínico. Repetir o TSH em até 3 meses antes de tratar. O limite superior sobe com a idade (cerca de 5,8 dos 60 aos 79 anos e 6,7 após os 80). No subclínico, tratar se TSH ≥ 10 (a partir dos 80 anos, preferir acompanhar); considerar se > 7 em menores de 65 anos com cardiopatia ou alto risco cardiovascular.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 9. FARINGOAMIGDALITE BACTERIANA — J02 / J03
-  // Referência: Escore de Centor modificado (McIsaac) — IDSA 2012
+  // Referência: Escore de Centor modificado (McIsaac) — IDSA 2025 parte 1 (só o resumo foi lido) e IDSA 2012 (arquivada)
   // ══════════════════════════════════════════════════════════
   {
     id: 'faringoamigdalite',
@@ -1039,20 +1049,21 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Faringoamigdalite viral (principal)', 'Mononucleose infecciosa (EBV)', 'Angina de Vincent (anaerobiose)', 'Candidíase orofaríngea', 'Epiglotite'],
     guideline: {
-      diretriz: 'IDSA Clinical Practice Guideline for Pharyngitis — Escore McIsaac',
-      sociedade: 'Infectious Diseases Society of America (IDSA) / SBI',
-      ano: 2012,
+      diretriz: 'IDSA 2025, parte 1 (avaliação e teste); tratamento: IDSA 2012, arquivada',
+      sociedade: 'Infectious Diseases Society of America (IDSA)',
+      ano: 2025,
       nivel_evidencia: 'B',
       grau_recomendacao: 'I',
-      link: 'https://academic.oup.com/cid/article/55/10/e86/321726',
+      link: 'https://doi.org/10.1093/cid/ciaf668',
     },
     raciocinio_base:
-      'Escore de Centor modificado (McIsaac): febre, exsudato amigdaliano, adenomegalia cervical dolorosa e ausência de tosse (1 ponto cada). Escore ≥ 3: tratar empiricamente ou realizar RADT. Escore < 2: etiologia viral provável — não prescrever antibiótico. Amoxicilina 500 mg 8/8h 10 dias para S. pyogenes confirmado.',
+      'Escore de Centor modificado (McIsaac): febre, exsudato amigdaliano, adenomegalia cervical dolorosa e ausência de tosse (1 ponto cada). Escore ≥ 3: realizar teste rápido ou cultura; tratar se positivo. Escore < 2: etiologia viral provável — não prescrever antibiótico. Amoxicilina 500 mg 8/8h 10 dias para S. pyogenes confirmado.',
   },
 
   // ══════════════════════════════════════════════════════════
   // 10. PNEUMONIA ADQUIRIDA NA COMUNIDADE — J18
-  // Referência: Diretriz SBPT 2018 de PAC (Corrêa et al.) + CURB-65
+  // Referência: SBPT 2018 (última brasileira) + CURB-65. Tratamento: ATS/IDSA 2019
+  // (antibiótico ambulatorial) e ATS 2025, doi 10.1164/rccm.202507-1692ST
   // ══════════════════════════════════════════════════════════
   {
     id: 'pac',
@@ -1272,7 +1283,7 @@ const BASE_CLINICA: ConditionRule[] = [
     criterios: [
       {
         descricao: 'Diagnóstico prévio de gota',
-        check: a => temComorbidade(a, 'gota', 'artrite gotosa', 'hiperuricemia'),
+        check: a => temComorbidade(a, 'gota', 'artrite gotosa'),
         peso: 10,
       },
       {
@@ -1331,8 +1342,8 @@ const BASE_CLINICA: ConditionRule[] = [
     ],
     diferenciais: ['Artrite séptica', 'Pseudogota (condrocalcinose)', 'Celulite', 'Artrite reumatoide (quadro poliarticular)', 'Trauma/fratura por estresse'],
     guideline: {
-      diretriz: 'ACR/EULAR Classification Criteria for Gout + ACR Guideline for Management of Gout',
-      sociedade: 'American College of Rheumatology (ACR) — critérios de classificação em colaboração com EULAR (2015)',
+      diretriz: '2020 American College of Rheumatology Guideline for the Management of Gout',
+      sociedade: 'American College of Rheumatology (ACR)',
       ano: 2020,
       nivel_evidencia: 'A',
       grau_recomendacao: 'I',
@@ -1415,7 +1426,7 @@ const BASE_CLINICA: ConditionRule[] = [
     exames_para_excluir_diferenciais: [
       'EDA com biópsia (excluir esôfago de Barrett, neoplasia, esofagite eosinofílica)',
       'ECG/troponina (excluir origem cardíaca em dor torácica atípica)',
-      'Teste para H. pylori (dispepsia associada)',
+      'Teste para H. pylori (dispepsia associada) — antes do teste, suspender IBP ou vonoprazana por 14 dias, antagonista H2 por 72 horas, antibióticos e bismuto por 4 semanas',
     ],
     diferenciais: ['Dispepsia funcional', 'Úlcera péptica', 'Esofagite eosinofílica', 'Acalasia/distúrbio motor esofágico', 'Doença coronariana (dor torácica atípica)', 'Gastrite'],
     guideline: {

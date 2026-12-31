@@ -40,7 +40,7 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       { rotulo: 'Candidíase vaginal aguda', via: 'VO', habitual: '150 mg', max: '150 mg', unidade: 'mg', frequencias: ['Dose única'], fonte: 'https://consultaremedios.com.br/zoltec/bula' },
       { rotulo: 'Candidíase orofaríngea — manutenção', via: 'VO', habitual: '100 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'No 1º dia, 200 mg. Ao menos 2 semanas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
       { rotulo: 'Candidíase esofágica — manutenção', via: 'VO', habitual: '100 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'No 1º dia, 200 mg. Ao menos 3 semanas; até 400 mg/dia conforme resposta.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
-      { rotulo: 'Candidíase sistêmica ou candidemia', via: 'VO', habitual: '400 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'A bula não define a dose ótima nem a duração.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
+      { rotulo: 'Candidíase sistêmica ou candidemia', via: 'VO', habitual: '400 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Preferir equinocandina no início; fluconazol como descalonamento oral, em geral após 5 a 7 dias, se a cepa for sensível e o paciente estiver estável (SBI 2026). A bula não define a dose ótima nem a duração.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
       { rotulo: 'Meningite criptocócica — manutenção', via: 'VO', habitual: '200 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'No 1º dia, 400 mg. Pode usar 400 mg/dia. Por 10 a 12 semanas após LCR negativo.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
       { rotulo: 'Profilaxia no transplante de medula', via: 'VO', habitual: '400 mg', max: '400 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=02f74fe7-0649-46c5-a06a-0700cd265773' },
     ],
@@ -89,8 +89,10 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'C. glabrata: upregulation de bombas de efluxo — resistência adquirida rapidamente',
     ],
     guidelines_referencia: [
-      'IDSA: Candidiasis Clinical Practice Guidelines 2016 (updated 2023)',
-      'IDSA: Cryptococcal Disease Guidelines 2010 (updated 2023)',
+      'SBI: Candidemia e candidíase invasiva 2026 (doi 10.1016/j.bjid.2026.105946)',
+      'ECMM/ISHAM/ASM: Candidíase 2025 (doi 10.1016/S1473-3099(24)00749-7)',
+      'IDSA: Candidiasis Clinical Practice Guidelines 2016',
+      'ECMM/ISHAM/ASM: Criptococose 2024 (doi 10.1016/S1473-3099(23)00731-4)',
     ],
     marcas: [
       { nome: 'Zoltec®', laboratorio: 'Pfizer', concentracoes: ['100 mg', '150 mg'], formas: ['Cápsula'], lab_id: 'pfizer' },
@@ -181,7 +183,9 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'Candida resistente: mutações ERG11 + bombas de efluxo',
     ],
     guidelines_referencia: [
-      'IDSA/ESCMID: Aspergillosis Guidelines 2016 (updated 2022)',
+      'IDSA: Aspergillosis Guidelines 2016 (em atualização)',
+      'SBI: Candidemia e candidíase invasiva 2026 (doi 10.1016/j.bjid.2026.105946)',
+      'ECMM/ISHAM/ASM: Candidíase 2025 (doi 10.1016/S1473-3099(24)00749-7)',
       'IDSA: Candidiasis Guidelines 2016',
     ],
     marcas: [
@@ -259,8 +263,9 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'C. parapsilosis: MIC naturalmente mais alto — MIC90 0,5–1 mg/L',
     ],
     guidelines_referencia: [
-      'IDSA: Candidiasis Guidelines 2016 (updated 2023)',
-      'ESCMID: Candidiasis Management 2023',
+      'SBI: Candidemia e candidíase invasiva 2026 (doi 10.1016/j.bjid.2026.105946)',
+      'ECMM/ISHAM/ASM: Candidíase 2025 (doi 10.1016/S1473-3099(24)00749-7)',
+      'IDSA: Candidiasis Guidelines 2016',
     ],
     marcas: [
       { nome: 'Cancidas®', laboratorio: 'MSD', concentracoes: ['50 mg', '70 mg'], formas: ['Pó injetável'], lab_id: 'msd' },
@@ -341,7 +346,7 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'Resistência rara em Candida clinicamente: C. auris pode ter MIC elevado',
     ],
     guidelines_referencia: [
-      'IDSA: Cryptococcal Disease Guidelines 2010 (updated 2023)',
+      'ECMM/ISHAM/ASM: Criptococose 2024 (doi 10.1016/S1473-3099(23)00731-4)',
       'IDSA/ESCMID: Mucormycosis Guidelines 2019',
       'IDSA: Aspergillosis 2016',
       'WHO: Leishmaniose Visceral 2022',
@@ -367,8 +372,7 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
     classe: 'Fluorquinolona',
     subclasse: '2ª Geração — maior atividade gram-negativa (incluindo Pseudomonas) vs 1ª geração',
     indicacoes_principais: [
-      'ITU complicada e não complicada (quando ESMR local < 20%)',
-      'Pielonefrite aguda',
+      'ITU complicada e pielonefrite, conforme cultura e resistência local. Não usar em cistite não complicada',
       'Infecções ósseas/articulares por gram-negativos',
       'Gastrenterite bacteriana por Salmonella/Shigella/Campylobacter',
       'Profilaxia pré-procedimento urológico',
@@ -376,16 +380,16 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
     ],
     dose_adulto: {
       habitual: '500 mg VO q12h ou 400 mg IV q8–12h',
-      min: '250 mg q12h (ITU simples)',
+      min: '250 mg q12h',
       max: '1,5 g/dia (VO)',
       unidade: 'mg',
       via: 'VO',
       frequencias: ['q12h (VO padrão)', 'q8h (IV — infecções graves/Pseudomonas)'],
-      instrucoes: 'ITU não complicada: 250–500 mg q12h × 3 dias. Pielonefrite: 500 mg q12h × 7 dias. Pseudomonas: 750 mg q12h VO ou 400 mg q8h IV. Biodisponibilidade oral 70–80%. Evitar com antiácidos, Fe, Zn (quelação).',
+      instrucoes: 'Cistite não complicada: não usar; preferir fosfomicina ou nitrofurantoína. Pielonefrite: 500 mg q12h × 7 dias. Pseudomonas: 750 mg q12h VO ou 400 mg q8h IV. Biodisponibilidade oral 70–80%. Evitar com antiácidos, Fe, Zn (quelação).',
     },
     esquemas: [
-      { rotulo: 'Cistite não complicada na pré-menopausa', via: 'VO', habitual: '250 mg', max: '250 mg', unidade: 'mg', frequencias: ['Dose única'], fonte: 'bula-foritus-profissional.txt' },
-      { rotulo: 'ITU aguda não complicada', via: 'VO', habitual: '250 mg', max: '1.500 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Também admite 1x/dia.', fonte: 'bula-foritus-profissional.txt' },
+      // RM-110: esquemas de cistite não complicada retirados. Constam na bula, mas a diretriz brasileira
+      // (https://pmc.ncbi.nlm.nih.gov/articles/PMC9392033/) e a EAU 2026 vedam quinolona nesse uso.
       { rotulo: 'ITU complicada', via: 'VO', habitual: '250–500 mg', max: '1.500 mg/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'bula-foritus-profissional.txt' },
       { rotulo: 'Infecção respiratória', via: 'VO', habitual: '250–500 mg', max: '1.500 mg/dia', unidade: 'mg', frequencias: ['12/12h'], fonte: 'bula-foritus-profissional.txt' },
       { rotulo: 'Diarreia infecciosa', via: 'VO', habitual: '500 mg', max: '1.500 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Também admite 1x/dia.', fonte: 'bula-foritus-profissional.txt' },
@@ -418,7 +422,9 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
     ],
     alertas_especiais: [
       'TENDINITE/RUPTURA DE TENDÃO: risco aumentado especialmente em > 60 anos, uso de corticoide, IR — suspender ao primeiro sinal de dor tendinosa',
-      'RESISTÊNCIA UTI: E. coli resistente > 20–30% no Brasil — verificar ESMR local antes de prescrever empiricamente',
+      'AORTA: risco de aneurisma e dissecção; evitar em paciente de risco, salvo falta de alternativa (ANVISA 2019, EMA 2018)',
+      'Evitar com corticoide. Não usar em infecção leve ou autolimitada (EMA 2018)',
+      'RESISTÊNCIA na ITU: E. coli resistente > 20–30% no Brasil — verificar ESMR local antes de prescrever empiricamente',
       'FDA BLACK BOX: neuropatia periférica irreversível + efeitos no SNC + tendinopatia — reservar para quando sem alternativa adequada',
       'QT PROLONGADO: monitorar ECG em cardiopatas',
     ],
@@ -440,8 +446,10 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'Plasmid-mediated quinolone resistance (PMQR): qnr genes, acc(6\')-Ib-cr',
     ],
     guidelines_referencia: [
-      'IDSA: UTI Guidelines 2011 (revision em andamento)',
-      'EAU: UTI Guidelines 2023',
+      'EAU: Urological Infections 2026',
+      'SBI/FEBRASGO/SBU/SBPC-ML: ITU baixa em gestantes e não gestantes 2020',
+      'IDSA: ITU complicada 2025',
+      'ANVISA/Bayer: carta sobre aneurisma e dissecção de aorta 2019',
       'FDA: Safety Communication — Fluoroquinolonas 2016',
     ],
     marcas: [
@@ -563,11 +571,11 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
     dose_adulto: {
       habitual: '75 mg VO q12h × 5 dias (tratamento)',
       min: '75 mg 1x/dia (profilaxia)',
-      max: '150 mg q12h (casos graves/imunodeprimidos)',
+      max: '150 mg/dia',
       unidade: 'mg',
       via: 'VO',
       frequencias: ['q12h × 5 dias (tratamento)', '1x/dia × 10 dias (profilaxia pós-exposição)'],
-      instrucoes: 'Iniciar o mais cedo possível (< 48h ideal — mas iniciar em QUALQUER momento se hospitalizado ou grave). Pode tomar com alimento. Doses > 75 mg q12h em hospitalizados graves/imunodeprimidos (150 mg q12h por pelo menos 10 dias).',
+      instrucoes: 'Iniciar o mais cedo possível (< 48h ideal — mas iniciar em QUALQUER momento se hospitalizado ou grave). Pode tomar com alimento. Grave ou imunodeprimido: manter 75 mg 12/12h; se seguir grave após 5 dias, considerar prolongar. Dose dobrada pode não trazer benefício adicional (CDC, 12/2026).',
     },
     esquemas: [
       { rotulo: 'Tratamento da influenza', via: 'VO', habitual: '75 mg', max: '150 mg/dia', unidade: 'mg', clcr: [60, null], frequencias: ['12/12h'], instrucoes: 'Por 5 dias. Iniciar em até 48 h dos sintomas.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2019/021087s071,021246s054lbl.pdf' },
@@ -610,8 +618,9 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'H3N2: mutação E119V — resistência baixo nível',
     ],
     guidelines_referencia: [
-      'IDSA: Influenza Guidelines 2018 (updated 2022)',
-      'WHO: Clinical Management of Influenza 2023',
+      'CDC: Antivirais para influenza, revisão de 12/2026',
+      'WHO: Clinical Practice Guidelines for Influenza 2024',
+      'IDSA: Influenza Guidelines 2018',
       'ANVISA: Protocolo Influenza Brasil',
     ],
     marcas: [
@@ -694,7 +703,7 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
       'Polimorfismos em beta-tubulina (codóns 167, 198, 200) — resistência em parasitas veterinários; emergente em humanos',
     ],
     guidelines_referencia: [
-      'IDSA/AAN: Neurocysticercosis Guidelines 2017 (updated 2022)',
+      'IDSA: Neurocysticercosis Guidelines 2018',
       'WHO: Helmintiases — Preventive Chemotherapy 2023',
       'MS Brasil: Protocolo Neurocisticercose 2022',
     ],
@@ -771,7 +780,6 @@ export const PHARMA_DB_INFECTOLOGY_AF: QuickDrug[] = [
     mic_breakpoints: { 'Geral': 'Sem breakpoints formais — monitorar cura parasitológica (fezes, sorologia)' },
     resistencia: ['Polimorfismos em glc-1 (canal de cloro glutamato-dependente) — resistência emergente em parasitas veterinários'],
     guidelines_referencia: [
-      'IDSA: Strongyloidiasis Guidelines 2016',
       'WHO: Onchocerciasis — Ivermectin MDA',
       'MS Brasil: Protocolo Estrongiloidíase 2022',
     ],

@@ -856,15 +856,15 @@ const EUROFARMA_ENRICHED: Partial<MarcaFarmaceuticaEnterprise>[] = [
     diretrizes_associadas: [
       { nome: 'ESC/EAS 2019 Dyslipidaemias Guidelines', sociedade: 'ESC/EAS', ano: 2019, classe_recomendacao: 'I', nivel_evidencia: 'A' },
       { nome: 'AHA/ACC 2019 Guideline on Cholesterol', sociedade: 'AHA/ACC', ano: 2019, classe_recomendacao: 'I', nivel_evidencia: 'A' },
-      { nome: 'Diretriz Brasileira de Dislipidemias e Prevenção da Aterosclerose 2023', sociedade: 'SBC', ano: 2023, classe_recomendacao: 'I', nivel_evidencia: 'A' },
+      { nome: 'Diretriz Brasileira de Dislipidemias e Prevenção da Aterosclerose – 2025', sociedade: 'SBC', ano: 2025, classe_recomendacao: 'I', nivel_evidencia: 'A' },
     ],
     nivel_evidencia_geral: 'A',
-    observacao_evidencia: 'Estatina de alta intensidade. Meta: redução de LDL-c ≥ 50%. Alvo LDL-c < 55 mg/dL em muito alto risco cardiovascular. Evidência de nível I-A em prevenção secundária (ASCOT-LLA, TNT, IDEAL).',
+    observacao_evidencia: 'Estatina de alta intensidade. Meta: redução de LDL-c ≥ 50%. Alvo LDL-c < 50 mg/dL em muito alto risco cardiovascular e < 40 mg/dL em risco extremo (SBC 2025). Evidência de nível I-A em prevenção secundária (ASCOT-LLA, TNT, IDEAL).',
   },
   {
     id: 'euro-holmes-20',
     diretrizes_associadas: [
-      { nome: 'ESC/ESH 2023 Guidelines for Hypertension', sociedade: 'ESC/ESH', ano: 2023, classe_recomendacao: 'I', nivel_evidencia: 'A' },
+      { nome: '2023 ESH Guidelines for the management of arterial hypertension', sociedade: 'ESH', ano: 2023, classe_recomendacao: 'I', nivel_evidencia: 'A' },
       // RM-85: citação desatualizada ("Diretrizes Brasileiras de HAS 2023") corrigida para DBHA 2025 (RM-81).
       { nome: 'Diretriz Brasileira de Hipertensão Arterial – 2025 (DBHA 2025)', sociedade: 'SBC/SBN/SBH', ano: 2025, classe_recomendacao: 'I', nivel_evidencia: 'A' },
       { nome: 'KDIGO 2024 Clinical Practice Guideline for CKD', sociedade: 'KDIGO', ano: 2024, classe_recomendacao: 'I', nivel_evidencia: 'A' },
@@ -875,10 +875,9 @@ const EUROFARMA_ENRICHED: Partial<MarcaFarmaceuticaEnterprise>[] = [
   {
     id: 'euro-glif',
     diretrizes_associadas: [
-      { nome: 'ADA Standards of Care in Diabetes 2024', sociedade: 'ADA', ano: 2024, classe_recomendacao: 'I', nivel_evidencia: 'A' },
       { nome: 'KDIGO 2024 Clinical Practice Guideline for CKD', sociedade: 'KDIGO', ano: 2024, classe_recomendacao: 'I', nivel_evidencia: 'A' },
       { nome: 'ESC 2023 Guidelines on Diabetes and CVD', sociedade: 'ESC', ano: 2023, classe_recomendacao: 'I', nivel_evidencia: 'A' },
-      { nome: 'SBD Diretrizes 2023', sociedade: 'SBD', ano: 2023, classe_recomendacao: 'I', nivel_evidencia: 'A' },
+      { nome: 'Diretriz SBD 2026', sociedade: 'SBD', ano: 2026, classe_recomendacao: 'I', nivel_evidencia: 'A' },
     ],
     nivel_evidencia_geral: 'A',
     observacao_evidencia: 'Dapagliflozina: DECLARE-TIMI 58 (2019, NNT 67 para hospitalização IC), DAPA-HF (2019, NNT 21 em IC-FEr), DAPA-CKD (2020, NNT 19 para progressão renal). Indicação para IC-FEr independente de DM2 (DAPA-HF).',

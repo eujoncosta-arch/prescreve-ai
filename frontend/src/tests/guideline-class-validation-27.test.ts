@@ -55,9 +55,9 @@ describe('RM-27 · 2/3) Classe validada como contextual não é promovida a prim
 
   it('demais classes de asma/DPOC (sem override) permanecem primeira_linha — o rebaixamento é seletivo, não geral', () => {
     const plan = getTherapeuticForCondition('asma', 'Asma (J45)', {})!;
-    // SABA e LAMA (RM-29 — add-on GINA Step 4-5) têm override contextual próprio; as demais classes (ICS, ICS/LABA, antileucotrieno) não têm override e permanecem primeira_linha.
+    // SABA e LAMA (RM-29 — add-on GINA Step 4-5) têm override contextual próprio; RM-110: antileucotrieno também passou a contextual (GINA/PCDT 2026). As demais (ICS, ICS/LABA) não têm override e permanecem primeira_linha.
     const semOverrideContextual = plan.farmacologico.filter(
-      (s) => !s.classe_terapeutica.includes('SABA') && !s.classe_terapeutica.includes('LAMA'),
+      (s) => !s.classe_terapeutica.includes('SABA') && !s.classe_terapeutica.includes('LAMA') && !/leucotrieno/i.test(s.classe_terapeutica),
     );
     expect(semOverrideContextual.length).toBeGreaterThan(0);
     expect(semOverrideContextual.every((s) => s.prioridade!.tier === 'primeira_linha')).toBe(true);

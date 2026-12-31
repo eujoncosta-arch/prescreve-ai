@@ -105,7 +105,7 @@ export const EMETOGENIC_RISK: Record<string, EmetogenicRisk> = {
   'dasatinibe': 'baixo',
 };
 
-// ─── PROTOCOLO DE ANTIEMESE (MASCC / ASCO 2020) ──────────────
+// ─── PROTOCOLO DE ANTIEMESE (MASCC/ESMO 2023) ──────────────
 
 export interface AntiemeticProtocol {
   risco: EmetogenicRisk | 'não classificado';
@@ -122,11 +122,11 @@ export const ANTIEMETIC_PROTOCOLS: Record<EmetogenicRisk, AntiemeticProtocol> = 
       { drug: 'Palonossetrona', dose: '0,25 mg IV (ou 0,5 mg VO)', via: 'IV/VO', timing: '30 min antes da QT (D1)' },
       { drug: 'Aprepitanto', dose: '125 mg VO (D1)', via: 'VO', timing: '1h antes da QT (D1)' },
       { drug: 'Dexametasona', dose: '12 mg IV ou VO (D1)', via: 'IV/VO', timing: '30 min antes da QT (D1)' },
-      { drug: 'Olanzapina', dose: '10 mg VO (D1)', via: 'VO', timing: 'À noite (D1) — 4ª droga em esquemas AC' },
+      { drug: 'Olanzapina', dose: '10 mg VO (D1)', via: 'VO', timing: 'À noite (D1) — 4ª droga em todo esquema de alto risco (AC e não-AC)' },
     ],
     tardiaRegime: [
       { drug: 'Aprepitanto', dose: '80 mg VO (D2 e D3)', via: 'VO', timing: 'Manhã de D2 e D3' },
-      { drug: 'Dexametasona', dose: '8 mg VO (D2–D4)', via: 'VO', timing: 'Manhã de D2–D4' },
+      { drug: 'Dexametasona', dose: '8 mg VO (D2–D4)', via: 'VO', timing: 'Manhã de D2–D4 — só em não-AC; em AC, dexametasona apenas no D1' },
       { drug: 'Olanzapina', dose: '10 mg VO (D2–D4)', via: 'VO', timing: 'À noite D2–D4' },
     ],
     observacoes: [
@@ -146,7 +146,7 @@ export const ANTIEMETIC_PROTOCOLS: Record<EmetogenicRisk, AntiemeticProtocol> = 
       { drug: 'Dexametasona', dose: '8 mg VO (D2–D3)', via: 'VO', timing: 'Manhã' },
     ],
     observacoes: [
-      'Carboplatina AUC ≥ 4: adicionar aprepitanto (tratar como alto risco)',
+      'Carboplatina: adicionar NK1 (5-HT3 + dexametasona + NK1). MASCC/ESMO 2023 usa AUC ≥ 5; o corte AUC ≥ 4 é mais protetor e foi mantido',
       'Oxaliplatina: NK1 opcional se vômito tardio problemático',
       'Ciclofosfamida (dose moderada): NK1 recomendado se histórico de náusea refratária',
     ],
@@ -272,7 +272,7 @@ export const TUMOR_LYSIS_PROTOCOL: Record<string, TumorLysisRisk> = {
       'LLA de células B com leucocitose > 100.000/mm³',
       'LLA de Burkitt',
       'LNH de alto grau (Burkitt, difuso de grandes células B) com carga tumoral alta',
-      'LLC com contagem de linfócitos > 50.000 iniciando venetoclax',
+      'LLC iniciando venetoclax com linfonodo ≥ 10 cm, ou linfócitos ≥ 25.000/mm³ e linfonodo ≥ 5 cm',
       'AML com leucocitose > 100.000/mm³',
     ],
     profilaxia: [
@@ -299,6 +299,7 @@ export const TUMOR_LYSIS_PROTOCOL: Record<string, TumorLysisRisk> = {
       'Mieloma múltiplo com doença agressiva',
       'Neoplasias sólidas com alta sensibilidade (germinativa, small cell)',
       'AML com leucocitose 25.000–100.000/mm³',
+      'LLC iniciando venetoclax com linfonodo de 5 a < 10 cm ou linfócitos ≥ 25.000/mm³',
     ],
     profilaxia: [
       { drug: 'Alopurinol', dose: '300 mg/dia VO (adultos) — iniciar 24–48h antes da QT', duracao: '7–10 dias peri-QT' },
@@ -313,7 +314,7 @@ export const TUMOR_LYSIS_PROTOCOL: Record<string, TumorLysisRisk> = {
     risco: 'baixo',
     criteriosDiagnosticos: [
       'Tumores sólidos com baixa sensibilidade ou carga tumoral baixa',
-      'LLC estágio A/B com contagem < 50.000',
+      'LLC iniciando venetoclax com todos os linfonodos < 5 cm e linfócitos < 25.000/mm³',
       'LNH indolente',
     ],
     profilaxia: [
@@ -336,8 +337,8 @@ export interface CTCAEGrade {
 export const CTCAE_NEUTROPENIA: CTCAEGrade[] = [
   { grau: 1, descricao: 'ANC < LIN – 1500/mm³', conduta: 'Manter QT com monitoramento' },
   { grau: 2, descricao: 'ANC 1000–1499/mm³', conduta: 'Manter QT; considerar G-CSF profilático se próximo ciclo' },
-  { grau: 3, descricao: 'ANC 500–999/mm³', conduta: 'Retardar QT até recuperação; G-CSF. Se febril: hospitalizar + ATB IV' },
-  { grau: 4, descricao: 'ANC < 500/mm³', conduta: 'Neutropenia grave — G-CSF. Se febril (≥ 38,3°C): emergência — ATB IV + internação' },
+  { grau: 3, descricao: 'ANC 500–999/mm³', conduta: 'Retardar QT até recuperação; G-CSF não é rotina se afebril (ASCO 2026). Se febril: hospitalizar + ATB IV' },
+  { grau: 4, descricao: 'ANC < 500/mm³', conduta: 'Neutropenia grave. Afebril: G-CSF não é rotina (ASCO 2026). Se febril (≥ 38,3°C): emergência — ATB IV + internação; G-CSF também não é rotina junto ao antibiótico' },
   { grau: 5, descricao: 'Morte', conduta: 'N/A' },
 ];
 
@@ -365,7 +366,7 @@ export const CTCAE_NEUROPATIA: CTCAEGrade[] = [
   { grau: 5, descricao: 'Morte', conduta: 'N/A' },
 ];
 
-// ─── FATORES DE CRESCIMENTO (G-CSF) — ASCO 2023 ──────────────
+// ─── FATORES DE CRESCIMENTO (G-CSF) — ASCO 2026 ──────────────
 
 export interface GrowthFactorIndication {
   agente: string;
@@ -382,7 +383,7 @@ export const GCSF_PROTOCOLS: GrowthFactorIndication[] = [
     agente: 'Filgrastim (G-CSF)',
     dose: '5 mcg/kg/dia SC ou IV (arredondado para frasco disponível)',
     via: 'SC ou IV',
-    indicacao: 'Profilaxia primária: esquemas com risco de neutropenia febril ≥ 20%.\nProfilaxia secundária: após neutropenia febril grau 3–4 em ciclo anterior.\nNeutropenia febril: terapêutico (risco alto MASCC).',
+    indicacao: 'Profilaxia primária: esquemas com risco de neutropenia febril ≥ 20%.\nProfilaxia secundária: após neutropenia febril grau 3–4 em ciclo anterior.\nNeutropenia já instalada, febril ou afebril: uso terapêutico não é rotina (ASCO 2026).',
     timing: 'Iniciar 24–72h após último dia de QT. NÃO administrar < 24h antes ou no dia da QT. Manter até ANC > 10.000/mm³ ou nadir passado.',
     contraindicacoes: ['Leucemia mieloide aguda (AML) — pode estimular clones malignos', 'Síndrome mielodisplásica (relativo)'],
     observacoes: [
@@ -440,12 +441,12 @@ export const CANCER_THROMBOSIS: CancerThrombosisProtocol[] = [
     indicacao: 'TVP/TEP em paciente oncológico',
     droga1aLinha: 'Apixabana (ADAM-VTE/CARAVAGGIO) ou Rivaroxabana (SELECT-D)',
     dose: 'Apixabana: 10 mg 2×/dia × 7 dias → 5 mg 2×/dia. Rivaroxabana: 15 mg 2×/dia × 21 dias → 20 mg/dia.',
-    duracao: 'Mínimo 6 meses. Manter indefinidamente se câncer ativo.',
+    duracao: 'Dose plena por no mínimo 6 meses. Se mantiver com câncer ativo: considerar apixabana 2,5 mg 2×/dia (ISTH).',
     alternativas: ['Dalteparina HBPM 200 UI/kg/dia × 1 mês → 150 UI/kg/dia (CLOT trial)', 'Enoxaparina 1,5 mg/kg/dia SC'],
     consideracoes: [
       'Tumores GI (especialmente gástrico, colorretal): NOACs com ↑ risco de sangramento GI — preferir HBPM',
       'Tumor cerebral primário ou metástase cerebral: HBPM preferível (risco de sangramento intracraniano com NOAC)',
-      'Trombocitopenia < 50.000: suspender anticoagulação plena; meia dose se 25.000–50.000',
+      'Plaquetas 25.000–50.000 (EHA 2022): não usar DOAC nem varfarina; HBPM em dose profilática ou metade da terapêutica. < 25.000: suspender; se risco trombótico muito alto, discutir com hematologia',
       'Interação com QT: apixabana e rivaroxabana são substratos de P-gp e CYP3A4 — checar interações',
     ],
   },
@@ -574,8 +575,8 @@ export const SUPPORTIVE_PROTOCOLS: ChemoSupportiveProtocol[] = [
     dose: '15 mg IV/VO a cada 6h × 8–12 doses, iniciando 24h após MTX. Ajustar conforme nível sérico de MTX.',
     timing: 'Iniciar exatamente 24h após o início da infusão de MTX-AD',
     observacoes: [
-      'Monitorar nível sérico de MTX: < 1 µmol/L às 24h, < 0,1 µmol/L às 48h',
-      'Nível MTX > 10 µmol/L às 24h: aumentar leucovorin para 100–150 mg IV 3/3h',
+      'Monitorar MTX sérico. Eliminação esperada (bula): cerca de 10 µmol/L às 24h, 1 µmol/L às 48h e < 0,2 µmol/L às 72h',
+      'MTX ≥ 50 µmol/L às 24h, ≥ 5 µmol/L às 48h ou creatinina dobrada: leucovorin 150 mg IV 3/3h (bula)',
       'Hidratação IV vigorosa (3 L/m²/dia) + alcalinização urinária (bicarbonato) obrigatórias',
       'Glucarpidase (carboxipeptidase G2) para níveis tóxicos persistentes (disponibilidade limitada)',
     ],
@@ -694,7 +695,7 @@ export const IRAE_PROTOCOLS: IrAEProtocol[] = [
   {
     orgao: 'Endocrinopatias imune-relacionadas (tireoidite, hipofisit, insuficiência adrenal)',
     grau2: 'Tireoidite: sem suspensão do ICI; tratar hipotireoidismo com levotiroxina.',
-    grau3: 'Hipofisit: suspender ICI; hidrocortisona 100–200 mg/dia IV + levotiroxina + testosterona/estrogênio conforme déficit.',
+    grau3: 'Hipofisit: suspender ICI; hidrocortisona 100 mg IV, depois 100–200 mg/24h. Levotiroxina só vários dias APÓS a hidrocortisona (risco de crise adrenal); demais hormônios conforme déficit.',
     grau4: 'Insuficiência adrenal aguda: hidrocortisona 100 mg IV em bolus → 200–300 mg/dia + SF 1 L rápido.',
     corticoide: 'Reposição fisiológica (não imunossupressora) — hidrocortisona 20–30 mg/dia (split 2/3 manhã + 1/3 tarde)',
     observacoes: ['Endocrinopatias geralmente permanentes — substituição hormonal indefinida', 'Tireoidite bifásica: hipertireoidismo transitório → hipotireoidismo permanente'],

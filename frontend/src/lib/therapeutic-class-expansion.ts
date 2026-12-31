@@ -173,13 +173,12 @@ export const CONDITION_CLASS_KEYS: Record<string, string[]> = {
   // moléculas LABA na base com texto de indicação em asma — essas SEMPRE
   // exigem associação com ICS, já coberta pela classe ICS_LABA existente.
   asma: ['ICS_LABA', 'SABA', 'ICS', 'ANTAGONISTA_LEUCOTRIENO', 'LAMA'],
-  // RM-29: ICS_LABA adicionado a DPOC — GOLD 2024/2025 recomenda ICS+LABA em
-  // pacientes do Grupo E com eosinofilia (≥300 céls/µL) e/ou exacerbações
-  // frequentes, sourced nas próprias indicações das combinações fixas já
-  // existentes na base. NÃO adicionamos ICS isolado a DPOC: GOLD contraindica
+  // RM-110: LABA_LAMA vem primeiro — é o tratamento inicial dos grupos B e E
+  // (PCDT da DPOC 2025; GOLD 2027). ICS_LABA (RM-29) fica por último: a GOLD
+  // 2027 não encoraja essa dupla na DPOC sem asma e prefere a tripla. NÃO adicionamos ICS isolado a DPOC: GOLD contraindica
   // ICS em monoterapia em DPOC (sem benefício comprovado e risco aumentado de
   // pneumonia) — apenas as combinações fixas ICS/LABA já elegíveis.
-  dpoc: ['LAMA', 'SABA', 'LABA_LAMA', 'LABA', 'SAMA', 'ICS_LABA'],
+  dpoc: ['LABA_LAMA', 'LAMA', 'SABA', 'LABA', 'SAMA', 'ICS_LABA'],
   // RM-28 (Heart Failure Therapeutic Coverage Completion): SGLT2 adicionado —
   // dapagliflozina e empagliflozina já existem na base canônica com indicação
   // própria sourced para IC (ver pharma-database.ts: guidelines_referencia
@@ -544,6 +543,12 @@ export function expandTherapeuticPlan(
           classe_terapeutica: CLASS_LABELS[classKey] ?? classKey,
           motivo: 'Indicação própria da molécula (base canônica) não cobre esta condição',
         });
+        continue;
+      }
+
+      // RM-110: DPOC com asma associada — LABA sem corticoide inalatório é contraindicado na própria ficha.
+      if (conditionId === 'dpoc' && classKey === 'LABA' && ctx?.comorbidades?.some((c) => /\basma/.test(normalize(c)))) {
+        excluded.push({ molecula: entity.activeIngredient.name, classe_terapeutica: CLASS_LABELS[classKey] ?? classKey, motivo: 'Asma associada: LABA isolado, sem corticoide inalatório, é contraindicado' });
         continue;
       }
 

@@ -116,13 +116,13 @@ const NOS_BASE: NoGrafo[] = [
   { id: 'emphasis_hf',tipo: 'estudo', label: 'EMPHASIS-HF',      metadados: { doi: '10.1056/NEJMoa1009492', nnt: 14, descricao: 'Eplerenona em IC-FEr leve-moderada — redução 37% desfecho primário', evidence_db_id: 'emphasis-hf' } },
 
   // Guidelines
-  { id: 'gline_esc23',  tipo: 'guideline', label: 'ESC/ESH Hypertension 2023' },
+  { id: 'gline_esc23',  tipo: 'guideline', label: 'ESH Hypertension 2023' },
   { id: 'gline_esc_ic', tipo: 'guideline', label: 'ESC Heart Failure 2023' },
   { id: 'gline_ada25',  tipo: 'guideline', label: 'ADA Standards of Care 2025' },
   { id: 'gline_gina25', tipo: 'guideline', label: 'GINA 2025' },
   { id: 'gline_gold25', tipo: 'guideline', label: 'GOLD 2025' },
   { id: 'gline_kdigo',  tipo: 'guideline', label: 'KDIGO 2024' },
-  { id: 'gline_sbd',    tipo: 'guideline', label: 'SBD 2024' },
+  { id: 'gline_sbd',    tipo: 'guideline', label: 'SBD 2026' },
 
   // Especialidades
   { id: 'cardio',   tipo: 'especialidade', label: 'Cardiologia' },

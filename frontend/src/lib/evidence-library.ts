@@ -63,13 +63,13 @@ export const BENEFICIOS: Record<string, string[]> = {
 
   // ASMA ─────────────────────────────────────────────────────
   budesonida_formoterol: [
-    'Redução de exacerbações graves 64% vs SABA isolado (SYGMA 2)',
-    'Não inferior a ICS/formoterol de manutenção fixa para prevenção de exacerbações (Novel START)',
+    'Redução de exacerbações graves 64% vs SABA isolado (SYGMA 1)',
+    'Não inferior à budesonida de manutenção para prevenção de exacerbações graves (SYGMA 2)',
     'Redução do uso de SABA: menos efeitos adversos adrenérgicos',
     'Melhora de ACT (Asthma Control Test) vs SABA isolado',
     'Menor dose cumulativa de ICS com eficácia equivalente (PRACTICAL)',
     'Redução de hospitalização por asma grave',
-    'Estratégia MART aprovada como 1ª linha pelo GINA 2022+ para adultos',
+    'Alívio preferido em todas as etapas a partir de 12 anos (PCDT 2026; GINA 2026)',
   ],
   salbutamol_resgate: [
     'Broncodilatação em 5–15 minutos (início de ação rápido)',
@@ -156,7 +156,7 @@ export const PERFIL_IDEAL: Record<string, string[]> = {
   enalapril: [
     'HAS associada a diabetes mellitus (nefroproteção)',
     'HAS associada a doença renal crônica com proteinúria',
-    'HAS com insuficiência cardíaca com FEVE reduzida (< 40%)',
+    'HAS com insuficiência cardíaca com FEVE reduzida (< 50%)',
     'Pacientes pós-IAM com disfunção ventricular esquerda',
     'HAS sem tosse prévia por IECA',
     'HAS em pacientes mais jovens (< 55 anos)',
@@ -190,7 +190,7 @@ export const PERFIL_IDEAL: Record<string, string[]> = {
 
   budesonida_formoterol: [
     'Asma não controlada em uso de SABA isolado',
-    'Asma intermitente a moderada (step 2–4 GINA)',
+    'Etapas 1–2: só quando necessário; etapas 3–5: manutenção e alívio (GINA 2026)',
     'Paciente que prefere usar um único inalador para alívio e controle',
     'Asma com exacerbações frequentes (≥ 2/ano) em uso de ICS',
     'Asma em adultos e adolescentes ≥ 12 anos (MART aprovado)',
@@ -198,22 +198,21 @@ export const PERFIL_IDEAL: Record<string, string[]> = {
   ],
   salbutamol_resgate: [
     'Crise asmática aguda (qualquer gravidade) como broncodilatador de emergência',
-    'Asma onde ICS/formoterol não está disponível como resgate',
+    'Asma onde ICS/formoterol não está disponível como resgate — sempre junto de corticoide inalatório, nunca isolado',
     'Pré-medicação para exercício físico (2 jatos 15 min antes)',
     'Pacientes pediátricos em crise (< 12 anos — preferir inalador com espaçador)',
   ],
 
   tiotropio: [
-    'DPOC estadio II–IV (GOLD 2–4) com dispneia ao esforço (mMRC ≥ 2)',
-    'DPOC com exacerbações frequentes (≥ 1/ano)',
+    'DPOC grupo A (poucos sintomas, sem exacerbação relevante)',
+    'Grupos B e E só quando LAMA+LABA não estiver disponível, não for tolerada ou não for apropriada',
     'Ex-fumante ou fumante ativo com diagnóstico espirométrico confirmado',
     'DPOC após broncodilatador de curta ação insuficiente',
-    'DPOC com tolerância ao exercício reduzida (CAT ≥ 10)',
     'DPOC sem resposta significativa a ICS (sem componente asmático)',
   ],
 
   carvedilol: [
-    'Insuficiência cardíaca com FEVE reduzida (< 40%) — NYHA II–IV estável',
+    'Insuficiência cardíaca com FEVE reduzida (< 50%) — NYHA II–IV estável',
     'IC estabilizada hemodinamicamente (sem descompensação ativa)',
     'IC pós-IAM com disfunção sistólica',
     'IC com FC > 70 bpm em ritmo sinusal',
@@ -246,9 +245,8 @@ export const PERFIL_IDEAL: Record<string, string[]> = {
   ],
 
   amoxicilina_faringe: [
-    'Faringoamigdalite com Escore McIsaac ≥ 3 (risco bacteriano alto)',
-    'RADT (teste rápido) positivo para EBHGA',
-    'Criança com sinais de faringoamigdalite bacteriana (exsudato + adenomegalia)',
+    'Teste rápido ou cultura positiva para EBHGA (o escore McIsaac só indica quem testar)',
+    'Criança com sinais de faringoamigdalite bacteriana e teste positivo',
     'Faringoamigdalite recorrente documentada (≥ 3 episódios/ano)',
     'Histórico familiar de febre reumática',
     'Paciente sem alergia a penicilinas e sem mononucleose suspeita',

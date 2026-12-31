@@ -4,6 +4,7 @@
  */
 import { calcCrCl } from './dose-calculator';
 import { drugRepository } from './pharma-core';
+import { alertasContraceptivo, type ContextoContraceptivo } from './contraceptivos-mec';
 import { alertasGraves, diasDaDuracao } from './receita';
 import { reconhecerMarca } from './marcas';
 import { runSafetyCheck, type SafetyCheckInput, type SafetyCheckResult } from './safety-rules';
@@ -44,12 +45,33 @@ export function contextoDeSeguranca(a: Anamnesis | undefined): Omit<SafetyCheckI
 
 const emUso = (a: Anamnesis | undefined) => (a?.medicamentos_em_uso ?? []).filter((m) => m.em_uso && m.nome.trim() !== '').map((m) => m.nome.trim());
 
+/** Soma ao resultado do motor os critérios de elegibilidade da OMS para anticoncepcionais. `emUso` diz se o paciente já usa o método. */
+export function comContraceptivos(r: SafetyCheckResult | null, itens: { molecula: string; texto?: string; via?: string; forma?: string; emUso?: boolean }[], ctx: Omit<ContextoContraceptivo, 'em_uso'>): SafetyCheckResult | null {
+  if (!r) return r;
+  const novos = itens.flatMap((i) => alertasContraceptivo([i], { ...ctx, em_uso: i.emUso }));
+  return novos.length ? { ...r, alertas: [...r.alertas, ...novos.filter((n, k) => novos.findIndex((x) => x.id === n.id) === k)] } : r;
+}
+
+/** Dados da anamnese que mudam a categoria do anticoncepcional. A história familiar vai numa frase só, para não ser lida como doença da paciente. */
+function contextoContraceptivo(a: Anamnesis | undefined): Omit<ContextoContraceptivo, 'em_uso'> {
+  const familiar = (a?.historia_familiar ?? '').replace(/[.;\n]+/g, ', ').trim();
+  const fumo = a?.habitos_vida?.tabagismo;
+  return {
+    condicoes: a?.comorbidades ?? [], textoLivre: [a?.hpp, a?.hda, familiar && `História familiar: ${familiar}`].filter(Boolean).join('\n'),
+    idade: a?.idade, tabagista: fumo === undefined ? undefined : fumo === 'sim', cigarros_dia: fumo === 'sim' ? a?.habitos_vida?.cigarros_dia : undefined,
+    pa_sistolica: a?.sinais_vitais?.pa_sistolica, pa_diastolica: a?.sinais_vitais?.pa_diastolica, lactante: a?.lactante,
+  };
+}
+
 /** O mesmo motor da Prescrição Rápida, incluindo os medicamentos que o paciente já usa. */
 export function verificarPrescricao(moleculas: string[], a: Anamnesis | undefined): SafetyCheckResult | null {
   const itens = moleculas.map((m) => m.trim()).filter(Boolean);
   if (itens.length === 0) return null;
   const ja = new Set(itens.map((m) => m.toLowerCase()));
-  return runSafetyCheck({ moleculas: [...itens, ...emUso(a).filter((m) => !ja.has(m.toLowerCase()))], ...contextoDeSeguranca(a) });
+  const jaUsa = emUso(a);
+  const usados = new Set(jaUsa.map((m) => m.toLowerCase()));
+  const todos = [...itens, ...jaUsa.filter((m) => !ja.has(m.toLowerCase()))];
+  return comContraceptivos(runSafetyCheck({ moleculas: todos, ...contextoDeSeguranca(a) }), todos.map((m) => ({ molecula: m, emUso: usados.has(m.toLowerCase()) || undefined })), contextoContraceptivo(a));
 }
 
 /**

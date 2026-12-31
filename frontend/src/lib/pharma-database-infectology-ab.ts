@@ -59,6 +59,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       { com: 'Anticoagulantes (varfarina)', severidade: 'moderada', descricao: 'Pip-tazo pode prolongar tempo de protrombina' },
     ],
     alertas_especiais: [
+      'SEPSE sem fator de risco para anaeróbio: preferir esquema empírico sem cobertura anaeróbia (SSC 2026, recomendação condicional)',
       'INFUSÃO ESTENDIDA: 4h > 30 min — melhora desfechos em infecções por Pseudomonas e ESBL (maior %T>MIC)',
       'SUPERCOBERTURA: eficaz contra Enterobactérias produtoras de ESBL em alguns estudos, mas não substitui carbapenêmico em sepse grave',
       'Hiponatremia dilucional: alto teor de sódio (2,35 mEq/g de pip) — monitorar Na+ em IC e DRC',
@@ -84,7 +85,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'IDSA: Healthcare-Associated Pneumonia Guidelines 2016',
-      'SCCM: Surviving Sepsis Campaign 2021',
+      'SCCM/ESICM: Surviving Sepsis Campaign 2026 (doi 10.1097/CCM.0000000000007075)',
       'ANVISA: Protocolo de Gerenciamento do Uso de Antimicrobianos 2021',
       'SBPC/ML: Guia de Antibioticoterapia Hospitalar 2022',
     ],
@@ -162,7 +163,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'IDSA: Intra-Abdominal Infections Guidelines 2010 (updated 2022)',
-      'ISDA: HAP/VAP Guidelines 2016 (Acinetobacter)',
+      'IDSA: Gram-negativos resistentes 2026 (doi 10.1093/cid/ciag481)',
     ],
     marcas: [
       { nome: 'Unasyn®', laboratorio: 'Pfizer', concentracoes: ['1,5 g', '3 g'], formas: ['Pó para solução injetável'] },
@@ -232,7 +233,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'AHA/IDSA: Endocardite Infecciosa 2023',
-      'IDSA: SSTI Guidelines 2014 (updated 2019)',
+      'IDSA/ESCMID: Bacteremia por S. aureus 2026, parte 1 (risco, investigação e duração)',
+      'IDSA: SSTI Guidelines 2014',
     ],
     marcas: [
       { nome: 'Oxacilina Eurofarma', laboratorio: 'Eurofarma', concentracoes: ['500 mg'], formas: ['Pó injetável'], lab_id: 'eurofarma' },
@@ -263,7 +265,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       unidade: 'mg',
       via: 'VO',
       frequencias: ['q6h (padrão)', 'q8h (infecções leves)'],
-      instrucoes: 'Pele/partes moles: 500 mg q6h por 5–7 dias. ITU gestante: 500 mg q6h por 7 dias. Pode tomar com alimento.',
+      instrucoes: 'Pele/partes moles: 500 mg q6h por 5–7 dias. ITU gestante: 500 mg q6h por 7 dias. Bacteriúria assintomática na gestação: tratar por 7 dias (a diretriz brasileira manda rastrear e tratar; na EAU 2026 a recomendação é fraca). Pode tomar com alimento.',
     },
     esquemas: [
       { rotulo: 'Infecção usual', via: 'VO', habitual: '250 mg', max: '4 g/dia', unidade: 'mg', frequencias: ['6/6h'], fonte: 'https://consultaremedios.com.br/keflex/bula' },
@@ -304,7 +306,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'IDSA: SSTI Guidelines 2014',
-      'IDSA: UTI Guidelines 2011 (gestante)',
+      'SBI/FEBRASGO/SBU/SBPC-ML: ITU baixa em gestantes e não gestantes 2020',
+      'EAU: Urological Infections 2026',
     ],
     marcas: [
       { nome: 'Keflex®', laboratorio: 'Laboratórios Bagó do Brasil', concentracoes: ['500 mg', '1 g', '250 mg/5 mL suspensão', '100 mg/mL gotas'], formas: ['Drágea', 'Suspensão oral', 'Gotas (pó para suspensão)'] },
@@ -376,6 +379,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     guidelines_referencia: [
       'ASHP/IDSA/SIS/SHEA: Surgical Antibiotic Prophylaxis 2023',
       'AHA: Endocardite Infecciosa 2023',
+      'IDSA/ESCMID: Bacteremia por S. aureus 2026, parte 1 (risco, investigação e duração)',
     ],
     marcas: [
       { nome: 'Kefazol®', laboratorio: 'ABL Brasil (Antibióticos do Brasil)', concentracoes: ['1 g'], formas: ['Pó injetável'] },
@@ -538,7 +542,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     guidelines_referencia: [
       'IDSA: HAP/VAP Guidelines 2016',
       'IDSA: Febrile Neutropenia Guidelines 2010 (updated 2023)',
-      'IDSA: Management of Difficult-to-treat Infections 2022',
+      'IDSA: Gram-negativos resistentes 2026 (doi 10.1093/cid/ciag481)',
+      'SCCM/ESICM: Surviving Sepsis Campaign 2026 (doi 10.1097/CCM.0000000000007075)',
     ],
     marcas: [
       { nome: 'Maxcef®', laboratorio: 'BMS', concentracoes: ['1 g'], formas: ['Pó injetável'] },
@@ -558,30 +563,34 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     classe: 'Macrolídeo',
     subclasse: '14-membros — potente inibidor de CYP3A4 + P-gp',
     indicacoes_principais: [
-      'H. pylori (esquema triplo: claritromicina + amoxicilina + IBP)',
-      'PAC leve sem comorbidades (monoterapia ou + beta-lactâmico)',
+      'H. pylori: terapia tripla só otimizada, por 14 dias (com bismuto e/ou P-CAB); a quádrupla com bismuto é a primeira opção listada pelo V Consenso Brasileiro (2026)',
+      'PAC ambulatorial sem comorbidades: alternativa em monoterapia só com baixa resistência local do pneumococo; com fatores de risco ou internado, associar a beta-lactâmico',
       'Infecções por Mycobacterium avium complex (MAC) em imunodeprimidos',
       'Faringoamigdalite por Streptococcus (alérgicos a penicilina)',
       'Sinusite e otite (limitado pela resistência crescente)',
     ],
     dose_adulto: {
-      habitual: '500 mg VO q12h',
-      min: '250 mg q12h',
-      max: '1000 mg/dia (LP: 1000 mg 1x/dia)',
+      habitual: '500 mg',
+      min: '250 mg',
+      max: '1.000 mg/dia',
       unidade: 'mg',
       via: 'VO',
-      frequencias: ['q12h (convencional)', '1x/dia (LP — liberação prolongada)'],
-      instrucoes: 'PAC: 500 mg q12h por 5–7 dias. H. pylori: 500 mg q12h por 14 dias (tripla). MAC profilaxia: 500 mg q12h. LP 1000 mg: 1x/dia com refeição.',
+      frequencias: ['12/12h'],
+      instrucoes: 'Liberação imediata: 12/12h. Liberação prolongada (Klaricid UD): 1x/dia. Não são intercambiáveis: escolha a apresentação antes de calcular.',
     },
-    esquemas: [
-      { rotulo: 'Dose usual (comprimido LP, Klaricid UD)', via: 'VO', habitual: '500 mg', max: '1.000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com alimento, sem partir. 5 a 14 dias (PAC e sinusite: 6 a 14). ClCr 30–60: máx. 500 mg/dia; ClCr < 30: não usar o LP.', fonte: 'https://consultaremedios.com.br/klaricid-ud/bula' },
-      { rotulo: 'Infecção grave (comprimido LP, Klaricid UD)', via: 'VO', habitual: '1.000 mg', max: '1.000 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Com alimento, sem partir. ClCr < 30: não usar o LP.', fonte: 'https://consultaremedios.com.br/klaricid-ud/bula' },
+    // RM-110: a periodicidade depende da apresentação (carta Abbott/ANVISA 12/2023).
+    // Por isso não há `esquemas`: a posologia por concentração prevalece no cálculo.
+    // Bula do LP: https://dam.abbott.com/pt-br/documents/pdfs/nossas-bulas/k/BU-15-KLARICID-UD-bula-profissional-final.pdf
+    // Bula da liberação imediata: https://img.drogasil.com.br/raiadrogasil_bula/Claritromicina500mgEMS.pdf
+    posologia_por_concentracao: [
+      { concentracoes: ['500 mg LP (Klaricid UD)'], habitual: '500 mg', frequencias: ['1x/dia'], instrucoes: '1 comprimido LP a cada 24 h, com alimento, sem partir. Infecção grave: 1.000 mg (2 comprimidos) 1x/dia. 5 a 14 dias (PAC e sinusite: 6 a 14). ClCr 30–60: máx. 500 mg/dia; ClCr < 30: não usar.' },
+      { concentracoes: ['500 mg'], habitual: '500 mg', frequencias: ['12/12h'], instrucoes: 'Comprimido de liberação imediata. A bula traz 250 mg 12/12h como dose habitual e 500 mg 12/12h nas infecções mais graves. ClCr < 30: contraindicado.' },
     ],
     ajuste_renal: {
-      normal: '500 mg q12h',
-      tfg_60_30: 'Sem ajuste',
-      tfg_30_15: 'Reduzir 50% ou aumentar intervalo',
-      tfg_lt_15: '250 mg q12h',
+      normal: 'LP: 500 mg 1x/dia (grave: 1.000 mg 1x/dia). Liberação imediata: 250–500 mg 12/12h',
+      tfg_60_30: 'LP: máximo 500 mg/dia (reduzir à metade). Liberação imediata: a bula consultada não traz ajuste nesta faixa',
+      tfg_30_15: 'Comprimidos de 500 mg contraindicados com ClCr < 30 (LP e genéricos de liberação imediata consultados)',
+      tfg_lt_15: 'Comprimidos de 500 mg contraindicados com ClCr < 30',
       dialisavel: false,
     },
     ajuste_hepatico: { child_a: 'Sem ajuste', child_b: 'Cautela (metabolismo hepático)', child_c: 'Contraindicado' },
@@ -595,6 +604,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'Uso com midazolam oral, ticagrelor, ranolazina ou lomitapida',
       'Hipocalemia ou hipomagnesemia',
       'Insuficiência hepática grave com insuficiência renal',
+      'Comprimidos de 500 mg: ClCr < 30 mL/min',
+      'Comprimidos de 500 mg: menores de 12 anos (LP: uso adulto)',
     ],
     interacoes_importantes: [
       { com: 'Estatinas (sinvastatina, lovastatina)', severidade: 'contraindicado', descricao: 'Claritromicina inibe CYP3A4 — rabdomiólise. Suspender estatina por 5–7 dias durante o tratamento' },
@@ -604,6 +615,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       { com: 'Colchicina', severidade: 'contraindicado', descricao: 'Inibição CYP3A4 + P-gp — toxicidade por colchicina' },
     ],
     alertas_especiais: [
+      'LP (Klaricid UD) e comprimido comum de 500 mg NÃO são intercambiáveis: LP 1x/dia; comum 12/12h. Escreva a apresentação na receita.',
       'Inibidor potente de CYP3A4 e P-gp — MÚLTIPLAS interações críticas: verificar sempre',
       'Resistência ao H. pylori crescente no Brasil (>20%) — verificar perfil local antes de incluir no esquema',
       'Sabor metálico amargo — adesão prejudicada',
@@ -626,8 +638,10 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'H. pylori: mutações no gene 23S rRNA (A2143G/A2142G) — resistência em > 20% no Brasil',
     ],
     guidelines_referencia: [
-      'ACG/CAG: H. pylori Treatment Guidelines 2022',
+      'V Consenso Brasileiro de H. pylori 2026 (doi 10.1590/S0004-2803.24612026-043)',
+      'ACG: H. pylori 2024 (doi 10.14309/ajg.0000000000002968)',
       'ATS/IDSA: CAP Guidelines 2019',
+      'SBPT: Recomendações para PAC 2018',
       'IDSA: MAC Guidelines 2020',
     ],
     marcas: [
@@ -704,7 +718,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'IDSA: SSTI Guidelines 2014',
-      'IDSA: MRSA Guidelines 2011',
+      'IDSA: MRSA Guidelines 2011 (arquivada)',
     ],
     marcas: [
       { nome: 'Dalacin C®', laboratorio: 'Pfizer', concentracoes: ['150 mg', '300 mg'], formas: ['Cápsula'] },
@@ -730,7 +744,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'Vaginose bacteriana (Gardnerella)',
       'Colite por Clostridium difficile (leve-moderada)',
       'Infecções por anaeróbios (abscesso abdominal, peritonite)',
-      'H. pylori (substituível por claritromicina no esquema)',
+      'H. pylori: componente da quádrupla com bismuto e tetraciclina, por 10 a 14 dias',
       'Amebíase intestinal e hepática (Entamoeba histolytica)',
       'Giardíase (Giardia intestinalis)',
     ],
@@ -790,7 +804,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     guidelines_referencia: [
       'CDC: STI Treatment Guidelines 2021',
       'IDSA: CDI Guidelines 2017 (updated 2021)',
-      'ACG: H. pylori 2022',
+      'V Consenso Brasileiro de H. pylori 2026 (doi 10.1590/S0004-2803.24612026-043)',
+      'ACG: H. pylori 2024 (doi 10.14309/ajg.0000000000002968)',
     ],
     marcas: [
       { nome: 'Flagyl®', laboratorio: 'Sanofi', concentracoes: ['250 mg', '400 mg', '100 mg/g gel vaginal'], formas: ['Comprimido revestido', 'Gel vaginal'] },
@@ -913,9 +928,10 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       unidade: 'mg',
       via: 'VO',
       frequencias: ['q12h (ITU, MRSA pele)', 'PCP tratamento: q6–8h', 'Profilaxia: 1x/dia'],
-      instrucoes: 'ITU/pele: 1 comprimido de 800/160 mg q12h × 7–14 dias. PCP profilaxia: 1 cp de 800/160 mg 1x/dia (ou 3x/semana). PCP tratamento: TMP 15–20 mg/kg/dia IV dividido q6–8h × 21 dias + prednisona se PaO2 < 70.',
+      instrucoes: 'ITU/pele: 1 comprimido de 800/160 mg q12h × 7–14 dias (cistite na mulher: 3 dias, ver esquema). PCP profilaxia: 1 cp de 800/160 mg 1x/dia (ou 3x/semana). PCP tratamento: TMP 15–20 mg/kg/dia IV dividido q6–8h × 21 dias + prednisona se PaO2 < 70.',
     },
     esquemas: [
+      { rotulo: 'Cistite na mulher', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 3 dias, só se a resistência local de E. coli for < 20%. Homem: 7 dias. A diretriz brasileira prefere fosfomicina ou nitrofurantoína.', fonte: 'https://uroweb.org/guidelines/urological-infections/chapter/the-guideline' },
       { rotulo: 'ITU', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 10 a 14 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
       { rotulo: 'Shigelose ou diarreia do viajante', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 5 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
       { rotulo: 'Exacerbação de bronquite crônica', via: 'VO', habitual: '800/160 mg', max: '1.600/320 mg/dia', unidade: 'mg', frequencias: ['12/12h'], instrucoes: 'Por 14 dias.', fonte: 'https://www.accessdata.fda.gov/drugsatfda_docs/label/2024/017560s046lbl.pdf' },
@@ -970,7 +986,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'NIH/IDSA/CDC: Guidelines for Prevention of OI in Adults with HIV 2023',
-      'IDSA: UTI Guidelines 2011 (atualização pendente)',
+      'EAU: Urological Infections 2026',
+      'SBI/FEBRASGO/SBU/SBPC-ML: ITU baixa em gestantes e não gestantes 2020',
       'IDSA: MRSA Skin and Soft Tissue Infections',
     ],
     marcas: [
@@ -1050,8 +1067,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'BRASIL: KPC-2 é a carbapenemase mais prevalente (especialmente K. pneumoniae ST258)',
     ],
     guidelines_referencia: [
-      'IDSA: Management of Infections due to ESBL-producing Enterobacteriaceae 2022',
-      'SCCM: Surviving Sepsis Campaign 2021',
+      'IDSA: Gram-negativos resistentes 2026 (doi 10.1093/cid/ciag481)',
+      'SCCM/ESICM: Surviving Sepsis Campaign 2026 (doi 10.1097/CCM.0000000000007075)',
       'ANVISA: Nota Técnica — Carbapenêmicos e Resistência 2021',
       'IDSA: HAP/VAP Guidelines 2016',
     ],
@@ -1118,7 +1135,7 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'Enterobactérias (EUCAST)': 'S ≤ 0,5 mg/L · R > 1 mg/L',
     },
     resistencia: ['KPC, NDM, OXA-48 — resistência total'],
-    guidelines_referencia: ['IDSA: ESBL Management 2022', 'Profilaxia: ASHP/IDSA/SIS 2023'],
+    guidelines_referencia: ['IDSA: Gram-negativos resistentes 2026 (doi 10.1093/cid/ciag481)', 'Profilaxia: ASHP/IDSA/SIS 2023'],
     marcas: [
       { nome: 'Invanz®', laboratorio: 'MSD', concentracoes: ['1 g'], formas: ['Pó injetável'], lab_id: 'msd' },
     ],
@@ -1192,7 +1209,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
     ],
     guidelines_referencia: [
       'IDSA/SIDP: Vancomycin AUC-based TDM Consensus 2020',
-      'IDSA: MRSA Guidelines 2011 (atualização 2022)',
+      'IDSA/ESCMID: Bacteremia por S. aureus 2026, parte 1 (risco, investigação e duração)',
+      'IDSA: MRSA Guidelines 2011 (arquivada; sem parte nova publicada sobre escolha do fármaco)',
       'IDSA: CDI Guidelines 2021',
     ],
     marcas: [
@@ -1273,7 +1291,8 @@ export const PHARMA_DB_INFECTOLOGY_AB: QuickDrug[] = [
       'optrA e poxtA: transferência plasmídica — emergência em Enterococcus e Staphylococcus',
     ],
     guidelines_referencia: [
-      'IDSA: MRSA Guidelines 2011/2022',
+      'IDSA/ESCMID: Bacteremia por S. aureus 2026, parte 1 (risco, investigação e duração)',
+      'IDSA: MRSA Guidelines 2011 (arquivada; sem parte nova publicada sobre escolha do fármaco)',
       'IDSA: VRE Management',
       'WHO: MDR-TB Guidelines 2022 (linezolida como componente core)',
     ],

@@ -194,7 +194,7 @@ export const DEMO_DM2_THERAPEUTIC: TherapeuticPlan = {
         'TFG < 30 mL/min/1,73m²',
         'Acidose metabólica (incluindo cetoacidose)',
         'Insuficiência hepática grave',
-        'Exames com contraste iodado (suspender 48h antes e após)',
+        'Exames com contraste iodado (suspender para o exame e só reiniciar após reavaliar a TFGe 48 h depois)',
         'Alcoolismo grave',
       ],
       efeitos_adversos: [

@@ -152,26 +152,23 @@ export const SCIENTIFIC_REPOSITORY: ScientificEntry[] = [
   // INSUFICIÊNCIA CARDÍACA (I50)
   // ══════════════════════════════════════════════════════════
   {
-    // RM-76 (continuação): substituída a edição-base de 2021 (DOI
-    // 10.1093/eurheartj/ehab368) pela "2023 Focused Update" (DOI
-    // 10.1093/eurheartj/ehad195) — mesmo padrão do achado da diretriz de
-    // HAS. `evidence-engine.ts` já indexava o update de 2023 como
-    // `esc-hf-2023` desde antes desta correção. Conteúdo clínico
-    // (quarteto terapêutico) inalterado entre as duas versões.
-    id: 'sci-esc-ic-2023',
-    titulo: 'ESC Guidelines for Heart Failure — 2023 Focused Update',
+    // RM-110: a diretriz brasileira de 2026 (Simões et al., Arq Bras Cardiol
+    // 2026;123(10):e20260830) substitui o update da ESC de 2023 neste registro.
+    // A diretriz usa GRADE; A/I abaixo equivale a certeza alta e recomendação forte.
+    id: 'sci-sbc-ic-2026',
+    titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
     tipo: 'diretriz',
-    sociedade_ou_journal: 'European Society of Cardiology (ESC)',
-    ano: 2023,
-    doi: '10.1093/eurheartj/ehad195',
+    sociedade_ou_journal: 'Arquivos Brasileiros de Cardiologia (SBC)',
+    ano: 2026,
+    doi: '10.36660/abc.20260830',
     cids_relacionados: ['I50', 'I11.0', 'I42'],
     moleculas_relacionadas: ['Carvedilol', 'Metoprolol', 'Bisoprolol', 'Enalapril', 'Sacubitril/Valsartana', 'Espironolactona', 'Eplerenona', 'Empagliflozina', 'Dapagliflozina', 'Furosemida'],
     classes_relacionadas: ['Beta-bloqueador', 'IECA', 'ARNI', 'ARM', 'SGLT-2', 'Diurético de Alça'],
     nivel_evidencia: 'A',
     grau_recomendacao: 'I',
-    resumo: 'Quarteto terapêutico obrigatório na IC-FEr (FE ≤ 40%): IECA/ARNI + beta-bloqueador + ARM + SGLT-2. ARNI (sacubitril/valsartana) como Classe I, substituindo IECA se tolerado. SGLT-2 incluídos formalmente no quarteto. Meta de FC < 70 bpm. ICD em FE ≤ 35% com NYHA ≥ II. Edição vigente — atualização focada da diretriz de 2021.',
-    data_inclusao: '2023-08-25',
-    data_proxima_revisao: '2026-01-01',
+    resumo: 'IC com FE reduzida (< 50%): IECA, beta-bloqueador, ARM e iSGLT2 com recomendação forte e certeza alta; BRA se houver intolerância ao IECA. Troca de IECA/BRA por sacubitril/valsartana em quem segue sintomático com terapia otimizada: forte, certeza moderada. iSGLT2 também na FE preservada (≥ 50%): forte, certeza alta. Na gestação, IECA, BRA, ARM e iSGLT2 são contraindicados.',
+    data_inclusao: '2026-12-31',
+    data_proxima_revisao: '2027-12-31',
   },
   {
     id: 'sci-copernicus-2001',

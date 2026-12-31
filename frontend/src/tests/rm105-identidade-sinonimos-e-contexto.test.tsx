@@ -287,7 +287,8 @@ describe('RM-105 — preservação dos alertas anteriores (baseline do estado RM
       const entradas = k.split('||');
       if (entradas.some(e => categoriaNaoMolecular(e))) continue;
       const esperado = aplicar106(k, ids.filter(x => !(DOC_1051[k] ?? []).includes(x)));
-      const atual = runSafetyCheck({ moleculas: entradas }).alertas.map(a => a.id).sort();
+      // RM-110: IECA/BRA/ARNI sem potássio informado ganham o aviso informativo `sraa-k-nao-informado` (testado em rm110-hipertensao); fica fora da comparação com o baseline.
+      const atual = runSafetyCheck({ moleculas: entradas }).alertas.map(a => a.id).filter(x => x !== 'sraa-k-nao-informado').sort();
       expect(atual, k).toEqual(esperado);
     }
   });
@@ -299,7 +300,7 @@ describe('RM-105 — preservação dos alertas anteriores (baseline do estado RM
       const termos = entradas.filter(e => categoriaNaoMolecular(e));
       if (!termos.length) continue;
       const r = runSafetyCheck({ moleculas: entradas });
-      const atual = r.alertas.map(a => a.id).sort();
+      const atual = r.alertas.map(a => a.id).filter(x => x !== 'sraa-k-nao-informado').sort(); // RM-110, ver acima
       const removidos = ids.filter(x => !atual.includes(x)); const adicionados = atual.filter(x => !ids.includes(x));
       if (removidos.length || adicionados.length) {
         encontradas.push(k);

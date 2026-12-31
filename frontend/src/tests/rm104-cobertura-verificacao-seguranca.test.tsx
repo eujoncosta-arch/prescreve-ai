@@ -212,11 +212,12 @@ describe('RM-104 — identidade: rótulos de classe NÃO confirmam uma molécula
   });
 
   it('RM-105.1: variantes da MESMA molécula SEM ID não confirmam identidade (parcial); COM ID são confirmadas', () => {
-    const semId = runSafetyCheck({ moleculas: ['azitromicina'] });
+    // RM-110: azitromicina virou ficha única; o midazolam continua com variantes de contexto (geral, UTI, paliativo).
+    const semId = runSafetyCheck({ moleculas: ['midazolam'] });
     expect(semId.status).toBe('parcial');
     expect(semId.moleculas_verificadas[0].ambigua).toBe(true);
     expect(semId.moleculas_verificadas[0].motivo_ambiguidade).toBe('variantes_sem_id');
-    const comId = runSafetyCheck({ moleculas: ['azitromicina'], entidade_ids: ['azitromicina'] });
+    const comId = runSafetyCheck({ moleculas: ['midazolam'], entidade_ids: ['midazolam-uti'] });
     expect(comId.status).toBe('completa');
     expect(comId.moleculas_verificadas[0].ambigua).toBe(false);
   });

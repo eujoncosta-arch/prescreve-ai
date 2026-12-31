@@ -7,6 +7,7 @@
 // sem importar as bases legadas. A forma `SafeDrug` adapta a DrugEntity canônica
 // aos campos usados por este motor, preservando o algoritmo original 1:1.
 import { drugRepository } from './pharma-core';
+import { idVigente } from './pharma-core/migrate';
 import type { DrugEntity, InteractionSeverity } from './pharma-core';
 import { categoriaNaoMolecular, normalizarTermo, sinonimoValidado, type CategoriaTermoNaoMolecular } from './synonym-governance';
 import { avaliarCoberturaContextual, coberturaContextualNaoAvaliada, derivarIdoso, ROTULO_CAMPO, type CoberturaContextual } from './safety-context';
@@ -114,6 +115,9 @@ type ResolucaoEntrada =
  * RM-108: nome comercial sem ®, dose e forma ("Astro® Suspensão Oral" → "astro"). A comparação segue EXATA
  * sobre o que sobra; "Turno SL" e "Turno XR" preservam o sufixo, que distingue produtos.
  */
+/** RM-110: alvos da regra de potássio 7a-2 (IECA, BRA, ARNI). */
+const CHAVES_SRAA = ['ieca', 'bra', 'arni'] as const;
+
 const TERMOS_DE_FORMA = new Set(['suspensao', 'solucao', 'oral', 'gotas', 'xarope', 'caps', 'capsula', 'capsulas', 'comprimido', 'comprimidos', 'sache', 'saches', 'injetavel', 'pediatrico', 'pediatrica', 'spray', 'nasal']);
 function chaveMarca(nome: string): string {
   return stripAccents(nome.toLowerCase())
@@ -532,17 +536,19 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
     }
   }
 
-  // ── 7a. K+ pré-requisito ARM (KDIGO 2024 / ESC 2023) ─────────
+  // ── 7a. K+ pré-requisito ARM (bula da espironolactona / ESC 2026 coração e rim) ─────────
   // Espironolactona/eplerenona exigem K+ ≤ 5,0 mEq/L antes do início
   const usaARM = entradas.some(e => entradaAciona(alvoDe('arm'), e));
+  // RM-110: valor não numérico ou ≤ 0 conta como NÃO informado (antes passava em silêncio nas comparações).
+  const kInformado = typeof potassiumLevel === 'number' && Number.isFinite(potassiumLevel) && potassiumLevel > 0;
   if (usaARM) {
-    if (potassiumLevel === undefined) {
+    if (!kInformado) {
       alerts.push({
         id: 'arm-k-nao-informado',
         tipo: 'contraind',
         severidade: 'warning',
         titulo: 'ARM prescrito — verificar K+ sérico antes do início',
-        descricao: 'Antagonistas do receptor mineralocorticoide (ARM) requerem K+ sérico ≤ 5,0 mEq/L antes do início (KDIGO 2024 / ESC 2023). Hipercalemia é a principal complicação.',
+        descricao: 'Antagonistas do receptor mineralocorticoide (ARM) requerem K+ sérico ≤ 5,0 mEq/L antes do início (bula da espironolactona; ESC 2026, coração e rim). Hipercalemia é a principal complicação.',
         acao: 'Solicitar K+ sérico e creatinina antes de iniciar ARM. Suspender se K+ > 5,5 mEq/L.',
       });
     } else if (potassiumLevel > 5.0 && crclValue !== undefined && crclValue < 45) {
@@ -552,7 +558,16 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
         severidade: 'critical',
         titulo: `ARM CONTRAINDICADO — K+ ${potassiumLevel} mEq/L + TFG < 45 mL/min`,
         descricao: `K+ sérico elevado (${potassiumLevel} mEq/L) associado a TFG reduzida (${crclValue} mL/min). ARM nessa combinação apresenta risco elevado de hipercalemia grave e arritmia fatal (RALES/EMPHASIS-HF excluíram TFG < 30 e K+ > 5,0).`,
-        acao: 'CONTRAINDICADO. Corrigir hipercalemia antes de iniciar ARM. Considerar patirômer ou resina de troca. Reavalie quando K+ < 5,0 mEq/L.',
+        acao: 'CONTRAINDICADO. Corrigir hipercalemia antes de iniciar ARM. Considerar resina de troca. Reavalie quando K+ ≤ 5,0 mEq/L.',
+      });
+    } else if (potassiumLevel > 5.5) {
+      alerts.push({
+        id: 'arm-hipercalemia-grave',
+        tipo: 'contraind',
+        severidade: 'critical',
+        titulo: `Suspender ARM — K+ ${potassiumLevel} mEq/L`,
+        descricao: 'K+ acima de 5,5 mEq/L: não iniciar antagonista da aldosterona; se já usa, suspender (KDIGO 2024 para finerenona; a bula da espironolactona manda interromper já acima de 5,0).',
+        acao: 'Repetir o potássio e avaliar com urgência. Procurar causas (IECA/BRA, AINE, suplemento de potássio, lesão renal). Reavaliar quando K+ ≤ 5,0 mEq/L.',
       });
     } else if (potassiumLevel > 5.0) {
       alerts.push({
@@ -562,6 +577,41 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
         titulo: `ARM com K+ elevado — ${potassiumLevel} mEq/L`,
         descricao: `K+ > 5,0 mEq/L contraindica início de ARM (espironolactona/eplerenona). Risco de hipercalemia grave e arritmia ventricular.`,
         acao: 'Suspender ou não iniciar ARM. Corrigir hipercalemia. Reavalie quando K+ ≤ 5,0 mEq/L.',
+      });
+    }
+  }
+
+  // ── 7a-2. K+ × IECA/BRA/ARNI (RM-110) ────────────────────────
+  // ≥ 5,5: PCDT/MS de Hipertensão (Portaria 49/2025, Quadro 12) contraindica acima de 5,5. ≥ 6,0: suspender
+  // (ESC 2026 coração e rim; UKKA 2026). Entre 5,0 e 5,5: usar com cautela (UKKA 2026, 1A).
+  if (CHAVES_SRAA.some(c => entradas.some(e => entradaAciona(alvoDe(c), e)))) {
+    if (!kInformado) {
+      alerts.push({
+        id: 'sraa-k-nao-informado', tipo: 'contraind', severidade: 'info',
+        titulo: 'IECA/BRA — conferir potássio e creatinina',
+        descricao: 'Potássio não informado: a checagem de potássio alto NÃO foi feita.',
+        acao: 'Dosar potássio e creatinina e repetir 2 a 4 semanas após iniciar ou aumentar a dose (KDIGO 2024).',
+      });
+    } else if (potassiumLevel >= 6.0) {
+      alerts.push({
+        id: 'sraa-hipercalemia-grave', tipo: 'contraind', severidade: 'critical',
+        titulo: `Suspender IECA/BRA — K+ ${potassiumLevel} mEq/L`,
+        descricao: 'K+ ≥ 6,0 mEq/L: não iniciar; se já usa, suspender (ESC 2026, coração e rim; UKKA 2026).',
+        acao: 'Repetir o exame, fazer ECG e avaliar com urgência. Procurar causas: AINE, espironolactona, suplemento de potássio, lesão renal.',
+      });
+    } else if (potassiumLevel >= 5.5) {
+      alerts.push({
+        id: 'sraa-hipercalemia', tipo: 'contraind', severidade: 'danger',
+        titulo: `Não iniciar IECA/BRA — K+ ${potassiumLevel} mEq/L`,
+        descricao: 'O limite da fonte é 5,5 mEq/L: acima dele, IECA e BRA são contraindicados na hipertensão (PCDT/MS 2025).',
+        acao: 'Não iniciar. Se já usa: corrigir as causas, considerar reduzir a dose e repetir o potássio em poucos dias.',
+      });
+    } else if (potassiumLevel > 5.0) {
+      alerts.push({
+        id: 'sraa-potassio-limitrofe', tipo: 'contraind', severidade: 'warning',
+        titulo: `K+ ${potassiumLevel} mEq/L com IECA/BRA`,
+        descricao: 'Acima de 5,0 mEq/L, usar com cautela (UKKA 2026). A contraindicação na hipertensão começa acima de 5,5 (PCDT/MS 2025).',
+        acao: 'Confirmar o exame, rever dieta e outros medicamentos que sobem o potássio e repetir a dosagem.',
       });
     }
   }
@@ -658,7 +708,7 @@ function coletarAlertas(input: SafetyCheckInput, entradas: EntradaResolvida[]): 
       severidade: 'warning',
       titulo: 'Metformina + Contraste iodado — Risco de acidose lática',
       descricao: 'Contraste iodado pode causar IRA transitória acumulando metformina e risco de acidose lática.',
-      acao: 'Suspender metformina 48h antes de procedimentos com contraste e reiniciar após confirmação de função renal normal.',
+      acao: 'Suspender a metformina para o exame (PCDT DM2 2026) e só reiniciar após reavaliar a TFGe 48 h depois, com função renal estável. FDA e ADA pedem a suspensão só se TFGe 30–60, hepatopatia, alcoolismo, insuficiência cardíaca ou contraste intra-arterial.',
     },
     // Lítio + tiazídico
     {
@@ -1102,7 +1152,7 @@ function descreverNaoVerificada(n: MoleculaNaoVerificada): string {
 /**
  * Origem de cada alerta e entradas efetivamente avaliadas (RM-105, revisto na RM-105.1). Derivado dos ids:
  * - base cadastrada: `inter-`, `dup-`, `gest-`, `gest-risco-`, `lact-`, `geri-`, `renal-` (ids de moléculas resolvidas);
- * - regras fixas: `critical-pair-<a>-<b>` (chaves sem hífen), `arm-*`, `montelucaste-saude-mental`.
+ * - regras fixas: `critical-pair-<a>-<b>` (chaves sem hífen), `arm-*`, `sraa-*`, `montelucaste-saude-mental`.
  * As regras fixas reconhecem entradas pelos alvos declarados em `safety-targets.ts` (igualdade/classe cadastrada
  * para entidades resolvidas; texto exato aprovado para não resolvidas) — o mesmo critério de `coletarAlertas`.
  */
@@ -1131,6 +1181,9 @@ function rastrearAlertas(
       avaliadas = [...doAlvo(ta), ...doAlvo(tb)];
     } else if (a.id.startsWith('arm-')) {
       origem = 'regra_fixa_arm'; fixa = true; avaliadas = doAlvo('arm');
+    } else if (a.id.startsWith('sraa-')) {
+      // Mesma família de regra (potássio): reusa a origem já rotulada no anexo e na cobertura.
+      origem = 'regra_fixa_arm'; fixa = true; avaliadas = CHAVES_SRAA.flatMap(doAlvo);
     } else if (a.id === 'montelucaste-saude-mental') {
       origem = 'regra_fixa_montelucaste'; fixa = true; avaliadas = doAlvo('montelucaste');
     } else if (a.id.startsWith('inter-')) {
@@ -1218,7 +1271,8 @@ export function runSafetyCheck(input: SafetyCheckInput): SafetyCheckResult {
         naoVerificadas.push({ entrada: item, motivo: 'entrada_vazia' });
         continue;
       }
-      const res = resolverEntrada(item, ids?.[idx]);
+      const idItem = ids?.[idx];
+      const res = resolverEntrada(item, typeof idItem === 'string' ? idVigente(idItem) : idItem); // receita salva pode trazer o id de ficha unida a outra
       if (res.tipo === 'molecula') {
         entradas.push({ texto: item, drug: res.drug });
         itensAlergia.push({ texto: item, entidade_id: res.drug.id, molecula: res.drug.molecula, identificado: res.motivo_ambiguidade !== 'moleculas_diferentes' && res.motivo_ambiguidade !== 'id_diverge_do_texto' });
@@ -1318,7 +1372,8 @@ export function runSafetyCheck(input: SafetyCheckInput): SafetyCheckResult {
     resumo.medicamentos_nao_identificados = naoVerificadas.length;
     resumo.por_classificacao.medicamento_nao_identificado += naoVerificadas.length;
     const usaARM = entradas.some(e => entradaAciona(alvoDe('arm'), e));
-    const contexto = avaliarCoberturaContextual(input, { usaARM, alergias: estadoContextoDeAlergias(avalAlergias) });
+    const usaSRAA = CHAVES_SRAA.some(c => entradas.some(e => entradaAciona(alvoDe(c), e)));
+    const contexto = avaliarCoberturaContextual(input, { usaARM, usaSRAA, alergias: estadoContextoDeAlergias(avalAlergias) });
 
     const limitacoesConhecidas = montarLimitacoes(contexto, avalAlergias);
     const lista = naoVerificadas.map(descreverNaoVerificada).join(', ');

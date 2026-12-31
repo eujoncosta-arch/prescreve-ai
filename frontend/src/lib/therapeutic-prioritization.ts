@@ -97,7 +97,21 @@ function resolveEntity(sug: TherapeuticSuggestion): DrugEntity | undefined {
 
 // ─── Sinais determinísticos (todos lidos de dados reais, nada inventado) ────
 
+/**
+ * RM-110: sugestão que abre o plano na asma e na DPOC — as associações que os PCDT
+ * (Asma 2026; DPOC 2025) colocam no início do tratamento. Só desempata dentro do nível.
+ */
+const ABERTURA_RESPIRATORIA: Record<string, string> = { asma: 'budesonida_formoterol', dpoc: 'vilanterol_umeclidinio' };
+const temAsma = (ctx?: EligibilityContext): boolean => (ctx?.comorbidades ?? []).some((c) => /\basma/.test(normalize(c)));
+/** Classe que pode subir ao Nível 1 por comorbidade: rinite não faz do antileucotrieno a 1ª escolha na asma, nem LABA ou LAMA isolado sobe na DPOC. */
+function classePromovivel(conditionId: string, ctx?: EligibilityContext): string | null {
+  if (conditionId === 'asma') return 'ICS_LABA';
+  if (conditionId === 'dpoc') return temAsma(ctx) ? 'ICS_LABA' : 'LABA_LAMA';
+  return null;
+}
+
 interface Signals {
+  classKey: string | null;
   hasStructuredGuideline: boolean;
   /** RM-26.1: escopo real da diretriz — 'molecula' quando o texto sourced cita um ensaio nomeado (ex.: "Estudo LIFE"); 'classe' quando é recomendação genérica da classe terapêutica. Nunca inferido além do texto real (RM-25). */
   evidenceScope?: EvidenceScope;
@@ -171,6 +185,7 @@ function collectSignals(entity: DrugEntity, conditionId: string, ctx?: Eligibili
   );
 
   return {
+    classKey,
     hasStructuredGuideline,
     evidenceScope,
     isConditionFirstLine,
@@ -243,6 +258,21 @@ export function classifyPriority(
     };
   }
 
+  // ── RM-110 — DPOC com asma associada: o corticoide inalatório é obrigatório (GOLD 2027) ──
+  if (conditionId === 'dpoc' && temAsma(ctx)) {
+    const comCorticoide = s.classKey === 'ICS_LABA';
+    return {
+      tier: comCorticoide ? 'preferencial' : 'contextual',
+      motivo: comCorticoide
+        ? 'DPOC com asma associada: o corticoide inalatório é obrigatório e o tratamento segue o da asma (GOLD 2027).'
+        : 'DPOC com asma associada: não usar sem corticoide inalatório (GOLD 2027).',
+      fatores_considerados: ['comorbidade'],
+      evidencia_status,
+      evidencia_escopo,
+    };
+  }
+  const promovivel = classePromovivel(conditionId, ctx);
+
   // ── Passo 4 (precedência) — vantagem individual → NÍVEL 1 ────────────────
   // Basta a indicação PRÓPRIA da molécula (dado real, sourced) citar a
   // comorbidade do paciente — essa é, por si só, a "característica clínica
@@ -250,7 +280,7 @@ export function classifyPriority(
   // condição não é usada aqui (isso seria Nível 2); quando a diretriz também
   // é específica da molécula (evidencia_escopo === 'molecula'), isso reforça
   // a justificativa, mas não é pré-requisito.
-  if (s.hasComorbidityMatch.length > 0) {
+  if (s.hasComorbidityMatch.length > 0 && (promovivel === null || s.classKey === promovivel)) {
     fatores.push('comorbidade');
     if (s.hasStructuredGuideline) fatores.push('evidencia_diretriz');
     const reforco =
@@ -360,9 +390,21 @@ export function prioritizeTherapeuticPlan(
   // marca/preferência comercial.
   const evidenceRank = (p: ClinicalPriority) =>
     p.evidencia_escopo === 'molecula' ? 0 : p.evidencia_status === 'diretriz_estruturada' ? 1 : 2;
+  // RM-110: na asma e na DPOC, dentro do mesmo nível, a ordem alfabética colocava o LABA isolado
+  // antes de LAMA+LABA. Vale primeiro a classe inicial da diretriz e, nela, a associação dos PCDT.
+  const promovivel = classePromovivel(conditionId, ctx);
+  const ordemClasses = CONDITION_CLASS_KEYS[conditionId] ?? [];
+  const posicao = new Map(promovivel === null ? [] : withPriority.map((sug) => {
+    const entity = resolveEntity(sug);
+    const k = entity ? classKeyOf(entity.therapeuticClass) : null;
+    const i = k === promovivel ? -1 : k ? ordemClasses.indexOf(k) : ordemClasses.length;
+    return [sug.id, (i < -1 ? ordemClasses.length : i) * 2 + (sug.id === ABERTURA_RESPIRATORIA[conditionId] ? 0 : 1)] as const;
+  }));
   withPriority.sort((a, b) => {
     const t = TIER_ORDER[a.prioridade!.tier] - TIER_ORDER[b.prioridade!.tier];
     if (t !== 0) return t;
+    const r = (posicao.get(a.id) ?? 0) - (posicao.get(b.id) ?? 0);
+    if (r !== 0) return r;
     const e = evidenceRank(a.prioridade!) - evidenceRank(b.prioridade!);
     if (e !== 0) return e;
     const c = a.classe_terapeutica.localeCompare(b.classe_terapeutica, 'pt-BR');

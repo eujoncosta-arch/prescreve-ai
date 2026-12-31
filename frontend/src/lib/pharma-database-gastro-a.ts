@@ -5,6 +5,11 @@
 
 import type { QuickDrug } from './pharma-database';
 
+/** Texto comum das fichas de IBP. Fonte: Consenso Brasileiro de H. pylori 2026, Arq Gastroenterol, doi 10.1590/S0004-2803.24612026-043. */
+export const HP_BR_2026 = 'H. pylori, 1ª linha (Consenso Brasileiro 2026, doi 10.1590/S0004-2803.24612026-043): (1) quádrupla com bismuto por 10–14 dias: subcitrato de bismuto 240 mg 12/12h + tetraciclina 500 mg 6/6h + metronidazol 400–500 mg 6/6h + IBP em dose padrão 12/12h; (2) claritromicina 500 mg + amoxicilina 1 g 12/12h por 14 dias, com bismuto 240 mg 12/12h e/ou bloqueador ácido competitivo de potássio no lugar do IBP; (3) sem bismuto, por 14 dias: amoxicilina 750 mg–1 g 3–4x/dia + IBP em dose alta 3–4x/dia, ou com vonoprazana 20 mg 12/12h (uso fora de bula). Dose padrão de IBP: equivalente a 32–40 mg de omeprazol, 2x/dia. Doxiciclina não substitui tetraciclina';
+/** Ressalva dos esquemas tríplices que vêm da bula. */
+export const HP_TRIPLICE_BULA = 'A bula traz 7 a 14 dias, mas o Consenso Brasileiro 2026 desaconselha a tríplice só com IBP, salvo resistência à claritromicina abaixo de 15% ou sensibilidade confirmada; se usada, 14 dias e IBP em dose otimizada. Preferir quádrupla com bismuto.';
+
 export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
 
   // ══════════════════════════════════════════════════════════════
@@ -38,12 +43,12 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
       unidade: 'mg',
       via: 'VO',
       frequencias: ['1×/dia (manhã, em jejum) | IV: 40 mg 1–2×/dia'],
-      instrucoes: 'Refluxo leve: 20 mg/dia; úlcera e esofagite: 40 mg/dia (até 80 mg/dia em casos refratários). H. pylori: 40 mg 2×/dia + amoxicilina 1 g 2×/dia + claritromicina 500 mg 2×/dia (bula: 7 dias, podendo chegar a 14). IV: úlcera/esofagite 40 mg/dia; profilaxia de úlcera de estresse 40–80 mg 1–2×/dia; hemorragia digestiva alta após endoscopia: 80 mg em bolus + 8 mg/h por 72 h; Zollinger-Ellison: iniciar 80 mg/dia. VANTAGEM vs omeprazol: menor inibição CYP2C19 → menor interação com clopidogrel.',
+      instrucoes: 'Refluxo leve: 20 mg/dia; úlcera e esofagite: 40 mg/dia (até 80 mg/dia em casos refratários). H. pylori: 40 mg 2×/dia + amoxicilina 1 g 2×/dia + claritromicina 500 mg 2×/dia (texto da bula; ver o alerta do Consenso Brasileiro 2026). IV: úlcera/esofagite 40 mg/dia; profilaxia de úlcera de estresse 40–80 mg 1–2×/dia; hemorragia digestiva alta após endoscopia: 80 mg em bolus + 8 mg/h por 72 h; Zollinger-Ellison: iniciar 80 mg/dia. VANTAGEM vs omeprazol: menor inibição CYP2C19 → menor interação com clopidogrel.',
     },
     esquemas: [
       { rotulo: 'Úlcera péptica ou esofagite moderada a grave', via: 'VO', habitual: '40 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pela manhã. Duodenal 2–4 semanas; gástrica e esofagite 4–8 semanas.', fonte: 'Genéricos Eurofarma — bula-pantoprazol-comprimido-profissional.pdf' },
       { rotulo: 'Refluxo leve ou manutenção', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'Genéricos Eurofarma — bula-pantoprazol-comprimido-profissional.pdf' },
-      { rotulo: 'Erradicação de H. pylori (com 2 antibióticos)', via: 'VO', habitual: '40 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Em jejum. Não usar na disfunção renal nem na hepática moderada a grave.', fonte: 'Genéricos Eurofarma — bula-pantoprazol-comprimido-profissional.pdf' },
+      { rotulo: 'H. pylori — tríplice (texto da bula)', via: 'VO', habitual: '40 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: `Em jejum. Não usar na disfunção renal nem na hepática moderada a grave. ${HP_TRIPLICE_BULA}`, fonte: 'Genéricos Eurofarma — bula-pantoprazol-comprimido-profissional.pdf' },
       { rotulo: 'Úlcera ou esofagite (IV)', via: 'IV', habitual: '40 mg', max: '80 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Passar para VO assim que possível.', fonte: 'Genéricos Eurofarma — bula-pantoprazol-po-profissional.pdf' },
       { rotulo: 'Hemorragia digestiva alta — bolus após endoscopia', via: 'IV', habitual: '80 mg', max: 'Bolus único, seguido de infusão', unidade: 'mg', frequencias: ['Dose única'], instrucoes: 'Seguir com infusão contínua de 8 mg/h por 72 h.', fonte: 'Genéricos Eurofarma — bula-pantoprazol-po-profissional.pdf' },
       { rotulo: 'Zollinger-Ellison — início (IV)', via: 'IV', habitual: '80 mg/dia', max: '160 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Ajustar pela secreção ácida.', fonte: 'Genéricos Eurofarma — bula-pantoprazol-po-profissional.pdf' },
@@ -61,11 +66,13 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
       'USO PROLONGADO > 1 ANO: risco de hipomagnesemia (monitorar Mg2+ a cada 6 meses), deficiência B12, fraturas (osteoporose), infecção por C. difficile',
       'PREFERÍVEL ao omeprazol em: coronariopatas com clopidogrel, pacientes CYP2C19 ultra-metabolizadores',
       'REVER indicação anualmente: muitos pacientes usam IBP sem indicação formal',
+      'Baixa potência para H. pylori (40 mg equivalem a 9 mg de omeprazol): preferir esomeprazol 20 mg, rabeprazol 20 mg ou omeprazol 40 mg, 2x/dia',
+      HP_BR_2026,
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: IBP > 8 semanas sem indicação formal — risco de hipomagnesemia, C. difficile, fraturas',
-    stopp: 'STOPP A4: IBP em dose máxima por > 8 semanas sem tentativa de desmame',
+    stopp: 'STOPP v3 F2: dose plena > 8 semanas em úlcera péptica não complicada',
     marcas: [
       { nome: 'Pantozol®', laboratorio: 'Takeda', concentracoes: ['20 mg', '40 mg VO', '40 mg IV'], formas: ['Comprimido gastrorresistente', 'Pó injetável'] },
       { nome: 'Pantoprazol EMS', laboratorio: 'EMS', concentracoes: ['20 mg', '40 mg'], formas: ['Comprimido'] },
@@ -102,7 +109,7 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     esquemas: [
       { rotulo: 'Esofagite de refluxo, úlcera duodenal ou gástrica', via: 'VO', habitual: '30 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Em jejum. Duodenal 2–4 semanas; gástrica e esofagite 4–8 semanas.', fonte: 'https://consultaremedios.com.br/prazol/bula' },
       { rotulo: 'Manutenção da cicatrização', via: 'VO', habitual: '15 mg', max: '30 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://consultaremedios.com.br/prazol/bula' },
-      { rotulo: 'Erradicação de H. pylori (com 2 antibióticos)', via: 'VO', habitual: '30 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 10 ou 14 dias, com amoxicilina 1 g e claritromicina 500 mg 2×/dia.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=00a574e0-bd03-deea-9f85-b108f78982ba' },
+      { rotulo: 'H. pylori — tríplice (texto da bula)', via: 'VO', habitual: '30 mg', max: '60 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: `Com amoxicilina 1 g e claritromicina 500 mg 2×/dia. ${HP_TRIPLICE_BULA}`, fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=00a574e0-bd03-deea-9f85-b108f78982ba' },
       { rotulo: 'Zollinger-Ellison — início', via: 'VO', habitual: '60 mg', max: '180 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Ajustar à resposta; doses acima de 120 mg/dia divididas em 2 tomadas.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=00a574e0-bd03-deea-9f85-b108f78982ba' },
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
@@ -114,10 +121,11 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     ],
     alertas_especiais: [
       'CÁPSULAS EM SONDA: a bula brasileira manda não abrir; o rótulo dos EUA descreve administração por sonda com suco de maçã — confirmar na bula do produto antes de fazer',
+      HP_BR_2026,
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    stopp: 'STOPP A4: IBP sem indicação formal > 8 semanas',
+    stopp: 'STOPP v3 F2: dose plena > 8 semanas em úlcera péptica não complicada',
     marcas: [
       { nome: 'Prazol®', laboratorio: 'Medley', concentracoes: ['15 mg', '30 mg'], formas: ['Cápsula de liberação retardada'] },
       { nome: 'Lansoprazol EMS', laboratorio: 'EMS', concentracoes: ['30 mg'], formas: ['Cápsula'] },
@@ -146,7 +154,7 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     esquemas: [
       { rotulo: 'Úlcera duodenal ou gástrica, ou refluxo erosivo', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Pela manhã, antes do café. Refluxo e duodenal 4–8 semanas; gástrica 6–12 semanas.', fonte: 'https://consultaremedios.com.br/pariet/bula' },
       { rotulo: 'Refluxo — manutenção ou sintomático sem esofagite', via: 'VO', habitual: '10–20 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], fonte: 'https://consultaremedios.com.br/pariet/bula' },
-      { rotulo: 'Erradicação de H. pylori (com 2 antibióticos)', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Por 7 dias.', fonte: 'https://consultaremedios.com.br/pariet/bula' },
+      { rotulo: 'H. pylori — tríplice (texto da bula)', via: 'VO', habitual: '20 mg', max: '40 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: HP_TRIPLICE_BULA, fonte: 'https://consultaremedios.com.br/pariet/bula' },
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Sem ajuste', tfg_lt_15: 'Sem ajuste', dialisavel: false },
     ajuste_hepatico: { child_a: 'Cautela', child_b: 'Máx 10 mg/dia', child_c: 'Contraindicado' },
@@ -154,7 +162,7 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     interacoes_importantes: [
       { com: 'Metotrexato', severidade: 'moderada', descricao: 'Redução da excreção renal do MTX' },
     ],
-    alertas_especiais: ['Menor variabilidade farmacogenômica vs omeprazol — opção em populações com alta prevalência de EM CYP2C19'],
+    alertas_especiais: ['Menor variabilidade farmacogenômica vs omeprazol — opção em populações com alta prevalência de EM CYP2C19', HP_BR_2026],
     uso_gestante: 'risco',
     uso_lactante: 'contraindicado',
     pgx_genes: ['CYP2C19 (menor dependência que outros IBPs — mais previsível em PM/UM)'],
@@ -296,12 +304,11 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     ],
     alertas_especiais: [
       'INIBIDOR MULTI-CYP: evitar sempre que possível — famotidina não inibe CYP. Causa interações com > 70 medicamentos',
-      'Beers 2023: EVITAR em idosos — confusão mental, especialmente em DRC',
+      'Beers 2023: evitar em delirium ou alto risco dele; reduzir a dose se ClCr abaixo de 50',
     ],
     uso_gestante: 'avaliar',
     uso_lactante: 'risco',
-    beers_criteria: 'Beers 2023: EVITAR em idosos — confusão mental, múltiplas interações',
-    stopp: 'STOPP A5: cimetidina com múltiplas interações críticas — substituir por famotidina',
+    beers_criteria: 'Beers 2023: evitar em delirium ou alto risco dele; reduzir a dose se ClCr abaixo de 50',
     pgx_genes: ['CYP2D6 (inibidor)', 'CYP2C9 (inibidor)', 'CYP1A2 (inibidor)', 'CYP3A4 (inibidor moderado)'],
     marcas: [
       { nome: 'Tagamet®', laboratorio: 'GSK', concentracoes: ['200 mg', '400 mg'], formas: ['Comprimido'] },
@@ -421,7 +428,7 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos — discinesia tardia, parkinsonismo medicamentoso',
-    stopp: 'STOPP C3: metoclopramida em idoso com Parkinson ou parkinsonismo',
+    stopp: 'STOPP v3 F1: metoclopramida em idoso com Parkinson ou parkinsonismo',
     pgx_genes: ['CYP2D6 (metabolismo — PM: maior exposição)'],
     marcas: [
       { nome: 'Plasil®', laboratorio: 'Sanofi', concentracoes: ['10 mg'], formas: ['Comprimido'] },
@@ -564,7 +571,6 @@ export const PHARMA_DB_GASTRO_A: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'seguro',
-    beers_criteria: 'Beers 2023: laxante estimulante preferível em idosos com opioides (vs osmóticos em DRC)',
     marcas: [
       { nome: 'Dulcolax®', laboratorio: 'Sanofi Consumer Healthcare', concentracoes: ['5 mg'], formas: ['Comprimido revestido'] },
       { nome: 'Lacto-Purga®', laboratorio: 'Cosmed', concentracoes: ['5 mg'], formas: ['Comprimido revestido'] },

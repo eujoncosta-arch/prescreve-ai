@@ -170,7 +170,8 @@ export function montarAnexoTecnico(result: SafetyCheckResult | null | undefined,
     }
     for (const a of result.alertas) {
       const rz = result.rastreio_alertas.find(r => r.alerta_id === a.id);
-      const origem = rz ? ROTULO_ORIGEM[rz.origem] : 'origem não disponível';
+      // RM-110: IECA/BRA/ARNI × K+ compartilham a origem da regra de potássio do ARM; o rótulo sai do id do alerta.
+      const origem = !rz ? 'origem não disponível' : a.id.startsWith('sraa-') ? 'regra fixa (IECA/BRA/ARNI / K+)' : ROTULO_ORIGEM[rz.origem];
       const estado = !rz
         ? 'estado de confirmação não disponível'
         : rz.interacao_confirmada

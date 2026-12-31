@@ -101,8 +101,70 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     fonte: {
       organizacao: 'Global Initiative for Asthma (GINA)',
       titulo: 'Global Strategy for Asthma Management and Prevention',
-      ano: 2024,
-      identificador: 'ginasthma.org',
+      ano: 2026,
+      identificador: 'doi.org/10.1183/13993003.02304-2026',
+    },
+    status_validacao: 'reclassificado',
+  },
+  // ── RM-110 — Asma: antileucotrieno não é tratamento de base ──
+  {
+    conditionId: 'asma',
+    classKey: 'ANTAGONISTA_LEUCOTRIENO',
+    papel_clinico: 'contextual',
+    populacao: ['geral'],
+    contexto:
+      'Antileucotrieno não é o tratamento inicial da asma: a base é corticoide inalatório com formoterol. O PCDT de 2026 só o cita quando necessário para o controle e informa que não está incorporado ao SUS para asma. Atenção ao risco neuropsiquiátrico do montelucaste.',
+    fonte: {
+      organizacao: 'Ministério da Saúde',
+      titulo: 'PCDT da Asma, Portaria Conjunta SAES/SCTIE nº 43',
+      ano: 2026,
+      identificador: 'gov.br/conitec',
+    },
+    status_validacao: 'reclassificado',
+  },
+  // ── RM-110 — DPOC: broncodilatador isolado fica atrás de LAMA+LABA ──
+  {
+    conditionId: 'dpoc',
+    classKey: 'LAMA',
+    papel_clinico: 'contextual',
+    populacao: ['geral'],
+    contexto:
+      'LAMA isolado: grupo A, ou quando LAMA+LABA não estiver disponível, não for tolerada ou não for apropriada. Nos grupos B e E o início é com LAMA+LABA.',
+    fonte: {
+      organizacao: 'Ministério da Saúde',
+      titulo: 'PCDT da DPOC, Portaria Conjunta SAES/SCTIE nº 29 (concordante com a GOLD 2027)',
+      ano: 2025,
+      identificador: 'gov.br/conitec',
+    },
+    status_validacao: 'reclassificado',
+  },
+  {
+    conditionId: 'dpoc',
+    classKey: 'LABA',
+    papel_clinico: 'contextual',
+    populacao: ['geral'],
+    contexto:
+      'LABA isolado só em casos selecionados. Nos grupos B e E o início é com LAMA+LABA. Não usar se houver asma associada: o corticoide inalatório é obrigatório.',
+    fonte: {
+      organizacao: 'Ministério da Saúde',
+      titulo: 'PCDT da DPOC, Portaria Conjunta SAES/SCTIE nº 29 (concordante com a GOLD 2027)',
+      ano: 2025,
+      identificador: 'gov.br/conitec',
+    },
+    status_validacao: 'reclassificado',
+  },
+  {
+    conditionId: 'dpoc',
+    classKey: 'SAMA',
+    papel_clinico: 'contextual',
+    populacao: ['geral'],
+    contexto:
+      'SAMA (ipratrópio) é broncodilatador de curta ação, para alívio de sintomas e exacerbação; a manutenção é com broncodilatador de longa ação.',
+    fonte: {
+      organizacao: 'Ministério da Saúde',
+      titulo: 'PCDT da DPOC, Portaria Conjunta SAES/SCTIE nº 29 (concordante com a GOLD 2027)',
+      ano: 2025,
+      identificador: 'gov.br/conitec',
     },
     status_validacao: 'reclassificado',
   },
@@ -116,8 +178,8 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
       'SABA é broncodilatador de alívio (uso conforme necessidade), recomendado em todos os grupos GOLD como resgate, mas a terapia de manutenção inicial preferencial é broncodilatador de longa ação (LAMA/LABA), não SABA isolado.',
     fonte: {
       organizacao: 'Global Initiative for Chronic Obstructive Lung Disease (GOLD)',
-      titulo: 'Global Strategy for Prevention, Diagnosis and Management of COPD',
-      ano: 2024,
+      titulo: 'Global Strategy for Prevention, Diagnosis and Management of COPD — edição 2027',
+      ano: 2026,
       identificador: 'goldcopd.org',
     },
     status_validacao: 'reclassificado',
@@ -129,12 +191,12 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'first_line',
     populacao: ['fe_reduzida'],
     contexto:
-      'IECA permanece pilar terapêutico com benefício prognóstico estabelecido em IC-FEr. A diretriz recomenda a transição para ARNI quando tolerado (classe I), mas isso não retira o papel de 1ª linha do IECA como alternativa validada quando ARNI não é usado/disponível/tolerado — confirmado com ressalva de contexto (não superior a ARNI, mas ainda 1ª linha).',
+      'IECA permanece pilar terapêutico com benefício prognóstico estabelecido em IC-FEr. A diretriz recomenda trocar por ARNI quando o paciente segue sintomático com terapia otimizada (recomendação forte, certeza moderada), mas isso não retira o papel de 1ª linha do IECA (forte, certeza alta) — confirmado com ressalva de contexto (não superior a ARNI, mas ainda 1ª linha).',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado_com_ressalva',
   },
@@ -153,7 +215,7 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'first_line',
     populacao: ['geral'],
     contexto:
-      'Metformina permanece a terapia farmacológica inicial preferencial na maioria dos pacientes com DM2 (eficácia, segurança, custo, longa experiência clínica), associada a mudança de estilo de vida — não substituída pelas classes com benefício cardiorrenal específico quando não há ASCVD/IC/DRC.',
+      'Metformina permanece a terapia farmacológica inicial preferencial na maioria dos pacientes com DM2 (eficácia, segurança, custo, longa experiência clínica), associada a mudança de estilo de vida — não substituída pelas classes com benefício cardiorrenal específico quando não há ASCVD/IC/DRC. Atualização: a SBD 2026 mantém a metformina desde o diagnóstico se TFGe ≥ 30 (classe I, nível A); a ADA 2027 passou a colocá-la, em geral, como terceira linha.',
     fonte: {
       organizacao: 'American Diabetes Association (ADA)',
       titulo: 'Standards of Care in Diabetes — Section 9: Pharmacologic Approaches to Glycemic Treatment',
@@ -229,15 +291,12 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'prognostic_modifier',
     populacao: ['fe_reduzida'],
     contexto:
-      'ARNI (sacubitril/valsartana) reduz mortalidade cardiovascular e hospitalização por IC em IC-FEr, com superioridade demonstrada sobre IECA no desfecho composto — recomendação Classe I preferencial quando tolerado. Terapia modificadora de prognóstico, não apenas controle sintomático.',
+      'ARNI (sacubitril/valsartana) reduz mortalidade cardiovascular e hospitalização por IC em IC-FEr, com superioridade demonstrada sobre IECA no desfecho composto. A diretriz recomenda substituir IECA/BRA por ARNI em quem segue sintomático com terapia otimizada (forte, certeza moderada); iniciar direto com ARNI, sem IECA prévio, é recomendação fraca. Terapia modificadora de prognóstico, não apenas controle sintomático.',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada da edição-base de 2021 para o "2023
-      // Focused Update" (mesma correção do RM-77 em scientific-repository.ts)
-      // — alinhada com a entrada IECA acima, já correta neste arquivo.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure (PARADIGM-HF)',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026 (PARADIGM-HF)',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado',
   },
@@ -249,11 +308,10 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     contexto:
       'BRA (ex.: candesartana, valsartana) reduz mortalidade/hospitalização em IC-FEr (CHARM-Alternative, Val-HeFT) — terapia modificadora de prognóstico, usada preferencialmente como ALTERNATIVA quando IECA/ARNI não são tolerados (ex.: tosse, angioedema), não como substituto de rotina de IECA/ARNI quando estes são tolerados.',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada de 2021 para o "2023 Focused Update" — ver nota na entrada ARNI acima.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado',
   },
@@ -265,11 +323,10 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     contexto:
       'Betabloqueadores com evidência específica em IC-FEr (bisoprolol — CIBIS-II; succinato de metoprolol — MERIT-HF; carvedilol — COPERNICUS/US-Carvedilol) reduzem mortalidade — terapia modificadora de prognóstico. O benefício é de MOLÉCULA específica, não de toda a classe (ex.: atenolol não possui esse desfecho estudado em IC) — distinção já aplicada pelo RM-25.1 via indicação própria da molécula, não duplicada aqui.',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada de 2021 para o "2023 Focused Update" — ver nota na entrada ARNI acima.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado',
   },
@@ -281,11 +338,10 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     contexto:
       'Antagonistas da aldosterona (espironolactona — RALES; eplerenona — EMPHASIS-HF) reduzem mortalidade/hospitalização em IC-FEr sintomática — terapia modificadora de prognóstico, tipicamente adicionada a IECA/ARNI + betabloqueador.',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada de 2021 para o "2023 Focused Update" — ver nota na entrada ARNI acima.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado',
   },
@@ -295,13 +351,12 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'congestion_control',
     populacao: ['geral'],
     contexto:
-      'Diuréticos de alça (furosemida) são recomendados (Classe I) para alívio de sinais/sintomas de congestão em IC, mas NÃO possuem evidência robusta de redução de mortalidade em ensaios randomizados — não devem ser apresentados como terapia modificadora de prognóstico equivalente a IECA/ARNI/betabloqueador/ARM/ARNI. Indicação e dose são guiadas pelo status volêmico, não pela fração de ejeção isoladamente.',
+      'Diuréticos de alça (furosemida) são recomendados para alívio de sinais/sintomas de congestão em IC, mas NÃO possuem evidência robusta de redução de mortalidade em ensaios randomizados — não devem ser apresentados como terapia modificadora de prognóstico equivalente a IECA/ARNI/betabloqueador/ARM/ARNI. Indicação e dose são guiadas pelo status volêmico, não pela fração de ejeção isoladamente.',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada de 2021 para o "2023 Focused Update" — ver nota na entrada ARNI acima.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'reclassificado',
   },
@@ -311,7 +366,7 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
   // A classe passou a ser descoberta em CONDITION_CLASS_KEYS['icc']
   // (therapeutic-class-expansion.ts) porque dapagliflozina e empagliflozina
   // já possuíam, na base canônica, indicação própria sourced para IC
-  // (pharma-database.ts — guidelines_referencia cita ESC 2021 IC, DAPA-HF,
+  // (pharma-database.ts — guidelines_referencia, DAPA-HF,
   // EMPEROR-Reduced) mas não eram alcançadas por ausência da chave de
   // classe na lista de ICC — não por ausência de evidência. O papel clínico
   // aqui reflete a mesma evidência já usada por ARNI/BETABLOQUEADOR/ARM
@@ -323,13 +378,12 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'prognostic_modifier',
     populacao: ['fe_reduzida'],
     contexto:
-      'Inibidores de SGLT2 (dapagliflozina — DAPA-HF; empagliflozina — EMPEROR-Reduced) reduzem mortalidade cardiovascular e hospitalização por IC em IC-FEr, independentemente da presença de DM2 — recomendação Classe I. Terapia modificadora de prognóstico, adicionada a IECA/ARNI + betabloqueador + ARM. A evidência pivotal (DAPA-HF, EMPEROR-Reduced) é em IC-FEr — extensão para IC-FEp/IC-FElr (ex.: EMPEROR-Preserved) não é generalizada aqui automaticamente; ver limitação de fenótipo no relatório do RM-28.',
+      'Inibidores de SGLT2 (dapagliflozina — DAPA-HF; empagliflozina — EMPEROR-Reduced) reduzem mortalidade cardiovascular e hospitalização por IC em IC-FEr, independentemente da presença de DM2 — recomendação forte, certeza alta. Terapia modificadora de prognóstico, adicionada a IECA/ARNI + betabloqueador + ARM. A diretriz de 2026 também recomenda o iSGLT2 na IC com FE preservada (forte, certeza alta).',
     fonte: {
-      organizacao: 'European Society of Cardiology (ESC)',
-      // RM-79: citação atualizada de 2021 para o "2023 Focused Update" — ver nota na entrada ARNI acima.
-      titulo: '2023 Focused Update of the 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure (DAPA-HF, EMPEROR-Reduced)',
-      ano: 2023,
-      identificador: 'doi.org/10.1093/eurheartj/ehad195',
+      organizacao: 'Sociedade Brasileira de Cardiologia (SBC)',
+      titulo: 'Diretriz Brasileira de Insuficiência Cardíaca – 2026 (DAPA-HF, EMPEROR-Reduced)',
+      ano: 2026,
+      identificador: 'doi.org/10.36660/abc.20260830',
     },
     status_validacao: 'confirmado',
   },
@@ -448,11 +502,11 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'contextual',
     populacao: ['exacerbador_frequente'],
     contexto:
-      'ICS/LABA (combinação fixa) é recomendado pela GOLD especificamente para o Grupo E com eosinofilia (≥300 céls/µL) e/ou exacerbações frequentes — não é terapia inicial para a maioria dos pacientes com DPOC (que iniciam com LAMA/LABA broncodilatador). Papel contextual (subgrupo eosinofílico/exacerbador), não 1ª linha geral. Deliberadamente NÃO foi adicionado ICS isolado (sem LABA) a DPOC — GOLD contraindica ICS em monoterapia nesta condição.',
+      'ICS/LABA não é encorajado pela GOLD 2027 na DPOC sem asma: se houver indicação de corticoide inalatório, a terapia tripla é preferida. Com asma associada, o corticoide inalatório é obrigatório e o tratamento segue o da asma. Papel contextual, não 1ª linha geral. Deliberadamente NÃO foi adicionado ICS isolado (sem LABA) a DPOC — GOLD contraindica ICS em monoterapia nesta condição.',
     fonte: {
       organizacao: 'Global Initiative for Chronic Obstructive Lung Disease (GOLD)',
-      titulo: 'Global Strategy for Prevention, Diagnosis and Management of COPD — Group E',
-      ano: 2024,
+      titulo: 'Global Strategy for Prevention, Diagnosis and Management of COPD — edição 2027',
+      ano: 2026,
       identificador: 'goldcopd.org',
     },
     status_validacao: 'reclassificado',
@@ -476,7 +530,7 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     contexto:
       'Antagonista da aldosterona (espironolactona) é o 4º agente preferencial em hipertensão resistente (BP não controlada em uso de 3+ classes, incluindo diurético, em doses otimizadas) — PATHWAY-2. NÃO é opção de 1ª linha nem de rotina para HAS não complicada; a descoberta desta classe depende de a anamnese documentar explicitamente "HAS resistente" como comorbidade/diagnóstico — nunca inferida por contagem de medicamentos em uso.',
     fonte: {
-      organizacao: 'European Society of Cardiology / European Society of Hypertension (ESC/ESH)',
+      organizacao: 'European Society of Hypertension (ESH)',
       titulo: '2023 ESH Guidelines for the management of arterial hypertension (PATHWAY-2)',
       ano: 2023,
       identificador: 'doi.org/10.1097/HJH.0000000000003480',
@@ -491,7 +545,7 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     contexto:
       'Diurético de alça substitui o tiazídico como agente diurético em HAS quando há DRC avançada (TFG < 30 mL/min/1,73m² — estágio KDIGO G4/G5), situação em que os tiazídicos perdem eficácia natriurética. NÃO é opção para HAS não complicada ou DRC leve/moderada — a descoberta depende de TFG/estágio KDIGO já estruturados na anamnese (Anamnesis.funcao_renal). "Necessidade de controle volêmico" isolada (sem DRC avançada documentada) não é representável com segurança pelo modelo atual — não implementada nesta entrega.',
     fonte: {
-      organizacao: 'European Society of Cardiology / European Society of Hypertension (ESC/ESH)',
+      organizacao: 'European Society of Hypertension (ESH)',
       titulo: '2023 ESH Guidelines for the management of arterial hypertension',
       ano: 2023,
       identificador: 'doi.org/10.1097/HJH.0000000000003480',
@@ -504,12 +558,12 @@ export const CLASS_ROLE_OVERRIDES: ClassRoleValidation[] = [
     papel_clinico: 'contextual',
     populacao: ['indicacao_cardiovascular_concomitante'],
     contexto:
-      'Betabloqueador não é recomendação de 1ª linha geral para HAS não complicada (ESC/ESH 2023) — é reservado para indicação cardiovascular compulsória concomitante (insuficiência cardíaca, doença coronariana/pós-IAM, arritmia/controle de frequência). A descoberta desta classe depende de a anamnese documentar uma dessas comorbidades; a indicação PRÓPRIA de cada molécula (RM-25.1) continua prevalecendo — ex.: Atenolol só é sugerido se sua própria indicação cobrir o contexto identificado, não apenas por pertencer à classe.',
+      'Betabloqueador não é recomendação de 1ª linha geral para HAS não complicada (DBHA 2025; ESC 2024) — é reservado para indicação cardiovascular compulsória concomitante (insuficiência cardíaca, doença coronariana/pós-IAM, arritmia/controle de frequência). A descoberta desta classe depende de a anamnese documentar uma dessas comorbidades; a indicação PRÓPRIA de cada molécula (RM-25.1) continua prevalecendo — ex.: Atenolol só é sugerido se sua própria indicação cobrir o contexto identificado, não apenas por pertencer à classe.',
     fonte: {
-      organizacao: 'European Society of Cardiology / European Society of Hypertension (ESC/ESH)',
-      titulo: '2023 ESH Guidelines for the management of arterial hypertension',
-      ano: 2023,
-      identificador: 'doi.org/10.1097/HJH.0000000000003480',
+      organizacao: 'SBC / SBN / SBH',
+      titulo: 'Diretriz Brasileira de Hipertensão Arterial – 2025',
+      ano: 2025,
+      identificador: 'doi.org/10.36660/abc.20250624',
     },
     status_validacao: 'confirmado',
   },

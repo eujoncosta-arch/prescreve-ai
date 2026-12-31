@@ -252,7 +252,7 @@ const CASOS_SEED = [
   { cid: 'E78', desc: 'Alto risco CV — rosuvastatina dose alta', mol: 'Rosuvastatina', classe: 'Estatina', dir: 'ESC/EAS 2024', nivel: 'A', nnt: 50 },
   { cid: 'N18', desc: 'DRC G3 + proteinúria — IECA + iSGLT2', mol: 'Dapagliflozina', classe: 'iSGLT2', dir: 'KDIGO 2024', nivel: 'A', nnt: 19 },
   { cid: 'I48', desc: 'FA não valvar — NOAC vs varfarina', mol: 'Rivaroxabana', classe: 'NOAC', dir: 'ESC 2024', nivel: 'A', nnt: 25 },
-  { cid: 'F32', desc: 'Depressão moderada — ISRS 1ª linha', mol: 'Sertralina', classe: 'ISRS', dir: 'APA 2023', nivel: 'A', nnt: 7 },
+  { cid: 'F32', desc: 'Depressão moderada — ISRS 1ª linha', mol: 'Sertralina', classe: 'ISRS', dir: 'ABP 2026 / CANMAT 2023', nivel: 'A', nnt: 7 },
   { cid: 'G40', desc: 'Epilepsia focal — valproato vs levetiracetam', mol: 'Levetiracetam', classe: 'Antiepiléptico', dir: 'ILAE 2022', nivel: 'B', nnt: 15 },
   { cid: 'M81', desc: 'Osteoporose pós-menopausa — bisfosfonato', mol: 'Alendronato', classe: 'Bisfosfonato', dir: 'NOF 2023', nivel: 'A', nnt: 30 },
 ];

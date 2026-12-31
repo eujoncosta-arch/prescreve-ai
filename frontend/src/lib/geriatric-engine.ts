@@ -12,6 +12,7 @@ export interface PatientProfile {
   pesoKg?: number;
   clcrMlMin?: number;           // Clearance de creatinina (Cockroft-Gault)
   creatininaUmolL?: number;
+  potassioMmolL?: number;
   diagnosticos: string[];        // lista livre ex: 'demencia', 'insuficiencia cardiaca'
   medicamentosAtivos: string[];  // IDs dos medicamentos
   fragilidadeScore?: number;     // CFS 1–9
@@ -31,6 +32,7 @@ export interface BeersItem {
   evidencia: 'moderada' | 'forte';
   forcaRecomendacao: 'forte' | 'moderada';
   sistemaAfetado?: string;
+  fonte?: string;                // rótulo do alerta quando a regra não é do Beers 2023
 }
 
 export interface StoppItem {
@@ -40,6 +42,7 @@ export interface StoppItem {
   medicamentosAlvo: string[];
   condicao: string;              // quando aplicar (ex: "em pacientes com DRC < 30")
   racionaleClinico: string;
+  fonte?: string;                // rótulo do alerta quando a regra não é do STOPP v3
 }
 
 export interface StartItem {
@@ -98,6 +101,7 @@ const CLASSES: Record<string, string[]> = {
   antiHipertensivo: ['anti hipertensivo', 'losartana', 'valsartana', 'olmesartana', 'candesartana', 'telmisartana', 'irbesartana', 'enalapril', 'captopril', 'ramipril', 'lisinopril', 'perindopril', 'anlodipino', 'nifedipino', 'hidroclorotiazida', 'clortalidona', 'indapamida', 'atenolol', 'metoprolol', 'propranolol', 'nebivolol', 'clonidina', 'metildopa', 'hidralazina', 'doxazosina'],
   opioide: ['morfina', 'codeina', 'tramadol', 'oxicodona', 'metadona', 'fentanil', 'hidromorfona', 'buprenorfina', 'tapentadol'],
   anticoagulante: ['apixabana', 'rivaroxabana', 'dabigatrana', 'edoxabana', 'varfarina', 'enoxaparina'],
+  insulinaBasal: ['nph', 'glargina', 'degludeca', 'detemir', 'icodeca', 'lantus', 'toujeo', 'basaglar', 'tresiba', 'levemir'],
 };
 
 /** true/false = condição avaliada; undefined = falta dado no perfil (vira aviso, não alerta). */
@@ -105,10 +109,13 @@ type Condicao = boolean | undefined;
 
 const temDiag = (p: PatientProfile, re: RegExp) => p.diagnosticos.some(d => re.test(norm(d)));
 const clcrAbaixo = (p: PatientProfile, limite: number): Condicao => (p.clcrMlMin === undefined ? undefined : p.clcrMlMin < limite);
+/** Doença cardiovascular aterosclerótica já estabelecida (prevenção secundária). */
+const DCV_ESTABELECIDA = /coronari|\bdac\b|infarto|\biam\b|\bsca\b|angina|stent|revasculariza|\bavc\b(?! hemorragico)|\bait\b|isquemic|arterial periferica|\bdap\b/;
+const FA_OU_TEV = /fibrilacao|\btev\b|\btvp\b|\btep\b|tromboembol|trombose venosa|embolia pulmonar/;
 
 const CONDICAO_STOPP: Record<string, (p: PatientProfile, meds: string[]) => Condicao> = {
   'stopp-a1': (p, m) => temDiag(p, /fibrilacao/) && !usa(m, CLASSES.anticoagulante),
-  'stopp-a2': p => clcrAbaixo(p, 50),
+  'stopp-a2': p => clcrAbaixo(p, 30),
   'stopp-a3': (_p, m) => !!usa(m, ['verapamil', 'diltiazem']),
   'stopp-a4': (_p, m) => (m.some(x => x.includes('nifedipino') && /imediata|sublingual|comum/.test(x)) ? true : m.some(x => x.includes('nifedipino') && /retard|oros|xl|prolongada/.test(x)) ? false : undefined),
   'stopp-b1': p => p.quedaUltimoAno,
@@ -118,14 +125,38 @@ const CONDICAO_STOPP: Record<string, (p: PatientProfile, meds: string[]) => Cond
   'stopp-c1': (p, m) => (temDiag(p, /drge|refluxo|esofagite|barrett|ulcera/) || !!usa(m, ['ibuprofeno', 'naproxeno', 'diclofenaco', 'acido acetilsalicilico']) ? false : undefined),
   'stopp-d1': p => clcrAbaixo(p, 50),
   'stopp-d2': p => p.sexo === 'M' && temDiag(p, /hiperplasia|\bhpb\b|retencao urinaria/),
-  'stopp-e1': p => p.idadeAnos >= 75,
+  'stopp-e1': p => p.idadeAnos >= 65,
   'stopp-e2': p => p.demencia || (p.fragilidadeScore === undefined ? undefined : p.fragilidadeScore >= 6),
-  'stopp-f1': p => temDiag(p, /dpoc|pulmonar obstrutiva/),
+  // DPOC sem gasometria não basta: o critério exige insuficiência respiratória.
+  'stopp-f1': p => (temDiag(p, /insuficiencia respiratoria|hipercapni|hipoxemi/) ? true : temDiag(p, /dpoc|pulmonar obstrutiva/) ? undefined : false),
+  'stopp-dabigatrana': p => clcrAbaixo(p, 30),
+  'stopp-xa': p => clcrAbaixo(p, 15),
+  'stopp-colchicina': p => clcrAbaixo(p, 15),
+  'stopp-espironolactona': p => clcrAbaixo(p, 30),
+  'stopp-nitrofurantoina': p => clcrAbaixo(p, 45),
+  'stopp-metotrexato': p => clcrAbaixo(p, 30),
+  'stopp-ieca-bra-k': p => (p.potassioMmolL === undefined ? undefined : p.potassioMmolL > 5.5),
+  'stopp-metoclopramida-parkinson': p => temDiag(p, /parkinson/),
+  // Duração (> 3 meses) não está no perfil: nunca passa de "não avaliada".
+  'stopp-gota-cronica': (p, m) => (temDiag(p, /\bgota\b|artrite gotosa/) && !usa(m, ['alopurinol', 'febuxostate']) ? undefined : false),
 };
 
 const CONDICAO_BEERS: Record<string, (p: PatientProfile) => Condicao> = {
   'beers-aines-renal-19': p => clcrAbaixo(p, 30),
   'beers-metf-20': p => clcrAbaixo(p, 45),
+  'beers-asa-08': p => (temDiag(p, DCV_ESTABELECIDA) ? false : temDiag(p, /prevencao primaria/) ? true : undefined),
+  'beers-rivaroxabana-21': p => (temDiag(p, FA_OU_TEV) ? true : undefined),
+  'beers-varfarina-22': p => (temDiag(p, /protese|valva mecanica|estenose mitral/) ? false : temDiag(p, FA_OU_TEV) ? true : undefined),
+  'beers-doxazosina-24': p =>
+    (temDiag(p, /sincope/) || (p.sexo === 'F' && temDiag(p, /incontinencia/)) || (temDiag(p, /hipertens|\bhas\b/) && !temDiag(p, /hiperplasia|\bhpb\b/)) ? true : undefined),
+};
+
+/** Dado que falta quando a condição do Beers não pôde ser avaliada (padrão: clearance). */
+const DADO_BEERS: Record<string, string> = {
+  'beers-asa-08': 'se há doença cardiovascular estabelecida',
+  'beers-rivaroxabana-21': 'indicação e duração do anticoagulante',
+  'beers-varfarina-22': 'indicação do anticoagulante',
+  'beers-doxazosina-24': 'indicação, história de síncope e incontinência urinária',
 };
 
 // ─── BEERS CRITERIA 2023 (AGS — American Geriatrics Society) ──
@@ -169,7 +200,7 @@ export const BEERS_2023: BeersItem[] = [
     medicamentos: ['amitriptilina', 'imipramina', 'clomipramina', 'nortriptilina', 'doxepina > 6mg'],
     risco: 'Alta atividade anticolinérgica → retenção urinária, constipação, confusão, visão turva. ↑ risco de quedas, arritmias (QT).',
     recomendacao: 'evitar',
-    evidencia: 'moderada',
+    evidencia: 'forte',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'SNC/Cardiovascular',
   },
@@ -207,24 +238,23 @@ export const BEERS_2023: BeersItem[] = [
   },
   {
     id: 'beers-asa-08',
-    categoria: 'Cardiovascular — AAS > 100 mg/dia (prevenção primária)',
-    medicamentos: ['ácido acetilsalicílico > 100 mg'],
-    risco: 'Benefício cardiovascular não comprovado em prevenção primária ≥ 70 anos. Risco de sangramento GI e intracraniano.',
+    categoria: 'Cardiovascular — AAS em prevenção primária (qualquer dose)',
+    medicamentos: ['ácido acetilsalicílico'],
+    risco: 'Prevenção primária, em qualquer dose: evitar iniciar; em quem já usa, considerar suspender. Risco de sangramento GI e intracraniano.',
     recomendacao: 'evitar',
     excecoes: 'Prevenção secundária (após IAM, AVC isquêmico, doença coronariana estabelecida): benefício claramente supera risco.',
-    evidencia: 'moderada',
+    evidencia: 'forte',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Cardiovascular',
   },
   {
     id: 'beers-diu-09',
-    categoria: 'Cardiovascular — Diuréticos de alça (carga de sódio)',
-    medicamentos: ['furosemida', 'bumetanida', 'torsemida'],
-    risco: 'Hiponatremia, hipocalemia, desidratação, quedas (hipotensão ortostática). Não usar como 1ª linha para HTN sem IC.',
-    recomendacao: 'evitar_exceto',
-    excecoes: 'IC descompensada, hipertensão refratária, edema refratário com indicação clínica clara.',
+    categoria: 'Cardiovascular — Diuréticos (hiponatremia)',
+    medicamentos: ['furosemida', 'bumetanida', 'torsemida', 'hidroclorotiazida', 'clortalidona', 'indapamida'],
+    risco: 'Usar com cautela: pode causar ou agravar hiponatremia. Monitorar o sódio ao iniciar e ao mudar a dose.',
+    recomendacao: 'monitorar',
     evidencia: 'moderada',
-    forcaRecomendacao: 'moderada',
+    forcaRecomendacao: 'forte',
     sistemaAfetado: 'Cardiovascular/Renal',
   },
   // Gastrointestinal
@@ -268,7 +298,7 @@ export const BEERS_2023: BeersItem[] = [
     medicamentos: ['morfina + diazepam', 'codeína + alprazolam', 'tramadol + clonazepam'],
     risco: 'Combinação opioides + BZD: ↑↑ risco de depressão respiratória grave, sedação, quedas.',
     recomendacao: 'evitar',
-    evidencia: 'forte',
+    evidencia: 'moderada',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'SNC/Respiratório',
   },
@@ -310,22 +340,21 @@ export const BEERS_2023: BeersItem[] = [
   // Endócrino
   {
     id: 'beers-sulfo-17',
-    categoria: 'Endócrino — Sulfonilureias de longa ação',
-    medicamentos: ['glibenclamida', 'clorpropamida', 'glimepirida'],
+    categoria: 'Endócrino — Sulfonilureias (todas)',
+    medicamentos: ['glibenclamida', 'clorpropamida', 'glimepirida', 'gliclazida', 'glicazida', 'glipizida'],
     risco: 'Hipoglicemia prolongada e grave. Clorpropamida: hiponatremia (SIADH). Glibenclamida: metabolismo ativo.',
     recomendacao: 'evitar',
-    excecoes: 'Se sulfonilureia for necessária, preferir ação curta (ex.: glipizida) a glibenclamida/glimepirida.',
+    excecoes: 'Não usar como 1ª ou 2ª linha, salvo barreira a opção mais segura; se usar, preferir ação curta (glipizida).',
     evidencia: 'forte',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Endócrino/SNC',
   },
   {
     id: 'beers-insul-18',
-    categoria: 'Endócrino — Insulina (regime intensivo)',
-    medicamentos: ['insulina NPH + rápida ≥ 3 aplicações/dia'],
-    risco: 'Hipoglicemia grave em idosos frágeis. Alvo glicêmico ≤ 7% em ≥ 75 anos ou com demência = dano > benefício.',
-    recomendacao: 'evitar_exceto',
-    excecoes: 'DM1 ou DM2 descompensado com alto risco: HbA1c alvo 7,5–8,5% em idosos frágeis (ADA/SBD 2023).',
+    categoria: 'Endócrino — Insulina em escala móvel sem basal',
+    medicamentos: ['insulina regular, rápida ou ultrarrápida em escala móvel'],
+    risco: 'Escala móvel só com insulina rápida, sem basal: mais hipoglicemia sem melhor controle.',
+    recomendacao: 'evitar',
     evidencia: 'moderada',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Endócrino',
@@ -337,7 +366,7 @@ export const BEERS_2023: BeersItem[] = [
     medicamentos: ['ibuprofeno', 'naproxeno', 'diclofenaco', 'indometacina'],
     risco: 'ClCr < 30 mL/min: ↑↑ toxicidade renal e hipercalemia. ClCr 30–60: usar com cautela.',
     recomendacao: 'evitar',
-    evidencia: 'forte',
+    evidencia: 'moderada',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Renal',
   },
@@ -345,12 +374,55 @@ export const BEERS_2023: BeersItem[] = [
     id: 'beers-metf-20',
     categoria: 'Renal — Metformina em DRC',
     medicamentos: ['metformina'],
-    risco: 'ClCr < 30 mL/min: ↑ risco de acidose lática. TFG 30–45: dose reduzida (500–1000 mg/dia).',
+    risco: 'ClCr < 30 mL/min: ↑ risco de acidose lática. TFGe 30–44: no máximo 1000 mg/dia (SBD 2026).',
     recomendacao: 'evitar',
-    excecoes: 'TFG > 45: dose habitual. TFG 30–45: 500–1000 mg/dia. TFG < 30: CONTRAINDICADO.',
+    excecoes: 'TFGe ≥ 45: dose habitual (a bula do Glifage limita a 1000 mg/dia já com 45–59). TFGe 30–44: até 1000 mg/dia. TFGe < 30: CONTRAINDICADO.',
     evidencia: 'forte',
     forcaRecomendacao: 'forte',
     sistemaAfetado: 'Renal/Metabólico',
+    fonte: 'STOPP v3 E6 / bula',
+  },
+  // Anticoagulantes
+  {
+    id: 'beers-rivaroxabana-21',
+    categoria: 'Anticoagulante — Rivaroxabana',
+    medicamentos: ['rivaroxabana'],
+    risco: 'Tratamento prolongado de FA não valvar ou TEV: evitar; preferir alternativa mais segura, como apixabana.',
+    recomendacao: 'evitar',
+    evidencia: 'moderada',
+    forcaRecomendacao: 'forte',
+    sistemaAfetado: 'Hematológico',
+  },
+  {
+    id: 'beers-varfarina-22',
+    categoria: 'Anticoagulante — Varfarina',
+    medicamentos: ['varfarina'],
+    risco: 'Evitar iniciar como 1ª escolha em FA não valvar ou TEV.',
+    recomendacao: 'evitar',
+    excecoes: 'Quem já usa e está bem controlado pode manter.',
+    evidencia: 'forte',
+    forcaRecomendacao: 'forte',
+    sistemaAfetado: 'Hematológico',
+  },
+  {
+    id: 'beers-dabigatrana-23',
+    categoria: 'Anticoagulante — Dabigatrana',
+    medicamentos: ['dabigatrana'],
+    risco: 'Cautela na escolha para uso prolongado; evitar se ClCr < 30 mL/min.',
+    recomendacao: 'monitorar',
+    evidencia: 'moderada',
+    forcaRecomendacao: 'forte',
+    sistemaAfetado: 'Hematológico',
+  },
+  {
+    id: 'beers-doxazosina-24',
+    categoria: 'Cardiovascular — Alfa-1 bloqueador (doxazosina)',
+    medicamentos: ['doxazosina'],
+    risco: 'Evitar como anti-hipertensivo de rotina (hipotensão ortostática), em história de síncope e em mulher com incontinência urinária.',
+    recomendacao: 'evitar',
+    evidencia: 'moderada',
+    forcaRecomendacao: 'forte',
+    sistemaAfetado: 'Cardiovascular/Urológico',
   },
 ];
 
@@ -359,9 +431,9 @@ export const BEERS_2023: BeersItem[] = [
 export const STOPP_V3: StoppItem[] = [
   // Cardiovascular
   { id: 'stopp-a1', sistema: 'Cardiovascular', criterio: 'AAS em FA sem anticoagulação', medicamentosAlvo: ['ácido acetilsalicílico'], condicao: 'FA permanente/persistente sem contraindicação a anticoagulante', racionaleClinico: 'AAS não previne AVC em FA — anticoagulação oral é superior. Risco de sangramento sem benefício claro.' },
-  { id: 'stopp-a2', sistema: 'Cardiovascular', criterio: 'Digoxina > 125 mcg/dia em idoso com DRC', medicamentosAlvo: ['digoxina'], condicao: 'ClCr < 50 mL/min ou creatinina > 150 µmol/L', racionaleClinico: 'Excreção renal reduzida → acúmulo → toxicidade (náuseas, bloqueio AV, arritmias).' },
+  { id: 'stopp-a2', sistema: 'Cardiovascular', criterio: 'Digoxina ≥ 125 mcg/dia por mais de 90 dias com TFG < 30 (E1)', medicamentosAlvo: ['digoxina'], condicao: 'TFG < 30 mL/min/1,73m² (sem dosagem de nível sérico)', racionaleClinico: 'Excreção renal reduzida → acúmulo → toxicidade (náuseas, bloqueio AV, arritmias).' },
   { id: 'stopp-a3', sistema: 'Cardiovascular', criterio: 'Betabloqueador + verapamil ou diltiazem', medicamentosAlvo: ['atenolol', 'metoprolol', 'carvedilol', 'bisoprolol'], condicao: 'Uso concomitante com verapamil ou diltiazem', racionaleClinico: 'Risco de bloqueio AV de alto grau e bradicardia sintomática.' },
-  { id: 'stopp-a4', sistema: 'Cardiovascular', criterio: 'Nifedipino de liberação imediata para hipertensão', medicamentosAlvo: ['nifedipino'], condicao: 'Hipertensão arterial crônica', racionaleClinico: 'Picos de hipotensão, taquicardia reflexa, risco de AVC.' },
+  { id: 'stopp-a4', sistema: 'Cardiovascular', criterio: 'Nifedipino de liberação imediata para hipertensão', medicamentosAlvo: ['nifedipino'], condicao: 'Hipertensão arterial crônica', racionaleClinico: 'Picos de hipotensão, taquicardia reflexa, risco de AVC.', fonte: 'BEERS 2023' },
   // SNC
   { id: 'stopp-b1', sistema: 'SNC', criterio: 'Benzodiazepínicos em idoso com risco de queda', medicamentosAlvo: ['diazepam', 'clonazepam', 'lorazepam', 'alprazolam', 'midazolam'], condicao: 'Histórico de queda no último ano', racionaleClinico: 'BZD → sedação, ataxia, reação lenta → queda. Risco fratura de fêmur ↑ 60%.' },
   { id: 'stopp-b2', sistema: 'SNC', criterio: 'Antipsicótico em parkinsonismo', medicamentosAlvo: ['haloperidol', 'risperidona', 'olanzapina'], condicao: 'Diagnóstico de doença de Parkinson', racionaleClinico: 'Bloqueio dopaminérgico → piora do parkinsonismo.' },
@@ -369,24 +441,34 @@ export const STOPP_V3: StoppItem[] = [
   { id: 'stopp-b4', sistema: 'SNC', criterio: 'Opioide sem proteção intestinal', medicamentosAlvo: ['morfina', 'tramadol', 'codeína', 'oxicodona'], condicao: 'Constipação crônica', racionaleClinico: 'Opioide → reduz motilidade intestinal. Necessário laxativo osmótico profilático (PEG, lactulose).' },
   // Gastrointestinal
   { id: 'stopp-c1', sistema: 'GI', criterio: 'IBP sem indicação em dose plena > 8 semanas', medicamentosAlvo: ['omeprazol', 'pantoprazol', 'lansoprazol', 'rabeprazol'], condicao: 'Ausência de DRGE erosiva, Barrett, úlcera ativa, uso de AINEs/AAS', racionaleClinico: 'Uso excessivo de IBP: hipomagnesemia, deficiência de B12, C. difficile, fraturas.' },
-  { id: 'stopp-c2', sistema: 'GI', criterio: 'Metoclopramida em uso crônico', medicamentosAlvo: ['metoclopramida'], condicao: 'Uso > 12 semanas contínuas', racionaleClinico: 'Discinesia tardia irreversível — risco maior em idosos com uso prolongado.' },
+  { id: 'stopp-c2', sistema: 'GI', criterio: 'Metoclopramida em uso crônico', medicamentosAlvo: ['metoclopramida'], condicao: 'Uso > 12 semanas contínuas', racionaleClinico: 'Discinesia tardia irreversível — risco maior em idosos com uso prolongado.', fonte: 'BEERS 2023' },
   // Renal / Urológico
   { id: 'stopp-d1', sistema: 'Renal', criterio: 'AINE em DRC', medicamentosAlvo: ['ibuprofeno', 'naproxeno', 'diclofenaco', 'celecoxibe'], condicao: 'TFG < 50 mL/min/1,73m²', racionaleClinico: 'AINEs reduzem PGE2 renal → vasoconstrição aferente → IRA.' },
   { id: 'stopp-d2', sistema: 'Urológico', criterio: 'Anticolinérgico em HPB', medicamentosAlvo: ['oxibutinina', 'tolterodina', 'solifenacina'], condicao: 'Homem com HPB ou antecedente de retenção urinária', racionaleClinico: 'Anticolinérgico → relaxamento do detrusor → piora da retenção urinária.' },
   // Endócrino
-  { id: 'stopp-e1', sistema: 'Endócrino', criterio: 'Glibenclamida em diabético ≥ 75 anos', medicamentosAlvo: ['glibenclamida'], condicao: 'Idade ≥ 75 anos', racionaleClinico: 'Hipoglicemia prolongada e grave. Substitua por glicazida ou DPP-4 inibidor.' },
-  { id: 'stopp-e2', sistema: 'Endócrino', criterio: 'Alvo de HbA1c < 7% em idoso frágil', medicamentosAlvo: ['insulina', 'sulfonilureia', 'glinida'], condicao: 'Demência, fragilidade grave (CFS ≥ 6), expectativa de vida < 5 anos', racionaleClinico: 'Hipoglicemia > dano que hiperglicemia em idosos frágeis. Alvo: 7,5–8,5%.' },
+  { id: 'stopp-e1', sistema: 'Endócrino', criterio: 'Sulfonilureia de longa ação em DM2 (J1)', medicamentosAlvo: ['glibenclamida', 'clorpropamida', 'glimepirida'], condicao: 'Idoso (≥ 65 anos) com DM2', racionaleClinico: 'Hipoglicemia prolongada e grave.' },
+  { id: 'stopp-e2', sistema: 'Endócrino', criterio: 'Alvo de HbA1c < 7% em idoso frágil', medicamentosAlvo: ['insulina', 'sulfonilureia', 'glinida'], condicao: 'Demência, fragilidade grave (CFS ≥ 6), expectativa de vida < 5 anos', racionaleClinico: 'Hipoglicemia > dano que hiperglicemia em idosos frágeis. Individualizar o alvo.', fonte: 'Alvo glicêmico — diretriz de diabetes' },
   // Respiratório
-  { id: 'stopp-f1', sistema: 'Respiratório', criterio: 'Benzodiazepínico em DPOC', medicamentosAlvo: ['diazepam', 'clonazepam', 'lorazepam'], condicao: 'DPOC com risco de hipoxemia ou hipercapnia', racionaleClinico: 'Depressão respiratória pode precipitar insuficiência respiratória.' },
+  { id: 'stopp-f1', sistema: 'Respiratório', criterio: 'Benzodiazepínico em insuficiência respiratória aguda ou crônica (G4)', medicamentosAlvo: CLASSES.bzd, condicao: 'pO2 < 60 mmHg (8,0 kPa) e/ou pCO2 > 49 mmHg (6,5 kPa)', racionaleClinico: 'Depressão respiratória pode precipitar insuficiência respiratória.' },
   // Musculoesquelético
-  { id: 'stopp-g1', sistema: 'Musculoesquelético', criterio: 'Corticoide sistêmico crônico sem osteoprotecção', medicamentosAlvo: ['prednisona', 'prednisolona', 'dexametasona'], condicao: 'Uso oral > 3 meses sem bisfosfonato + cálcio + vitamina D', racionaleClinico: 'Osteoporose corticoinducida: risco de fratura vertebral e fêmur.' },
+  { id: 'stopp-g1', sistema: 'Musculoesquelético', criterio: 'Corticoide sistêmico crônico sem osteoprotecção', medicamentosAlvo: ['prednisona', 'prednisolona', 'dexametasona'], condicao: 'Uso oral > 3 meses sem bisfosfonato + cálcio + vitamina D', racionaleClinico: 'Osteoporose corticoinducida: risco de fratura vertebral e fêmur.', fonte: 'START v3 H2' },
+  // Função renal (seção E do STOPP v3), potássio, parkinsonismo e gota
+  { id: 'stopp-dabigatrana', sistema: 'Renal', criterio: 'Dabigatrana com TFG < 30 (E2)', medicamentosAlvo: ['dabigatrana'], condicao: 'TFG < 30 mL/min/1,73m²', racionaleClinico: 'Acúmulo e risco de sangramento.' },
+  { id: 'stopp-xa', sistema: 'Renal', criterio: 'Inibidor do fator Xa com TFG < 15 (E3)', medicamentosAlvo: ['rivaroxabana', 'apixabana', 'edoxabana'], condicao: 'TFG < 15 mL/min/1,73m²', racionaleClinico: 'Risco de sangramento.' },
+  { id: 'stopp-colchicina', sistema: 'Renal', criterio: 'Colchicina na insuficiência renal grave (E5: TFG < 10; bula: < 15)', medicamentosAlvo: ['colchicina'], condicao: 'TFG < 15 mL/min/1,73m² (limite da bula)', racionaleClinico: 'Toxicidade por colchicina.' },
+  { id: 'stopp-espironolactona', sistema: 'Renal', criterio: 'Espironolactona com TFG < 30 (E7)', medicamentosAlvo: ['espironolactona'], condicao: 'TFG < 30 mL/min/1,73m²', racionaleClinico: 'Risco de hipercalemia grave.' },
+  { id: 'stopp-nitrofurantoina', sistema: 'Renal', criterio: 'Nitrofurantoína com TFG < 45 (E8)', medicamentosAlvo: ['nitrofurantoína'], condicao: 'TFG < 45 mL/min/1,73m²', racionaleClinico: 'Maior risco de toxicidade.' },
+  { id: 'stopp-metotrexato', sistema: 'Renal', criterio: 'Metotrexato com TFG < 30 (E10)', medicamentosAlvo: ['metotrexato'], condicao: 'TFG < 30 mL/min/1,73m²', racionaleClinico: 'Acúmulo e mielotoxicidade.' },
+  { id: 'stopp-ieca-bra-k', sistema: 'Cardiovascular', criterio: 'IECA ou BRA com potássio > 5,5 mmol/L (B12)', medicamentosAlvo: ['enalapril', 'captopril', 'ramipril', 'lisinopril', 'perindopril', 'benazepril', 'losartana', 'valsartana', 'olmesartana', 'candesartana', 'telmisartana', 'irbesartana'], condicao: 'Potássio sérico > 5,5 mmol/L', racionaleClinico: 'Agrava a hipercalemia.' },
+  { id: 'stopp-metoclopramida-parkinson', sistema: 'GI', criterio: 'Metoclopramida no parkinsonismo (F1)', medicamentosAlvo: ['metoclopramida'], condicao: 'Doença de Parkinson ou parkinsonismo', racionaleClinico: 'Piora dos sintomas parkinsonianos.' },
+  { id: 'stopp-gota-cronica', sistema: 'Musculoesquelético', criterio: 'AINE ou colchicina por mais de 3 meses na gota, sem hipouricemiante (H6)', medicamentosAlvo: ['colchicina', 'ibuprofeno', 'naproxeno', 'diclofenaco', 'indometacina', 'celecoxibe', 'meloxicam', 'cetoprofeno'], condicao: 'Uso > 3 meses na gota sem contraindicação a inibidor da xantina oxidase (ex.: alopurinol)', racionaleClinico: 'O inibidor da xantina oxidase é a primeira escolha na prevenção.' },
 ];
 
 // ─── START v3 (Screening Tool to Alert to Right Treatment) ────
 
 export const START_V3: StartItem[] = [
   // Cardiovascular
-  { id: 'start-a1', sistema: 'Cardiovascular', indicacao: 'Anticoagulação oral em FA permanente/persistente', medicamentosRecomendados: ['apixabana', 'rivaroxabana', 'dabigatrana', 'varfarina'], condicao: 'FA + score CHA₂DS₂-VASc ≥ 2 (H) ou ≥ 3 (M)', racionaleClinico: 'Reduz AVC em até 70% — superioridade dos NOACs vs varfarina confirmada.' },
+  { id: 'start-a1', sistema: 'Cardiovascular', indicacao: 'Anticoagulação oral em FA, inclusive paroxística', medicamentosRecomendados: ['apixabana', 'rivaroxabana', 'dabigatrana', 'varfarina'], condicao: 'FA + escore CHA₂DS₂-VA ≥ 2 (SBC 2025)', racionaleClinico: 'Reduz AVC em até 70% — superioridade dos NOACs vs varfarina confirmada.' },
   { id: 'start-a2', sistema: 'Cardiovascular', indicacao: 'Betabloqueador em IC com FE reduzida', medicamentosRecomendados: ['carvedilol', 'bisoprolol', 'metoprolol succinato'], condicao: 'IC sistólica (FE < 40%) clinicamente estável', racionaleClinico: 'Reduz mortalidade cardiovascular em 35%.' },
   { id: 'start-a3', sistema: 'Cardiovascular', indicacao: 'IECA ou BRA em IC com FE reduzida', medicamentosRecomendados: ['enalapril', 'lisinopril', 'ramipril', 'valsartan', 'sacubitril/valsartan'], condicao: 'IC sistólica (FE < 40%) + sem contraindicação (K > 5,5, creat > 220)', racionaleClinico: 'Pilar do tratamento da IC: reduz hospitalização e mortalidade.' },
   { id: 'start-a4', sistema: 'Cardiovascular', indicacao: 'Estatina em DAC estabelecida', medicamentosRecomendados: ['rosuvastatina', 'atorvastatina'], condicao: 'Doença coronariana, AVC isquêmico ou DAP documentada, sem terminalidade', racionaleClinico: 'Prevenção secundária: redução de ~25% em eventos CV maiores.' },
@@ -454,9 +536,9 @@ export const FRAILTY_SCALE: FrailtyResult[] = [
   { score: 2, categoria: 'Bem', descricao: 'Sem doenças ativas. Exercita-se ou é muito ativo occasionalmente.', implicacoesTerapeuticas: ['Tratamento pleno conforme guidelines', 'Rastreamento oncológico conforme idade'] },
   { score: 3, categoria: 'Bem (com comorbidades tratadas)', descricao: 'Sintomas de doença bem controlados, mas menos ativo que grau 1–2.', implicacoesTerapeuticas: ['Atenção às interações medicamentosas', 'Rever polifarmácia anualmente'] },
   { score: 4, categoria: 'Vulnerável', descricao: 'Não depende para AVDs, mas refere lentidão e/ou cansaço.', implicacoesTerapeuticas: ['Metas terapêuticas levemente relaxadas', 'Vacinas em dia', 'Revisar indicação de cada medicamento'] },
-  { score: 5, categoria: 'Levemente frágil', descricao: 'Evidente lentidão. Dependência em IAVDs (finanças, transporte, tarefas domésticas).', implicacoesTerapeuticas: ['Evitar hipoglicemia: HbA1c alvo 7,5–8%', 'PAS alvo < 140 mmHg (não < 120)', 'Iniciar revisão de polifarmácia'] },
-  { score: 6, categoria: 'Moderadamente frágil', descricao: 'Dependência nas AVDs básicas. Pode ter incontinência.', implicacoesTerapeuticas: ['HbA1c alvo < 8,5%', 'PAS alvo < 150 mmHg', 'Avaliar deprescrição ativa', 'Fisioterapia/prevenção de quedas'] },
-  { score: 7, categoria: 'Gravemente frágil', descricao: 'Totalmente dependente. Doença estável ou em progressão lenta.', implicacoesTerapeuticas: ['Suspender estatinas, AAS prevenção primária, rastreamento oncológico', 'HbA1c alvo < 9%', 'Focar em conforto e qualidade de vida'] },
+  { score: 5, categoria: 'Levemente frágil', descricao: 'Evidente lentidão. Dependência em IAVDs (finanças, transporte, tarefas domésticas).', implicacoesTerapeuticas: ['Evitar hipoglicemia: HbA1c alvo < 8,0 a 8,5% (SBD 2026)', 'PAS alvo < 140 mmHg (não < 120)', 'Iniciar revisão de polifarmácia'] },
+  { score: 6, categoria: 'Moderadamente frágil', descricao: 'Dependência nas AVDs básicas. Pode ter incontinência.', implicacoesTerapeuticas: ['HbA1c alvo < 8,5% (SBD 2026)', 'PAS alvo < 150 mmHg', 'Avaliar deprescrição ativa', 'Fisioterapia/prevenção de quedas'] },
+  { score: 7, categoria: 'Gravemente frágil', descricao: 'Totalmente dependente. Doença estável ou em progressão lenta.', implicacoesTerapeuticas: ['Suspender estatinas, AAS prevenção primária, rastreamento oncológico', 'Sem meta de HbA1c; evitar hiperglicemia sintomática e hipoglicemia (SBD 2026)', 'Focar em conforto e qualidade de vida'] },
   { score: 8, categoria: 'Muito gravemente frágil', descricao: 'Completamente dependente, próximo ao fim da vida.', implicacoesTerapeuticas: ['Cuidados paliativos', 'Suspender prevenção primária e secundária distante', 'Manter apenas medicamentos de conforto'] },
   { score: 9, categoria: 'Fase terminal', descricao: 'Expectativa de vida < 6 meses.', implicacoesTerapeuticas: ['Suspender todos os medicamentos não voltados ao conforto', 'Priorizar controle de dor, dispneia e sintomas'] },
 ];
@@ -636,8 +718,9 @@ function casarBeers(beers: BeersItem, meds: string[]): { medicamento: string; in
       return /comum|sublingual|imediata/.test(med) ? { medicamento: med } : { medicamento: med, incerto: 'apresentação (a regra vale para liberação imediata)' };
     }
     if (alvo.startsWith('insulina')) {
+      if (usa(meds, CLASSES.insulinaBasal)) continue;
       const med = meds.find(m => contem(m, 'insulina'));
-      if (med) return { medicamento: med, incerto: 'esquema de insulina (número de aplicações/dia)' };
+      if (med) return { medicamento: med, incerto: 'esquema de insulina (se é escala móvel e se há insulina basal)' };
       continue;
     }
     const med = meds.find(m => contem(m, alvo));
@@ -660,7 +743,7 @@ export function screenPIMs(profile: PatientProfile): PIMResult[] {
       tipo: 'beers',
       id: beers.id,
       medicamento: achado.medicamento,
-      alerta: condicao ? `[BEERS 2023] ${beers.risco}` : `[BEERS 2023] Condição NÃO AVALIADA (falta dado: ${achado.incerto ?? 'clearance de creatinina'}): ${beers.risco}`,
+      alerta: `[${beers.fonte ?? 'BEERS 2023'}] ${condicao ? '' : `Condição NÃO AVALIADA (falta dado: ${achado.incerto ?? DADO_BEERS[beers.id] ?? 'clearance de creatinina'}): `}${beers.risco}`,
       severidade: !condicao ? 'baixa' : beers.evidencia === 'forte' ? 'alta' : 'moderada',
       recomendacao: !condicao
         ? 'Completar o dado e reavaliar'
@@ -681,7 +764,7 @@ export function screenPIMs(profile: PatientProfile): PIMResult[] {
       tipo: 'stopp',
       id: stopp.id,
       medicamento: drug,
-      alerta: `[STOPP v3] ${condicao ? '' : 'Condição NÃO AVALIADA — '}${stopp.criterio}: ${stopp.racionaleClinico}`,
+      alerta: `[${stopp.fonte ?? 'STOPP v3'}] ${condicao ? '' : 'Condição NÃO AVALIADA — '}${stopp.criterio}: ${stopp.racionaleClinico}`,
       severidade: condicao ? 'alta' : 'baixa',
       recomendacao: condicao ? `Considerar suspensão ou substituição — ${stopp.condicao}` : `Verificar se se aplica: ${stopp.condicao}`,
     });

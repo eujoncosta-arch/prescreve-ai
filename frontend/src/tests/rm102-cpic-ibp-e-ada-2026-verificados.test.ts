@@ -109,6 +109,11 @@ describe('RM-102 — ADA 2026: nada além do que o Summary of Revisions registra
     expect(posicoesAda).not.toContain('8–8,5%');
     expect(posicoesAda).not.toMatch(/mandatório/i);
     expect(posicoesAda).not.toContain('TFG 20–45');
-    expect(posicoesAda).toContain('Rec. 11.9');
+    // RM-110: a posição da ADA sobre DRC passou da edição 2026 (Rec. 11.9) para a 2027,
+    // que recomenda iSGLT2 e finerenona juntos (Rec. 11.11 e 11.14).
+    const posicoesAda2027 = CONFLITOS_DIRETRIZES.flatMap(c => c.diretrizes).filter(d => d.sigla === 'ADA 2027').map(d => d.posicao).join(' | ');
+    expect(posicoesAda2027).toContain('Rec. 11.11 e 11.14');
+    expect(posicoesAda2027).not.toMatch(/mandatório/i);
+    expect(posicoesAda2027).not.toContain('TFG 20–45');
   });
 });

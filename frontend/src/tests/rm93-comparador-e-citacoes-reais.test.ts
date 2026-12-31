@@ -88,9 +88,11 @@ describe('RM-93 — /comparador: 8 novas moléculas (Enxaqueca/Gota/DRGE)', () =
     expect(naproxeno.cids_principais).toContain('M10');
   });
 
-  it('Alopurinol explicita no catálogo do comparador que não deve ser iniciado durante crise aguda (consistência com clinical-therapeutics.ts)', () => {
+  // RM-110: a crise deixou de ser contraindicação ao início (ACR 2020, doi 10.1002/acr.24180); virou precaução.
+  it('Alopurinol no comparador: iniciar após a crise é preferência, não contraindicação (consistência com clinical-therapeutics.ts)', () => {
     const alopurinol = getMoleculeById('alopurinol')!;
-    expect(alopurinol.contraindicacoes.some(c => c.toLowerCase().includes('não iniciar durante crise') || c.toLowerCase().includes('nao iniciar durante crise'))).toBe(true);
+    expect(alopurinol.indicacoes.join(' ')).toContain('Preferir iniciar após a crise');
+    expect(alopurinol.contraindicacoes.some(c => /crise/i.test(c))).toBe(false);
   });
 
   it('nenhuma molécula nova duplica um id já existente no catálogo', () => {

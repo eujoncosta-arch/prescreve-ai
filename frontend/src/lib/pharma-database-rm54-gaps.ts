@@ -93,7 +93,8 @@ export const PHARMA_DB_RM54_GAPS: QuickDrug[] = [
       { com: 'Topiramato', severidade: 'grave', descricao: 'Risco de hiperamonemia.' },
     ],
     alertas_especiais: [
-      '⚠ TERATOGÊNICO — síndrome fetal do valproato (espinha bífida, QI reduzido)',
+      '⚠ TERATOGÊNICO — síndrome fetal do valproato (espinha bífida, QI reduzido). Evitar em quem pode engravidar sempre que clinicamente possível, mesmo com contracepção',
+      'HOMEM que pode ter filhos: por precaução, contracepção eficaz durante o uso e por 3 meses após parar (possível risco de transtorno do neurodesenvolvimento nos filhos; causa não confirmada).',
       'Hepatotoxicidade (fatal em < 2 anos)',
       'Pancreatite e hiperamonemia',
     ],

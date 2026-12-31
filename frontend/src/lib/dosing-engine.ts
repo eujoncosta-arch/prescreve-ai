@@ -27,6 +27,8 @@ export interface RegraDoagem {
   frequencia_horas: number;  // 6 → 6/6h  | 8 → 8/8h | 12 → 12/12h | 24 → 1x/dia
   dose_maxima_por_dose_mg?: number;
   dose_maxima_por_dia_mg?: number;
+  /** RM-110: teto diário menor quando a TFG informada fica abaixo de `abaixo_de` (ex.: metformina com TFGe 30–44). */
+  teto_tfg?: { abaixo_de: number; dose_maxima_por_dia_mg: number; fonte: string };
   /** Piso por tomada, independente do peso (ex.: salbutamol nebulizado 0,15 mg/kg, mín 2,5 mg). Só se aplica à dose por tomada. */
   dose_minima_por_dose_mg?: number;
   via: Via;
@@ -328,6 +330,11 @@ export function calcularDosagem(
   } else if (tfg < 60) {
     avisos.push('Não há dado de ajuste renal cadastrado nesta regra; confira a bula.');
   }
+  const teto_renal = tfg !== undefined && regra.teto_tfg && tfg < regra.teto_tfg.abaixo_de ? regra.teto_tfg : undefined;
+  if (teto_renal) avisos.push(`Com TFG < ${teto_renal.abaixo_de} mL/min, o máximo é ${teto_renal.dose_maxima_por_dia_mg} mg/dia (${teto_renal.fonte}).`);
+  const maximo_dia_mg = teto_renal
+    ? Math.min(teto_renal.dose_maxima_por_dia_mg, regra.dose_maxima_por_dia_mg ?? Infinity)
+    : regra.dose_maxima_por_dia_mg;
 
   const doses_por_dia = 24 / regra.frequencia_horas;
   let formula_texto = '';
@@ -405,13 +412,13 @@ export function calcularDosagem(
   // contra o mesmo limite (nunca `true`). `app/dosagem/page.tsx` usa esses
   // booleanos de teto atingido. Comparam-se os valores BRUTOS.
   const dose_total_dia_mg_bruta = dose_total_dia_mg;
-  const excede_dose_maxima_dia = !!(regra.dose_maxima_por_dia_mg && dose_total_dia_mg_bruta > regra.dose_maxima_por_dia_mg * 1.01);
+  const excede_dose_maxima_dia = !!(maximo_dia_mg && dose_total_dia_mg_bruta > maximo_dia_mg * 1.01);
   const excede_dose_maxima_dose = !!(regra.dose_maxima_por_dose_mg && dose_por_dose_mg_bruta > regra.dose_maxima_por_dose_mg * 1.01);
 
   // apply max constraints
-  if (regra.dose_maxima_por_dia_mg && dose_total_dia_mg > regra.dose_maxima_por_dia_mg) {
-    dose_total_dia_mg = regra.dose_maxima_por_dia_mg;
-    formula_texto += ` → limitado a ${regra.dose_maxima_por_dia_mg} mg/dia (dose máxima)`;
+  if (maximo_dia_mg && dose_total_dia_mg > maximo_dia_mg) {
+    dose_total_dia_mg = maximo_dia_mg;
+    formula_texto += ` → limitado a ${maximo_dia_mg} mg/dia (dose máxima)`;
   }
 
   let dose_por_dose_mg = dose_total_dia_mg / doses_por_dia;
@@ -487,7 +494,7 @@ export function calcularDosagem(
     comprimidos_por_dose,
     unidade_resultado,
     dose_maxima_por_dose_mg: regra.dose_maxima_por_dose_mg,
-    dose_maxima_por_dia_mg: regra.dose_maxima_por_dia_mg,
+    dose_maxima_por_dia_mg: maximo_dia_mg,
     excede_dose_maxima_dose,
     excede_dose_maxima_dia,
     formula_texto,
@@ -509,6 +516,8 @@ export function labelFrequencia(horas: number): string {
 }
 
 // ─── Drug database ────────────────────────────────────────────────────────────
+
+const TETO_METFORMINA = { abaixo_de: 45, dose_maxima_por_dia_mg: 1000, fonte: 'SBD 2026 e PCDT DM2 2026' };
 
 export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
   // ── ANTIBIÓTICOS ─────────────────────────────────────────────────────────
@@ -770,7 +779,7 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
       { populacoes: ['adolescente', 'adulto'],  dose: 50,  unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 100 },
       { populacoes: ['geriatrico'],             dose: 25,  unidade: 'mg',   frequencia_horas: 24, via: 'oral', dose_maxima_por_dia_mg: 100, ajuste_renal: true, observacao: 'Monitorar K+ e creatinina nas primeiras semanas.' },
     ],
-    diretriz: 'ESC/ESH HAS 2023; SBC 2023',
+    diretriz: 'Diretriz Brasileira de Hipertensão 2025; ESH 2023',
     observacao_geral: 'Contraindicado na gravidez. Monitorar K+ e creatinina 2–4 semanas após início.',
   },
 
@@ -787,13 +796,13 @@ export const MEDICAMENTOS_DOSAGEM: MedicamentoDosagem[] = [
     ],
     regras: [
       // RM-108: rótulo FDA (DailyMed 8cd5555c-f6b2-28d8-e053-2a95a90a5f1e): ≥ 10 anos, 500 mg 2x/dia, máx 2000 mg/dia; contraindicada com TFG < 30.
-      { populacoes: ['pediatrico', 'adolescente'], contraindicado_ate_dias: 10 * 365, tfg_minima: 30, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, indicacao: '10 a 17 anos com DM2 — dose inicial, máx 2000 mg/dia' },
-      { populacoes: ['adulto'],                 tfg_minima: 30, ajuste_renal: true, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2550, indicacao: 'Iniciar 500 mg 12/12h; titular a cada 1–2 semanas até 2550 mg/dia' },
-      { populacoes: ['geriatrico'],             dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, ajuste_renal: true, tfg_minima: 30, observacao: 'Suspender se TFGe < 30. Reduzir se TFGe 30–45. Risco de acidose lática.' },
+      { populacoes: ['pediatrico', 'adolescente'], contraindicado_ate_dias: 10 * 365, tfg_minima: 30, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, teto_tfg: TETO_METFORMINA, indicacao: '10 a 17 anos com DM2 — dose inicial, máx 2000 mg/dia' },
+      { populacoes: ['adulto'],                 tfg_minima: 30, ajuste_renal: true, dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2550, teto_tfg: TETO_METFORMINA, indicacao: 'Iniciar 500 mg 12/12h; titular a cada 1–2 semanas até 2550 mg/dia' },
+      { populacoes: ['geriatrico'],             dose: 500, unidade: 'mg', frequencia_horas: 12, via: 'oral', dose_maxima_por_dia_mg: 2000, teto_tfg: TETO_METFORMINA, ajuste_renal: true, tfg_minima: 30, observacao: 'Suspender se TFGe < 30. No máximo 1000 mg/dia se TFGe 30–44. Risco de acidose lática.' },
     ],
-    diretriz: 'ADA Standards of Care 2024; SBD 2023',
-    observacao_geral: 'Tomar com refeições para reduzir efeitos GI. Suspender 48h antes de contraste iodado. Contraindicado TFGe < 30.',
-    alerta_especial: 'Contraindicado em TFGe < 30 mL/min. Suspender 48h antes de contraste iodado (risco de acidose lática).',
+    diretriz: 'SBD 2026; PCDT DM2 2026 (ADA 2027 ao lado)',
+    observacao_geral: 'Tomar com refeições para reduzir efeitos GI. TFGe 30–44: no máximo 1000 mg/dia (SBD e PCDT 2026); FDA e ADA não recomendam iniciar nessa faixa. TFGe 45–59: a bula do Glifage é mais restritiva e já limita a 1000 mg/dia, só sem outro risco de acidose láctica; o cálculo segue a SBD. Contraindicado TFGe < 30.',
+    alerta_especial: 'Contraindicado em TFGe < 30 mL/min. Exame com contraste iodado: suspender (PCDT DM2 2026) e só reiniciar após reavaliar a TFGe 48 h depois, com função renal estável. FDA e ADA pedem a suspensão só se TFGe 30–60, hepatopatia, alcoolismo, insuficiência cardíaca ou contraste intra-arterial.',
   },
 
   // ── GASTRO ────────────────────────────────────────────────────────────────

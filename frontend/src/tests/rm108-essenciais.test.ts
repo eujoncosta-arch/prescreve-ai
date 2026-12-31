@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getAllDrugs } from '@/lib/pharma-database';
 import { RM108_ESSENCIAIS } from '@/lib/pharma-database-rm108-essenciais';
+import { RM110_GINECO } from '@/lib/pharma-database-rm110-gineco';
 import { ESPECIALIDADES_ESSENCIAIS } from '@/lib/especialidades-essenciais';
 import { ESPECIALIDADES_CFM } from '@/lib/especialidades';
 import { calcFullDose, parseFrequencia, type FullDoseInput } from '@/lib/dose-calculator';
@@ -54,7 +55,7 @@ describe('RM-108 — medicamentos essenciais', () => {
     expect(r.posologia_sugerida).toBe('7.5 mg VO 1x/semana'); expect(r.dose_total_dia).toBe(0); expect(r.periodicidade).toBe('nao_diaria');
   });
   it('especialidades: um item por medicamento, com nome válido', () => {
-    expect(Object.keys(ESPECIALIDADES_ESSENCIAIS).sort()).toEqual(RM108_ESSENCIAIS.map((d) => d.id).sort());
+    expect(Object.keys(ESPECIALIDADES_ESSENCIAIS).sort()).toEqual([...RM108_ESSENCIAIS, ...RM110_GINECO].map((d) => d.id).sort());
     for (const [id, l] of Object.entries(ESPECIALIDADES_ESSENCIAIS)) { expect(l.length, id).toBeGreaterThan(0); for (const e of l) expect(ESPECIALIDADES_CFM as readonly string[], id).toContain(e); }
   });
 });

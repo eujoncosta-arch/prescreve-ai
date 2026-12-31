@@ -4,7 +4,9 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/lib/store';
 import { LABORATORIOS } from '@/lib/utils';
-import { avisoApixabana } from '@/lib/criterios-dose';
+import { avisoApixabana, avisoEdoxabana, notaEdoxabana } from '@/lib/criterios-dose';
+import { CONDICOES_MEC, metodoContraceptivo } from '@/lib/contraceptivos-mec';
+import { comContraceptivos } from '@/lib/receita-fluxo';
 import { apresentacoesDaMarca, chave, frascosParaTratamento, labCorresponde, marcasDaMolecula, quantidadesDaEmbalagem, reconhecerMarca, sugerirMedicamentos } from '@/lib/marcas';
 
 import {
@@ -74,6 +76,13 @@ interface PatientInfo {
   endereco: string;
   /** Medicamentos que o paciente já usa, separados por vírgula: entram só na verificação de segurança. */
   em_uso: string;
+  /** Perguntas que só aparecem com anticoncepcional na receita ou em uso. Vazio = não informado. */
+  condicoes: string[];
+  fumante: '' | 'sim' | 'nao';
+  cigarros: string;
+  pas: string;
+  pad: string;
+  semanas_parto: string;
   /** RM-105.2: tri-state — '' = NÃO informado (nunca interpretado como "não"). */
   gestante: '' | 'sim' | 'nao';
   lactante: '' | 'sim' | 'nao';
@@ -160,6 +169,7 @@ interface FavoriteProtocol {
 const BLANK_PATIENT: PatientInfo = {
   nome: '', idade: '', idade_unidade: '', sexo: '', peso: '', altura: '',
   creatinina: '', child_pugh: '', diagnostico: '', observacoes: '', cpf: '', endereco: '', em_uso: '', potassio: '',
+  condicoes: [], fumante: '', cigarros: '', pas: '', pad: '', semanas_parto: '',
   gestante: '', lactante: '', alergias_status: 'nao_informado', alergias: [],
 };
 
@@ -363,7 +373,8 @@ export default function PrescricaoRapida() {
     let cancelado = false;
     const naReceita = new Set(rxItems.map(i => i.molecula.trim().toLowerCase()));
     const emUso = patient.em_uso.split(/[,;\n]/).map(s => s.trim()).filter(Boolean).map(s => reconhecerMarca(s)?.molecula ?? s).filter(s => !naReceita.has(s.toLowerCase()));
-    const resultado = rxItems.length < 1 ? null : runSafetyCheck({
+    const numero = (s: string) => (s.trim() === '' ? undefined : Number(s));
+    const resultado = rxItems.length < 1 ? null : comContraceptivos(runSafetyCheck({
       moleculas: [...rxItems.map(i => i.molecula), ...emUso],
       entidade_ids: [...rxItems.map(i => i.entidade_id), ...emUso.map(() => undefined)],
       // RM-105.2: '' (não informado) vira undefined — nunca "não gestante". Idade/peso vazios também ficam ausentes.
@@ -376,6 +387,14 @@ export default function PrescricaoRapida() {
       alergias: montarAlergiasInput(patient),
       crclValue: crclResult?.crcl,
       potassiumLevel: Number(patient.potassio) || undefined,
+    }), [
+      ...rxItems.map(i => ({ molecula: i.molecula, texto: `${i.nome_comercial} ${i.concentracao}`, via: i.via, forma: i.forma_farmaceutica })),
+      ...emUso.map(m => ({ molecula: m, emUso: true })),
+    ], {
+      condicoes: patient.condicoes, textoLivre: `${patient.diagnostico}\n${patient.observacoes}`, idade: idadeAnos,
+      tabagista: patient.fumante === '' ? undefined : patient.fumante === 'sim', cigarros_dia: patient.fumante === 'sim' ? numero(patient.cigarros) : undefined,
+      pa_sistolica: numero(patient.pas), pa_diastolica: numero(patient.pad),
+      lactante: patient.lactante === '' ? undefined : patient.lactante === 'sim', semanas_pos_parto: numero(patient.semanas_parto),
     });
     queueMicrotask(() => {
       if (cancelado) return;
@@ -383,7 +402,7 @@ export default function PrescricaoRapida() {
       setAvaliadoEm(resultado ? new Date().toISOString() : null);
     });
     return () => { cancelado = true; };
-  }, [rxItems, patient, crclResult]);
+  }, [rxItems, patient, crclResult, idadeAnos]);
 
   // ── Select drug ───────────────────────────────────────────
   const selectDrug = useCallback((drug: QuickDrug) => {
@@ -517,11 +536,19 @@ export default function PrescricaoRapida() {
     setSelectedDrug(null); setSearchQuery(''); setCustomDose(''); setCustomDoseFonte(null); setCalcResult([]);
   }, [selectedDrug, selectedBrand, selectedConcentration, doseAdulto, idadeAnos, extrasDoItem]);
 
+  const temContraceptivo = [...rxItems.map(i => ({ molecula: i.molecula, texto: `${i.nome_comercial} ${i.concentracao}`, via: i.via, forma: i.forma_farmaceutica })), ...patient.em_uso.split(/[,;\n]/).map(s => ({ molecula: reconhecerMarca(s.trim())?.molecula ?? s, texto: s }))].some(i => metodoContraceptivo(i) !== null);
+
   /** Criança com dose digitada enquanto o cálculo estava bloqueado: a emissão pede o motivo por escrito. */
   const dadosApixabana = { idade: idadeAnos, peso: Number(patient.peso) || undefined, creatinina: Number(patient.creatinina) || undefined, clcr: crclResult?.crcl };
   const criancaSemPeso = idadeAnos !== undefined && idadeAnos < 18 && !(Number(patient.peso) > 0) && rxItems.length > 0;
+  /** Só informa: não entra em `alertasManuais`, que exige justificativa. */
+  const notasDeDose: QuickSafetyAlert[] = rxItems.flatMap(i => {
+    const nota = i.entidade_id === 'edoxabana' ? notaEdoxabana({ esquema: i.esquema, clcr: crclResult?.crcl }) : null;
+    return nota ? [{ id: `nota-${i.id}`, tipo: 'dose', severidade: 'warning', titulo: `${i.molecula}: função renal alta`, descricao: nota, acao: 'Avalie outro anticoagulante.' } as QuickSafetyAlert] : [];
+  });
   const alertasManuais: QuickSafetyAlert[] = [...(criancaSemPeso ? [{ id: 'crianca-sem-peso', tipo: 'dose', severidade: 'danger', titulo: 'Menor de 18 anos sem peso informado', descricao: 'Sem o peso, o sistema não confere a dose para a criança.', acao: 'Informe o peso ou justifique.' } as QuickSafetyAlert] : []), ...rxItems.flatMap(i => {
-    const aviso = i.entidade_id === 'apixabana' ? avisoApixabana({ ...dadosApixabana, esquema: i.esquema }) : null;
+    const aviso = i.entidade_id === 'apixabana' ? avisoApixabana({ ...dadosApixabana, esquema: i.esquema })
+      : i.entidade_id === 'edoxabana' ? avisoEdoxabana({ ...dadosApixabana, esquema: i.esquema, medicamentosEmUso: [...rxItems.map(x => x.molecula), ...patient.em_uso.split(/[,;\n]/).map(s => reconhecerMarca(s.trim())?.molecula ?? s)] }) : null;
     return aviso ? [{ id: `criterio-${i.id}`, tipo: 'dose', severidade: 'danger', titulo: `Confira a dose: ${i.molecula} ${i.dose}`, descricao: aviso, acao: 'Troque o esquema ou justifique.' } as QuickSafetyAlert] : [];
   }), ...rxItems.filter(i => i.motivos_bloqueio?.length).map(i => ({
     id: `dose-manual-${i.id}`, tipo: 'dose', severidade: 'danger', titulo: `${i.molecula}: dose escrita à mão com o cálculo bloqueado`,
@@ -538,7 +565,7 @@ export default function PrescricaoRapida() {
   const pendencias = validarReceita({ medico, paciente: pacienteReceita, itens: rxItems });
   const [mostrarPendencias, setMostrarPendencias] = useState(false);
   // Alergias, medicamentos em uso, orientações e retorno também contam: mudou, é outra emissão.
-  const assinatura = JSON.stringify([pacienteReceita, rxItems, medico, patient.alergias_status, patient.alergias, patient.em_uso, patient.potassio, patient.gestante, patient.lactante, orientacoes, retorno]);
+  const assinatura = JSON.stringify([pacienteReceita, rxItems, medico, patient.alergias_status, patient.alergias, patient.em_uso, patient.potassio, patient.gestante, patient.lactante, patient.condicoes, patient.fumante, patient.cigarros, patient.pas, patient.pad, patient.semanas_parto, orientacoes, retorno]);
   const jaEmitida = emissao?.assinatura === assinatura ? emissao : null;
 
   /** RM-108: sem médico, paciente ou item completo a receita não é gerada, e a tela lista o que falta. */
@@ -852,6 +879,34 @@ export default function PrescricaoRapida() {
                 <Input id="pr-em-uso" className="mt-1 h-8 text-sm" placeholder="Separe por vírgula. Ex.: varfarina, losartana" value={patient.em_uso} onChange={e => setPatient(p => ({ ...p, em_uso: e.target.value }))} />
               </div>
 
+              {temContraceptivo && (
+                <fieldset className="mt-3 border-t border-slate-100 pt-3" data-testid="contraceptivo-bloco">
+                  <legend className="text-xs font-medium text-slate-700">Anticoncepcional: dados que mudam a segurança</legend>
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                    <div>
+                      <Label htmlFor="pr-fumante" className="text-xs text-slate-600">Fumante</Label>
+                      <select id="pr-fumante" className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs" value={patient.fumante} onChange={e => setPatient(p => ({ ...p, fumante: e.target.value as PatientInfo['fumante'] }))}>
+                        <option value="">Não informado</option><option value="nao">Não</option><option value="sim">Sim</option>
+                      </select>
+                    </div>
+                    {([['cigarros', 'Cigarros por dia'], ['pas', 'PA sistólica'], ['pad', 'PA diastólica'], ['semanas_parto', 'Semanas pós-parto']] as const).filter(([k]) => k !== 'cigarros' || patient.fumante === 'sim').map(([k, rotulo]) => (
+                      <div key={k}>
+                        <Label htmlFor={`pr-${k}`} className="text-xs text-slate-600">{rotulo}</Label>
+                        <Input id={`pr-${k}`} className="mt-1 h-8 text-sm" type="number" min={0} value={patient[k]} onChange={e => setPatient(p => ({ ...p, [k]: e.target.value }))} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {CONDICOES_MEC.map(c => (
+                      <label key={c.id} className="flex items-start gap-2 text-xs text-slate-700">
+                        <input type="checkbox" className="mt-0.5" checked={patient.condicoes.includes(c.id)} onChange={e => setPatient(p => ({ ...p, condicoes: e.target.checked ? [...p.condicoes, c.id] : p.condicoes.filter(x => x !== c.id) }))} />
+                        {c.rotulo}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
               {/* RM-105.2 — Alergias com estado explícito (ausência de informação ≠ ausência de alergia) */}
               <div className="mt-3 border-t border-slate-100 pt-3" data-testid="alergias-bloco">
                 <div className="flex items-center gap-3">
@@ -1135,6 +1190,9 @@ export default function PrescricaoRapida() {
                                 const serve = selectedBrand?.concentracoes.find(c => !naoFecha(c));
                                 if (serve) setSelectedConcentration(serve);
                               }
+                              // Edoxabana 60 mg abria com o comprimido de 15 mg (4 comprimidos): prefere a apresentação igual à dose
+                              const igual = pronta ? selectedBrand?.concentracoes.find(c => c.replace(/\s/g, '') === customDoseDoEsquema.replace(/\s/g, '')) : undefined;
+                              if (igual) setSelectedConcentration(igual);
                             }}
                             className={`text-left text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${esquemaIdx === i ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}`}>
                             <span className="font-semibold">{e.rotulo}</span>
@@ -1407,7 +1465,7 @@ export default function PrescricaoRapida() {
                 <div className="space-y-2">
                   <SafetyCoverageNotice result={safetyResult} itensNaReceita={rxItems.length} />
                   <AlergiasNotice result={safetyResult} itensNaReceita={rxItems.length} />
-                  {[...safetyAlerts, ...alertasGraves(safetyResult).filter(g => !safetyAlerts.some(a => a.id === g.id)), ...alertasManuais].map(alert => {
+                  {[...safetyAlerts, ...alertasGraves(safetyResult).filter(g => !safetyAlerts.some(a => a.id === g.id)), ...alertasManuais, ...notasDeDose].map(alert => {
                       const cfg = SEVERITY_CONFIG[alert.severidade];
                       return (
                         <div key={alert.id} className={`p-3 rounded-lg border ${cfg.color}`}>

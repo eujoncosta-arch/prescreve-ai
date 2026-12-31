@@ -66,7 +66,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — toxicidade com doses usuais; farmacocinética não-linear aumenta risco em idosos',
-    stopp: 'STOPP N1: anticonvulsivante de 1ª geração em idoso — maior risco de toxicidade neurológica e quedas',
+    stopp: 'STOPP v3 K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: ['CYP2C9 (PM: metabolismo reduzido → toxicidade com doses usuais)', 'CYP2C19 (metabolismo)', 'HLA-B*15:02 (Stevens-Johnson em asiáticos)', 'HLA-A*31:01 (reação cutânea)'],
     marcas: [
       { nome: 'Hidantal®', laboratorio: 'Cosmed', concentracoes: ['100 mg'], formas: ['Comprimido'] },
@@ -128,7 +128,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — SIADH, interações medicamentosas extensas, sedação, quedas',
-    stopp: 'STOPP N1: anticonvulsivante 1ª geração em idoso com hiponatremia ou risco de queda',
+    stopp: 'STOPP v3 K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: ['HLA-B*15:02 (Stevens-Johnson — asiáticos)', 'HLA-A*31:01 (DRESS/SJS — europeus)', 'CYP2C8 (metabolismo do CBZ-epóxido)', 'CYP3A4 (autoindutor)'],
     marcas: [
       { nome: 'Tegretol®', laboratorio: 'Novartis', concentracoes: ['200 mg', '400 mg'], formas: ['Comprimido'], lab_id: 'novartis' },
@@ -181,7 +181,8 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
       { com: 'Carbapenêmicos (meropeném, imipeném, ertapeném)', severidade: 'contraindicado', descricao: 'Queda rápida e acentuada do valproato, com perda de controle das crises — não associar; escolher outro antibiótico' },
     ],
     alertas_especiais: [
-      'TERATOGENICIDADE: BLACK BOX — risco de espinha bífida 1–2%, outras malformações cardíacas, neurocognitivas. EVITAR em mulheres em idade fértil sem contracepção dupla eficaz',
+      'TERATOGENICIDADE: BLACK BOX — risco de espinha bífida 1–2%, outras malformações cardíacas, neurocognitivas. Evitar em quem pode engravidar sempre que clinicamente possível, mesmo com contracepção. Na epilepsia, preferir lamotrigina, levetiracetam ou oxcarbazepina. Ácido fólico pelo menos 0,4 mg/dia.',
+      'HOMEM que pode ter filhos: por precaução, contracepção eficaz durante o uso e por 3 meses após parar (possível risco de transtorno do neurodesenvolvimento nos filhos; causa não confirmada).',
       'HEPATOTOXICIDADE: potencialmente fatal, especialmente em < 2 anos com polifarmácia antiepiléptica — monitorar TGO/TGP',
       'PANCREATITE: rara mas grave — dor abdominal → suspender',
       'HIPERAMONEMIA: mesmo com TGP normal — monitorar em letargia pós-início',
@@ -191,8 +192,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'contraindicado',
     uso_lactante: 'avaliar',
     beers_criteria: 'Beers 2023: cautela em idosos — trombocitopenia, hepatotoxicidade, sedação',
-    stopp: 'STOPP N2: valproato em mulher em idade fértil sem dupla contracepção confirmada',
-    start: 'START C4: valproato em bipolar com mania grave sem resposta a lítio',
+    stopp: 'STOPP v3 K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: ['POLG (polimerase gama mitocondrial — síndrome de Alpers: contraindicado)', 'UGT (glucuronidação — interação com lamotrigina)'],
     marcas: [
       { nome: 'Depakene®', laboratorio: 'Abbott', concentracoes: ['300 mg', '500 mg'], formas: ['Comprimido de liberação entérica'] },
@@ -240,6 +240,8 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
       { rotulo: 'Manutenção com valproato (epilepsia)', via: 'VO', habitual: '100–200 mg/dia', max: '200 mg/dia', unidade: 'mg', frequencias: ['1–2x/dia'], instrucoes: 'Só após a titulação.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=003663e5-c0c7-4fc1-a64d-313f2a5b10d2' },
       { rotulo: 'Manutenção sem indutor nem valproato (epilepsia)', via: 'VO', habitual: '100–200 mg/dia', max: '500 mg/dia', unidade: 'mg', frequencias: ['1–2x/dia'], instrucoes: 'Só após a titulação. Em monoterapia, alguns pacientes precisam de até 500 mg/dia.', fonte: 'https://consultaremedios.com.br/lamotrigina/pa' },
       { rotulo: 'Manutenção com indutor, sem valproato (epilepsia)', via: 'VO', habitual: '200–400 mg/dia', max: '700 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Só após a titulação. Alguns pacientes precisam de até 700 mg/dia.', fonte: 'https://consultaremedios.com.br/lamotrigina/pa' },
+      { rotulo: 'Transtorno bipolar com valproato — alvo', via: 'VO', habitual: '100 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: '25 mg em dias alternados (sem. 1–2), 25 mg/dia (3–4), 50 mg/dia (5), 100 mg/dia (6 em diante).', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=003663e5-c0c7-4fc1-a64d-313f2a5b10d2' },
+      { rotulo: 'Transtorno bipolar sem indutor nem valproato — alvo', via: 'VO', habitual: '200 mg', max: '200 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: '25 mg/dia (sem. 1–2), 50 mg/dia (3–4), 100 mg/dia (5), 200 mg/dia (6 em diante).', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=003663e5-c0c7-4fc1-a64d-313f2a5b10d2' },
     ],
     dose_pediatrica: { calculo: 'titulacao', dose_por_kg: 0, unidade: 'mg', frequencia_divisoes: 2, max_dose_dia: 400, max_dose_dia_unidade: 'mg', faixa_etaria: '2 a 12 anos: epilepsia', observacao: 'Semanas 1–2: 0,15 mg/kg/dia (com valproato), 0,3 (sem indutor nem valproato) ou 0,6 (com indutor). Manutenção: 1–5 mg/kg/dia, máx 200 mg/dia (com valproato), 4,5–7,5, máx 300 mg/dia (sem ambos) ou 5–15, máx 400 mg/dia (com indutor). Requer titulação conforme a comedicação: não calculada automaticamente. Fonte: rótulo EUA.' },
     ajuste_renal: { normal: 'Sem ajuste em DRC leve', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela: pode ser preciso reduzir a manutenção (a bula não define valor)', tfg_lt_15: 'Cautela: início conforme a comedicação; pode ser preciso reduzir a manutenção (a bula não define valor)', dialisavel: true },
@@ -321,7 +323,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — sedação e risco de queda; reduzir dose em DRC',
-    stopp: 'STOPP N3: gabapentina/pregabalina em idoso com TFG < 30 sem ajuste de dose',
+    stopp: 'STOPP v3 L5: gabapentinoide para dor não neuropática; K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: [],
     marcas: [
       { nome: 'Neurontin®', laboratorio: 'Upjohn/Viatris', concentracoes: ['300 mg', '400 mg'], formas: ['Cápsula'] },
@@ -381,7 +383,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — sedação, quedas, ajuste renal necessário',
-    stopp: 'STOPP N3: pregabalina em idoso com TFG < 30 sem ajuste',
+    stopp: 'STOPP v3 L5: gabapentinoide para dor não neuropática; K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: [],
     marcas: [
       { nome: 'Lyrica®', laboratorio: 'Upjohn/Viatris', concentracoes: ['25 mg', '75 mg', '150 mg'], formas: ['Cápsula'] },
@@ -433,7 +435,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: cautela em idosos — SIADH/hiponatremia',
-    stopp: 'STOPP N1: anticonvulsivante que causa hiponatremia em idoso já hiponatrêmico',
+    stopp: 'STOPP v3 K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: ['HLA-B*15:02 (SJS em asiáticos)', 'HLA-A*31:01 (rash em europeus)'],
     marcas: [
       { nome: 'Trileptal®', laboratorio: 'Novartis', concentracoes: ['300 mg', '600 mg'], formas: ['Comprimido'], lab_id: 'novartis' },
@@ -492,7 +494,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
     beers_criteria: 'Beers 2023: EVITAR em idosos — risco de sedação, dependência, quedas',
-    stopp: 'STOPP N1: fenobarbital em idoso com risco de queda ou demência',
+    stopp: 'STOPP v3 K5: antiepiléptico em idoso com quedas recorrentes',
     pgx_genes: ['CYP2C9 (metabolismo e indução)', 'CYP2C19 (indução)'],
     marcas: [
       { nome: 'Gardenal®', laboratorio: 'Pharlab', concentracoes: ['50 mg', '100 mg'], formas: ['Comprimido'] },
@@ -537,7 +539,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
       { rotulo: 'Cápsula ou solução oral — início', via: 'VO', habitual: '1,5 mg', max: '12 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Com refeição. Aumentar para 3, 4,5 e 6 mg 2×/dia a cada 2 semanas ou mais (4 semanas na demência da doença de Parkinson).', fonte: 'https://consultaremedios.com.br/exelon/bula' },
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Reduzir dose', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Cautela — reduzir dose', child_b: 'Cautela; pode tolerar apenas doses menores', child_c: 'Sem dados; evitar' },
+    ajuste_hepatico: { child_a: 'Pode tolerar apenas doses menores; adesivo: considerar 4,6 mg/24 h no início e na manutenção', child_b: 'Pode tolerar apenas doses menores; adesivo: considerar 4,6 mg/24 h no início e na manutenção', child_c: 'Sem dados; evitar' },
     contraindicacoes_rapidas: ['Hipersensibilidade', 'Reação cutânea grave ao patch anterior', 'Doença do nó sinusal ou bloqueio AV'],
     interacoes_importantes: [
       { com: 'Anticolinérgicos (biperideno, oxibutinina, amitriptilina)', severidade: 'moderada', descricao: 'Efeito antagonista — reduz eficácia da rivastigmina' },
@@ -545,7 +547,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
       { com: 'Succinilcolina (cirurgia)', severidade: 'moderada', descricao: 'Prolonga bloqueio neuromuscular — informar anestesista' },
     ],
     alertas_especiais: [
-      'ÚNICA APROVADA EM DEMÊNCIA DE PARKINSON — donepezila pode piorar sintomas extrapiramidais em Parkinson',
+      'Aprovada na demência da doença de Parkinson. A donepezila também é opção (ABN 2025, nível B); piora do parkinsonismo ou do tremor é rara com inibidores da colinesterase.',
       'NÁUSEAS/VÔMITOS: principal motivo de abandono. Patch reduz em 70% vs VO',
       'Não misturar patches (risco de superdose colinérgica)',
       'START: considerar IChE em Alzheimer leve-moderado (evidência forte)',
@@ -553,7 +555,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: uso apropriado em Alzheimer/demência Parkinson — não listado como inapropriado',
-    start: 'START B7: inibidor da colinesterase em demência de Alzheimer ou Parkinson leve a moderada',
+    start: 'START v3 D3: inibidor da colinesterase no Alzheimer leve a moderado; D4: rivastigmina na demência com corpos de Lewy ou da doença de Parkinson',
     pgx_genes: ['BCHE (butirrilcolinesterase — variante K: reduz eficácia; variante A: deficiência — toxicidade)'],
     marcas: [
       { nome: 'Exelon® Patch', laboratorio: 'Novartis', concentracoes: ['4,6 mg/24h', '9,5 mg/24h', '13,3 mg/24h'], formas: ['Adesivo transdérmico'], lab_id: 'novartis' },
@@ -602,7 +604,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     ],
     uso_gestante: 'risco',
     uso_lactante: 'risco',
-    start: 'START B7: inibidor da colinesterase em demência de Alzheimer leve-moderada',
+    start: 'START v3 D3: inibidor da colinesterase no Alzheimer leve a moderado',
     pgx_genes: ['CYP2D6 (PM: galantamina aumenta → mais efeitos GI)', 'CYP3A4 (metabolismo)'],
     marcas: [
       { nome: 'Reminyl® ER', laboratorio: 'Janssen', concentracoes: ['8 mg', '16 mg', '24 mg'], formas: ['Cápsula de liberação prolongada'] },
@@ -655,7 +657,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos — Z-drugs causam quedas, fraturas, delirium',
-    stopp: 'STOPP D2: hipnótico Z-drug em idoso — risco de queda e dependência',
+    stopp: 'STOPP v3 D11: hipnótico Z para insônia por 2 semanas ou mais; K4: quedas recorrentes',
     pgx_genes: ['CYP3A4 (metabolismo)'],
     marcas: [
       { nome: 'Imovane®', laboratorio: 'Sanofi', concentracoes: ['7,5 mg'], formas: ['Comprimido'] },
@@ -708,7 +710,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR BZD em idosos — depressão respiratória, queda, delirium',
-    stopp: 'STOPP D2: benzodiazepínico em idoso',
+    stopp: 'STOPP v3 D8: benzodiazepínico por 4 semanas ou mais; D10: para insônia por 2 semanas ou mais; K1: quedas recorrentes',
     pgx_genes: ['CYP3A4 (metabolismo principal — interações críticas)'],
     marcas: [
       { nome: 'Dormonid®', laboratorio: 'FQM', concentracoes: ['7,5 mg', '15 mg'], formas: ['Comprimido'] },
@@ -750,9 +752,10 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     esquemas: [
       { rotulo: 'Ansiedade — início (VO)', via: 'VO', habitual: '5–10 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1x/dia'], instrucoes: 'Ajustar conforme resposta; nenhuma tomada acima de 10 mg.', fonte: 'https://consultaremedios.com.br/valium/bula' },
       { rotulo: 'Ansiedade — dose usual (VO)', via: 'VO', habitual: '5–20 mg/dia', max: '20 mg/dia', unidade: 'mg', frequencias: ['2x/dia'], instrucoes: 'Nenhuma tomada acima de 10 mg. A bula não fixa o fracionamento.', fonte: 'https://consultaremedios.com.br/valium/bula' },
+      { rotulo: 'Idoso ou debilitado — início (VO)', via: 'VO', habitual: '2–2,5 mg', max: '20 mg/dia', unidade: 'mg', frequencias: ['1–2x/dia'], instrucoes: 'Aumentar aos poucos, conforme necessidade e tolerância.', fonte: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=260e2041-2bb3-482f-850e-b5d47a7bdbe6' },
     ],
     ajuste_renal: { normal: 'Sem ajuste formal', tfg_60_30: 'Cautela — acúmulo', tfg_30_15: 'Reduzir dose', tfg_lt_15: 'Evitar', dialisavel: false },
-    ajuste_hepatico: { child_a: 'Reduzir dose', child_b: 'Reduzir 50%', child_c: 'Contraindicado' },
+    ajuste_hepatico: { child_a: 'Reduzir 50%', child_b: 'Reduzir 50%', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['Apneia do sono grave', 'Miastenia grave', 'Insuficiência respiratória grave', 'Glaucoma de ângulo fechado', 'Dependência atual de BZD (risco cruzado)'],
     interacoes_importantes: [
       { com: 'Opioides / álcool / outros depressores SNC', severidade: 'contraindicado', descricao: 'Apneia e morte — FDA black box: opioides + BZD' },
@@ -767,7 +770,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
     beers_criteria: 'Beers 2023: EVITAR em idosos — BZD de meia-vida longa tem maior risco de acúmulo',
-    stopp: 'STOPP D2: benzodiazepínico de longa ação em idoso — risco máximo de queda e delirium',
+    stopp: 'STOPP v3 D8: benzodiazepínico por 4 semanas ou mais; D10: para insônia por 2 semanas ou mais; K1: quedas recorrentes',
     pgx_genes: ['CYP2C19 (metabolismo — PM: maior sedação)', 'CYP3A4 (metabolismo)'],
     marcas: [
       { nome: 'Valium®', laboratorio: 'Belfar', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
@@ -802,7 +805,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     ],
     ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Sem ajuste', tfg_30_15: 'Cautela', tfg_lt_15: 'Reduzir dose', dialisavel: false },
     ajuste_hepatico: { child_a: 'Sem ajuste (glucuronidação não reduzida levemente)', child_b: 'Cautela', child_c: 'Cautela' },
-    contraindicacoes_rapidas: ['Apneia do sono grave', 'Miastenia grave', 'Insuficiência respiratória grave', 'Menores de 12 anos'],
+    contraindicacoes_rapidas: ['Apneia do sono grave', 'Miastenia grave', 'Insuficiência respiratória grave', 'Glaucoma agudo de ângulo fechado', 'Menores de 12 anos'],
     interacoes_importantes: [
       { com: 'Opioides / álcool / depressores SNC', severidade: 'grave', descricao: 'Apneia — FDA black box' },
       { com: 'Ácido valpróico', severidade: 'moderada', descricao: 'Inibe glucuronidação — aumenta lorazepam' },
@@ -815,7 +818,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos — menos problemático que diazepam mas ainda causa quedas e delirium',
-    stopp: 'STOPP D2: benzodiazepínico em idoso',
+    stopp: 'STOPP v3 D8: benzodiazepínico por 4 semanas ou mais; D10: para insônia por 2 semanas ou mais; K1: quedas recorrentes',
     pgx_genes: ['UGT2B15 (glucuronidação — variantes afetam metabolismo)'],
     marcas: [
       { nome: 'Lorax®', laboratorio: 'Pfizer', concentracoes: ['1 mg', '2 mg'], formas: ['Comprimido'], lab_id: 'pfizer' },
@@ -868,7 +871,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: EVITAR em idosos',
-    stopp: 'STOPP D2: benzodiazepínico em idoso com histórico de queda ou demência',
+    stopp: 'STOPP v3 D8: benzodiazepínico por 4 semanas ou mais; D9: para agitação ou psicose da demência; K1: quedas recorrentes',
     pgx_genes: ['CYP3A4 (metabolismo principal)'],
     marcas: [
       { nome: 'Rivotril®', laboratorio: 'Biopas', concentracoes: ['0,5 mg', '2 mg'], formas: ['Comprimido'] },
@@ -921,7 +924,6 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'risco',
     uso_lactante: 'risco',
     beers_criteria: 'Beers 2023: alternativa preferível a BZDs em idosos com ansiedade',
-    start: 'START E2: buspirona ou ISRS preferível a BZD em idoso com TAG',
     pgx_genes: ['CYP3A4 (metabolismo — interações com azóis e rifampicina)'],
     marcas: [
       { nome: 'Ansitec®', laboratorio: 'Libbs', concentracoes: ['5 mg', '10 mg'], formas: ['Comprimido'] },
@@ -951,7 +953,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
       { rotulo: 'Prurido — adulto', via: 'VO', habitual: '25 mg', max: '100 mg/dia', unidade: 'mg', frequencias: ['8/8h'], instrucoes: 'Pode ser dada de 6/6h, sem passar de 100 mg/dia.', fonte: 'https://consultaremedios.com.br/hixizine/bula' },
     ],
     dose_pediatrica: { calculo: 'mg/kg/dose', dose_por_kg: 0.7, unidade: 'mg', frequencia_divisoes: 3, max_dose_dia: 50, max_dose_dia_unidade: 'mg', faixa_etaria: '6 meses a 11 anos: prurido', observacao: 'Por tomada, de 8/8h. Até 40 kg: máximo de 2 mg/kg/dia e nunca mais de 50 mg/dia. Fonte: bulas Pergo e Hixizine.' },
-    ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Reduzir intervalo', tfg_30_15: 'Reduzir dose', tfg_lt_15: 'Evitar', dialisavel: false },
+    ajuste_renal: { normal: 'Sem ajuste', tfg_60_30: 'Reduzir 50% da dose', tfg_30_15: 'Usar 25% da dose (bula espanhola, AEMPS 26308)', tfg_lt_15: 'Evitar', dialisavel: false },
     ajuste_hepatico: { child_a: 'Reduzir dose', child_b: 'Reduzir 50%', child_c: 'Contraindicado' },
     contraindicacoes_rapidas: ['QTc prolongado', 'Hipersensibilidade à cetirizina/piperazinas', 'Porfiria', 'Gravidez e lactação', 'Bradicardia, hipocalemia ou hipomagnesemia', 'História familiar de morte súbita ou outros fatores de risco para torsades', 'Uso com fármacos que prolongam o QT', 'Menores de 6 meses'],
     interacoes_importantes: [
@@ -967,7 +969,7 @@ export const PHARMA_DB_NEURO_B: QuickDrug[] = [
     uso_gestante: 'contraindicado',
     uso_lactante: 'contraindicado',
     beers_criteria: 'Beers 2023: EVITAR em idosos — anticolinérgico e sedativo de 1ª geração; QT prolongado',
-    stopp: 'STOPP D4: anti-histamínico de 1ª geração em idoso',
+    stopp: 'STOPP v3 K6: anti-histamínico de 1ª geração em idoso com quedas recorrentes; M1: uso junto com outro anticolinérgico',
     pgx_genes: ['CYP2D6 (metabolismo principal — PM: maior sedação)'],
     marcas: [
       { nome: 'Hixizine®', laboratorio: 'Theraskin', concentracoes: ['25 mg'], formas: ['Comprimido'] },

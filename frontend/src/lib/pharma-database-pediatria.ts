@@ -175,7 +175,11 @@ export const PHARMA_DB_PEDIATRIA: QuickDrug[] = [
     interacoes_importantes: [
       { com: '(sem interação farmacocinética relevante)', severidade: 'leve', descricao: 'Anticorpo monoclonal anti-VSR — sem estudos formais de interação; não interfere na resposta às vacinas de rotina (pode ser coadministrado). Pode interferir em ensaios de cultura viral' },
     ],
+    // Fontes: MS, Nota Técnica 31/2026-CGICI/DPNI e guia da estratégia contra o VSR (2026); CDC (página de VSR em lactentes)
     alertas_especiais: [
+      'No SUS, o nirsevimabe substitui o palivizumabe desde fevereiro de 2026, em transição progressiva: confirmar estoque e critério local antes de prescrever',
+      'O PNI não recomenda alternar palivizumabe e nirsevimabe na mesma criança',
+      'Nos EUA, o CDC informa que o palivizumabe deixou de estar disponível após 31/12/2025',
       'Não é vacina — não confere imunidade ativa',
       'Seguir critérios CONITEC/RENAME para acesso SUS',
       'IMpact Trial 1998: reduz hospitalização por VSR em 55% em prematuros',
@@ -252,7 +256,7 @@ export const PHARMA_DB_PEDIATRIA: QuickDrug[] = [
       'Dismenorreia',
       'Artrite reumatoide e Artrite Juvenil Idiopática (AJI)',
       'Osteoartrite',
-      'Fechamento do canal arterial patente (PCA) — neonatal IV',
+      'Canal arterial patente em prematuro (IV), só por protocolo de UTI neonatal',
     ],
     dose_adulto: {
       habitual: '400–600 mg/dose',
@@ -293,7 +297,7 @@ export const PHARMA_DB_PEDIATRIA: QuickDrug[] = [
       'Varicela: risco de fasceíte necrotizante — CONTRAINDICADO',
       'Dengue: risco de sangramento grave — CONTRAINDICADO',
       'Desidratação: risco de IRA — garantir hidratação adequada',
-      'Formulação neonatal IV (PCA): usar apenas em NICU com protocolo específico',
+      'Canal arterial (IV neonatal): só em UTI neonatal com protocolo. O fechamento precoce, antes de 2 semanas de vida, não melhora os desfechos (AAP 2025)',
       '⚠ GOTAS: existem três concentrações — 50 mg/mL (1 gota = 5 mg), 100 mg/mL (1 gota = 10 mg) e 200 mg/mL (1 gota = 20 mg). Calcular SEMPRE pela concentração do frasco (fatores da bula de Alivium). Suspensão Alivium: 30 mg/mL',
     ],
     uso_gestante: 'risco',

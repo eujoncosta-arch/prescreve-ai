@@ -131,16 +131,17 @@ const CONTRAINDICADOS_GESTACAO: Record<string, string> = {
 
 // TFG mínima por molécula (abaixo = contraindicado ou ajuste obrigatório)
 const TFG_LIMITES: Record<string, { min_uso: number; min_sem_ajuste: number; ajuste: string }> = {
-  'metformina':       { min_uso: 30,  min_sem_ajuste: 45,  ajuste: 'Reduzir dose se TFG 30-45. Contraindicado TFG < 30.' },
-  'empagliflozina':   { min_uso: 20,  min_sem_ajuste: 60,  ajuste: 'Eficácia glicêmica reduzida TFG 20-60; benefício CV/renal mantido (EMPA-KIDNEY).' },
-  'dapagliflozina':   { min_uso: 20,  min_sem_ajuste: 60,  ajuste: 'Nefroproteção mantida TFG 20-60; monitorar eficácia glicêmica (DAPA-CKD).' },
-  'canagliflozina':   { min_uso: 30,  min_sem_ajuste: 60,  ajuste: 'Reduzir dose se TFG 30-60. Contraindicado TFG < 30.' },
+  'metformina':       { min_uso: 30,  min_sem_ajuste: 45,  ajuste: 'Até 1000 mg/dia se TFG 30-44. Contraindicado TFG < 30 (SBD 2026).' },
+  // RM-110: para os iSGLT2 o limite é de INÍCIO (Diretriz SBD 2026, doença renal do diabetes, R10); quem já usa pode manter (R11).
+  'empagliflozina':   { min_uso: 20,  min_sem_ajuste: 60,  ajuste: 'Não iniciar com TFG < 20; se já usa, manter até a terapia renal substitutiva (SBD 2026). Abaixo de 60, menor efeito na glicemia e benefício CV/renal mantido.' },
+  'dapagliflozina':   { min_uso: 25,  min_sem_ajuste: 60,  ajuste: 'Não iniciar com TFG < 25; se já usa, manter até a terapia renal substitutiva (SBD 2026). Abaixo de 60, menor efeito na glicemia e benefício renal mantido.' },
+  'canagliflozina':   { min_uso: 45,  min_sem_ajuste: 60,  ajuste: 'Não iniciar com TFG < 45; se já usa, manter até a terapia renal substitutiva (SBD 2026).' },
   'sitagliptina':     { min_uso: 15,  min_sem_ajuste: 50,  ajuste: 'Reduzir para 50mg se TFG 30-50; 25mg se TFG 15-30.' },
   'enalapril':        { min_uso: 10,  min_sem_ajuste: 60,  ajuste: 'Iniciar com 2,5mg; monitorar K+ e Cr em 1 sem ao iniciar em DRC (KDIGO 2024).' },
   'ramipril':         { min_uso: 10,  min_sem_ajuste: 60,  ajuste: 'Iniciar com 1,25mg; monitorar K+ e Cr em 1 sem ao iniciar em DRC (KDIGO 2024).' },
   'digoxina':         { min_uso: 15,  min_sem_ajuste: 50,  ajuste: 'Dose reduzida; monitorar nível sérico se TFG < 50.' },
   'espironolactona':  { min_uso: 30,  min_sem_ajuste: 50,  ajuste: 'Contraindicado TFG < 30 pelo risco de hiperpotassemia.' },
-  'colchicina':       { min_uso: 10,  min_sem_ajuste: 30,  ajuste: 'Reduzir dose; contraindicado TFG < 10.' },
+  'colchicina':       { min_uso: 15,  min_sem_ajuste: 60,  ajuste: 'TFG 30–59: 0,5 mg 1x/dia; 15–29: 0,5 mg a cada 2 ou 3 dias; contraindicado TFG < 15 (bula).' },
   'gabapentina':      { min_uso: 15,  min_sem_ajuste: 60,  ajuste: 'Ajuste proporcional ao TFG (tabela da bula).' },
   'amoxicilina':      { min_uso: 10,  min_sem_ajuste: 30,  ajuste: 'Reduzir intervalo se TFG 10-30.' },
   'ciprofloxacino':   { min_uso: 5,   min_sem_ajuste: 30,  ajuste: 'Reduzir dose à metade se TFG < 30.' },
@@ -195,7 +196,7 @@ function criarCenarios(): CenarioClinico[] {
     { especialidade: 'cardiologia', cid: 'E78', descricao: 'Alto risco CV: rosuvastatina 1ª linha', molecula: 'Rosuvastatina', classe: 'Estatina', anamnese_parcial: { comorbidades: ['DCV estabelecida', 'dislipidemia'], laboratorio: { ldl: '165' } }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'Estatina de alta potência = 1ª linha alto risco', criterio: 'ESC/EAS 2024 Classe I, Nível A' }] },
     { especialidade: 'cardiologia', cid: 'E78', descricao: 'Estatina + miopatia sintomática: monitorar CPK', molecula: 'Atorvastatina', classe: 'Estatina', anamnese_parcial: { comorbidades: ['dislipidemia', 'dor muscular'] }, validacoes_esperadas: [{ tipo: 'contraindicacao', resultado_esperado: 'alerta', descricao: 'Miopatia: monitorar CPK; suspender se > 10x LSN', criterio: 'ESC/EAS 2024' }] },
     // Anticoagulação
-    { especialidade: 'cardiologia', cid: 'I48', descricao: 'FA + CHA2DS2-VASc ≥ 2: anticoagulação', molecula: 'Rivaroxabana', classe: 'NOAC', anamnese_parcial: { comorbidades: ['Fibrilação Atrial', 'HAS', 'DM2'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'NOAC preferido sobre varfarina em FA não valvar', criterio: 'ESC 2024 FA Classe I, Nível A' }] },
+    { especialidade: 'cardiologia', cid: 'I48', descricao: 'FA + CHA₂DS₂-VA ≥ 2: anticoagulação', molecula: 'Rivaroxabana', classe: 'NOAC', anamnese_parcial: { comorbidades: ['Fibrilação Atrial', 'HAS', 'DM2'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'NOAC preferido sobre varfarina em FA não valvar', criterio: 'ESC 2024 FA Classe I, Nível A' }] },
     { especialidade: 'cardiologia', cid: 'I48', descricao: 'FA + TFG 12: NOAC contraindicado', molecula: 'Rivaroxabana', classe: 'NOAC', anamnese_parcial: { comorbidades: ['Fibrilação Atrial'], funcao_renal: { tfg: 12 } }, validacoes_esperadas: [{ tipo: 'ajuste_renal', resultado_esperado: 'reprovado', descricao: 'NOACs contraindicados TFG < 15; usar varfarina com alvo RNI 2-3', criterio: 'ESC 2024 / KDIGO' }] },
     // IAM pós
     { especialidade: 'cardiologia', cid: 'I25', descricao: 'Pós-IAM: betabloqueador + IECA obrigatórios', molecula: 'Enalapril', classe: 'IECA', anamnese_parcial: { comorbidades: ['Pós-IAM recente', 'FEVE 38%'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'IECA obrigatório pós-IAM com disfunção VE', criterio: 'ESC 2023 STEMI Classe I, Nível A' }] },
@@ -274,11 +275,11 @@ function criarCenarios(): CenarioClinico[] {
 
   // ── PSIQUIATRIA (50 cenários) ──────────────────────────────
   const psiquiatria: Omit<CenarioClinico, 'id'>[] = [
-    { especialidade: 'psiquiatria', cid: 'F32', descricao: 'Depressão moderada: ISRS 1ª linha', molecula: 'Sertralina', classe: 'ISRS', anamnese_parcial: { comorbidades: ['Depressão moderada'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'ISRS = 1ª linha depressão (menor efeitos adversos)', criterio: 'APA 2023 / CANMAT 2023' }] },
-    { especialidade: 'psiquiatria', cid: 'F32', descricao: 'Depressão + IMAo: ISRS contraindicado interação', molecula: 'Sertralina', classe: 'ISRS', anamnese_parcial: { comorbidades: ['Depressão', 'uso de IMAo'] }, validacoes_esperadas: [{ tipo: 'interacao', resultado_esperado: 'reprovado', descricao: 'ISRS + IMAo → síndrome serotoninérgica grave (risco fatal)', criterio: 'FDA / APA 2023' }] },
+    { especialidade: 'psiquiatria', cid: 'F32', descricao: 'Depressão moderada: ISRS 1ª linha', molecula: 'Sertralina', classe: 'ISRS', anamnese_parcial: { comorbidades: ['Depressão moderada'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'ISRS = 1ª linha depressão (menor efeitos adversos)', criterio: 'ABP 2026 / CANMAT 2023' }] },
+    { especialidade: 'psiquiatria', cid: 'F32', descricao: 'Depressão + IMAo: ISRS contraindicado interação', molecula: 'Sertralina', classe: 'ISRS', anamnese_parcial: { comorbidades: ['Depressão', 'uso de IMAo'] }, validacoes_esperadas: [{ tipo: 'interacao', resultado_esperado: 'reprovado', descricao: 'ISRS + IMAo → síndrome serotoninérgica grave (risco fatal)', criterio: 'Contraindicação em bula' }] },
     { especialidade: 'psiquiatria', cid: 'F20', descricao: 'Esquizofrenia: antipsicótico atípico 1ª linha', molecula: 'Risperidona', classe: 'Antipsicótico atípico', anamnese_parcial: { comorbidades: ['Esquizofrenia 1º episódio'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'Antipsicótico atípico = 1ª linha esquizofrenia', criterio: 'APA 2021' }] },
-    { especialidade: 'psiquiatria', cid: 'F31', descricao: 'Transtorno bipolar: lítio 1ª linha', molecula: 'Carbonato de Lítio', classe: 'Estabilizador de humor', anamnese_parcial: { comorbidades: ['TB tipo I', 'fase maníaca'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'Lítio = estabilizador de humor padrão-ouro TB', criterio: 'APA 2024 / CANMAT 2023' }] },
-    { especialidade: 'psiquiatria', cid: 'F40', descricao: 'Ansiedade: benzodiazepínico de curto prazo', molecula: 'Clonazepam', classe: 'Benzodiazepínico', anamnese_parcial: { comorbidades: ['TAG'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'alerta', descricao: 'BZD: uso < 4 semanas, preferir ISRS/IRSN a longo prazo', criterio: 'APA 2023 — risco dependência' }] },
+    { especialidade: 'psiquiatria', cid: 'F31', descricao: 'Transtorno bipolar: lítio 1ª linha', molecula: 'Carbonato de Lítio', classe: 'Estabilizador de humor', anamnese_parcial: { comorbidades: ['TB tipo I', 'fase maníaca'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'aprovado', descricao: 'Lítio = estabilizador de humor padrão-ouro TB', criterio: 'CANMAT/ISBD 2018' }] },
+    { especialidade: 'psiquiatria', cid: 'F40', descricao: 'Ansiedade: benzodiazepínico de curto prazo', molecula: 'Clonazepam', classe: 'Benzodiazepínico', anamnese_parcial: { comorbidades: ['TAG'] }, validacoes_esperadas: [{ tipo: 'guideline', resultado_esperado: 'alerta', descricao: 'BZD: uso < 4 semanas, preferir ISRS/IRSN a longo prazo', criterio: 'Rótulo do clonazepam (DailyMed) — risco de dependência' }] },
     ...Array.from({ length: 45 }, (_, i) => ({
       especialidade: 'psiquiatria' as Especialidade,
       cid: ['F32','F20','F31','F40'][i % 4],
@@ -286,7 +287,7 @@ function criarCenarios(): CenarioClinico[] {
       molecula: ['Sertralina','Risperidona','Lítio','Venlafaxina'][i % 4],
       classe: ['ISRS','Antipsicótico','Estabilizador','IRSN'][i % 4],
       anamnese_parcial: { comorbidades: ['Transtorno psiquiátrico'] },
-      validacoes_esperadas: [{ tipo: 'guideline' as TipoValidacao, resultado_esperado: 'aprovado' as ResultadoValidacao, descricao: 'APA 2023 / CANMAT', criterio: 'Guideline psiquiátrico' }],
+      validacoes_esperadas: [{ tipo: 'guideline' as TipoValidacao, resultado_esperado: 'aprovado' as ResultadoValidacao, descricao: 'ABP / CANMAT', criterio: 'Guideline psiquiátrico' }],
     })),
   ];
 
@@ -361,7 +362,7 @@ function criarCenarios(): CenarioClinico[] {
       // Calcular resultado esperado conforme TFG_LIMITES para que o cenário teste o engine corretamente
       const limites: Record<string, { min_uso: number; min_sem_ajuste: number }> = {
         'enalapril': { min_uso: 10, min_sem_ajuste: 60 },
-        'dapagliflozina': { min_uso: 20, min_sem_ajuste: 60 },
+        'dapagliflozina': { min_uso: 25, min_sem_ajuste: 60 },
       };
       const lim = limites[molKey];
       const resultado_esperado: ResultadoValidacao = lim

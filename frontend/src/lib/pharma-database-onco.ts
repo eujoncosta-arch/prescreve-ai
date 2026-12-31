@@ -44,7 +44,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
     alertas_especiais: [
       '⚠ NEFROTÓXICO: hidratação IV obrigatória (2–3 L/dia)',
       '⚠ OTOTÓXICO: audiometria pré e seriada; evitar em pré-escolares (perda auditiva permanente)',
-      '⚠ EMETOGÊNICO ALTO: protocolo 3 drogas antiemese obrigatório (5-HT3 + NK1 + dex)',
+      '⚠ EMETOGÊNICO ALTO: antiemese com 4 drogas (5-HT3 + NK1 + dexametasona + olanzapina) — MASCC/ESMO 2023',
       'Hipomagnesemia crônica: suplementar Mg IV/VO durante e após o tratamento',
       'Neuropatia: 30–40% de pacientes desenvolvem neuropatia periférica dose-cumulativa',
     ],
@@ -268,7 +268,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'varfarina', severidade: 'grave', descricao: '↑ INR significativo — monitorar INR semanalmente' },
     ],
     alertas_especiais: [
-      '⚠ DEFICIÊNCIA DE DPD: teste DPYD obrigatório antes em países com disponibilidade — toxicidade fatal',
+      '⚠ DEFICIÊNCIA DE DPD: testar variantes DPYD antes de iniciar, salvo se o tratamento for imediato (rotulagem FDA 2026). Deficiência completa: não usar; parcial: individualizar a dose. Risco de toxicidade fatal',
       '⚠ SÍNDROME MÃO-PÉ (eritrodisestesia palmo-plantar): com capecitabina/IC 5-FU — grau 3 exige suspensão',
       'Cardiotoxicidade: espasmo coronariano raro mas grave (dor torácica durante infusão — suspender imediatamente)',
       'Mucosite: frequente com bolus; menor com IC',
@@ -311,6 +311,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'oxaliplatina', severidade: 'leve', descricao: 'Combinação XELOX/CAPOX — sinergia intencional' },
     ],
     alertas_especiais: [
+      '⚠ DEFICIÊNCIA DE DPD: testar variantes DPYD antes de iniciar, salvo se o tratamento for imediato (rotulagem FDA 2026). Deficiência completa: não usar; parcial: individualizar a dose. Risco de toxicidade fatal',
       '⚠ SÍNDROME MÃO-PÉ (SMP): eritema doloroso palmo-plantar. Grau 2: reduzir 25%; Grau 3: suspender até ≤ grau 1',
       '⚠ VARFARINA: interação muito frequente e grave — checar INR semanalmente',
       'Ajuste renal obrigatório: ClCr 30–50: reduzir 25%. ClCr < 30: CONTRAINDICADO',
@@ -357,6 +358,7 @@ export const PHARMA_DB_ONCO: QuickDrug[] = [
       { com: 'radioterapia concomitante', severidade: 'grave', descricao: 'Radiosensibilizador — pneumonite e esofagite graves; evitar combinação concomitante fora de protocolos específicos' },
     ],
     alertas_especiais: [
+      '⚠ REAÇÃO CUTÂNEA GRAVE (Stevens-Johnson, necrólise epidérmica tóxica, AGEP, DRESS): suspender na hora e não reintroduzir (EMA/PRAC jun/2026)',
       'Toxicidade pulmonar: pneumonite intersticial rara mas grave (dispneia aguda)',
       'Síndrome hemolítico-urêmica (SHU): rara, associada a altas doses',
       'Flu-like: febre, mialgia, calafrios — comuns, autolimitados; tratar com paracetamol',
